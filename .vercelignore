@@ -15,3 +15,6 @@
 /TEST_MAP.md
 /tests.json
 /.git/
+/.github/
+/.agents/
+/.claude/

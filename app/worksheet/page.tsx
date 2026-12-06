@@ -6,6 +6,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { makeWorksheet, WS_OPS, type WsProblem } from "@/lib/tools";
+import { saveResult } from "@/lib/progress";
 
 const DIGITS = [1, 2, 3, 4], COUNTS = [5, 10, 15, 20];
 type Mode = "online" | "print";
@@ -20,7 +21,7 @@ function Stacked({ p, i, children }: { p: WsProblem; i: number; children?: React
 export default function Worksheet() {
   const [d1, setD1] = useState(2), [d2, setD2] = useState(2), [op, setOp] = useState(0), [count, setCount] = useState(10);
   const [seed, setSeed] = useState<number | null>(null), [seedText, setSeedText] = useState("");
-  const [sheet, setSheet] = useState<{ ps: WsProblem[]; mode: Mode; seed: number } | null>(null);
+  const [sheet, setSheet] = useState<{ ps: WsProblem[]; mode: Mode; seed: number; d1: number; d2: number; op: number } | null>(null);
   const [given, setGiven] = useState<string[]>([]), [submitted, setSubmitted] = useState(false);
   const [withKey, setWithKey] = useState(true), [showKey, setShowKey] = useState(false);
 
@@ -40,7 +41,7 @@ export default function Worksheet() {
 
   function make(mode: Mode, s = seed ?? newSeed(), a = d1, b = d2, o = op, n = count) {
     const ps = makeWorksheet(s, a, b, WS_OPS[o].op, n);
-    setSheet({ ps, mode, seed: s }); setGiven(Array(n).fill("")); setSubmitted(false); setShowKey(false);
+    setSheet({ ps, mode, seed: s, d1: a, d2: b, op: o }); setGiven(Array(n).fill("")); setSubmitted(false); setShowKey(false);
     const url = new URL(window.location.href);
     for (const [k, v] of Object.entries({ seed: s, d1: a, d2: b, op: o, n, mode })) url.searchParams.set(k, String(v));
     window.history.replaceState(null, "", url);
@@ -70,7 +71,14 @@ export default function Worksheet() {
 
     {sheet?.mode === "online" && <div className="card">
       <h2 style={{ marginTop: 0 }}>{WS_OPS.find((o) => o.op === sheet.ps[0].op)?.name} worksheet <span className="muted small">#{sheet.seed}</span></h2>
-      <form onSubmit={(e) => { e.preventDefault(); setSubmitted(true); }}>
+      <form onSubmit={(e) => {
+        e.preventDefault();
+        if (submitted) return;
+        setSubmitted(true);
+        const opName = WS_OPS[sheet.op]?.name ?? "Worksheet";
+        saveResult({ suite: "worksheet", title: "Online Worksheet", total: sheet.ps.length, correct: right, when: Date.now(), seed: sheet.seed,
+          kind: `${opName} · ${sheet.d1}×${sheet.d2} digits`, o: `d1=${sheet.d1}&d2=${sheet.d2}&op=${sheet.op}`, n: sheet.ps.length });
+      }}>
         <div className="wsGrid">{sheet.ps.map((p, i) => {
           const g = given[i].trim(), ok = g !== "" && Number(g) === p.answer;
           return <Stacked key={i} p={p} i={i}>

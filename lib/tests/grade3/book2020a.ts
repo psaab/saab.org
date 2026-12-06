@@ -48,7 +48,7 @@ function factPattern(op: "+" | "-") {
       const bad = `$${N(a * wrongQ)} ${sign} ${N(b * wrongQ)} = ${N(fact * wrongQ + (op === "+" ? wrongQ / 10 * pick(r, [1, 10]) : wrongQ))}$`;
       return choose(r, {
         prompt: `${op === "+" ? "Addition" : "Subtraction"} pattern: three of these follow from $${a} ${sign} ${b} = ${fact}$. Which one is NOT right?`,
-        hint: `Each line uses the same fact, just with ${op === "+" ? "tens, hundreds or thousands" : "tens, hundreds or thousands"} instead of ones.`,
+        hint: "Each line uses the same fact, just with tens, hundreds or thousands instead of ones.",
         solution: `From $${a} ${sign} ${b} = ${fact}$: ${lines.slice(1).join(", ")}. So ${bad} is not right.`,
       }, bad, lines.slice(1));
     }

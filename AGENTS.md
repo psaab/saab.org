@@ -144,6 +144,17 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   localStorage-only theme (React hydration strips script-set attributes
   from `<html>`; that bug is already fixed — keep it fixed).
 
+## Workspace skills (`.agents/skills/`)
+
+Load these on-demand runbooks for recurring multi-step workflows:
+
+| Skill | Use when |
+|---|---|
+| [curriculum-chapter](.agents/skills/curriculum-chapter/SKILL.md) | Adding, editing, or regrouping Grade 3 (or future grade) chapters, lessons, or SVG diagrams |
+| [math-content-qa](.agents/skills/math-content-qa/SKILL.md) | Auditing sampled prompts, answers, distractors, LaTeX hygiene, and SVG diagrams |
+| [legacy-bank-import](.agents/skills/legacy-bank-import/SKILL.md) | Fixing imported Perl/JS bank content or re-importing vocabulary, DMV, or dictionary data |
+| [browser-verify](.agents/skills/browser-verify/SKILL.md) | Running headless Chrome sweeps, dark-mode reload checks, and screenshot inspection |
+
 ## Deploy
 
 ```bash

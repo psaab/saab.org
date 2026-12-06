@@ -57,7 +57,7 @@ const chapterTest = (part: Part, ch: Chapter): TestDef => suite({
   id: part.id(ch), title: `Grade 3 · ${part.label(ch)}: ${ch.title}`,
   intro: `${ch.question} Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.`,
   kinds: [kind("Chapter test — all lessons", fixed(all(ch))),
-    ...ch.lessons.map((l) => kind(`Lesson ${l.id}: ${l.title}`, fixed(l.sources)))],
+    ...ch.lessons.map((l) => kind(`Lesson ${l.id}: ${l.title}`, fixed(l.sources), `Objective: ${l.objective}`))],
   answers: [...ANSWERS], counts: [5, 10, 15, 20, 25],
 });
 

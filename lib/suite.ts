@@ -91,8 +91,8 @@ export function serveInOrder(r: Rng, n: number, mode: AnswerMode, srcs: Source[]
 }
 
 // ---------------------------------------------------------------- suites
-export interface Kind { label: string; sources: Sources }
-export const kind = (label: string, sources: Sources): Kind => ({ label, sources });
+export interface Kind { label: string; sources: Sources; note?: string }
+export const kind = (label: string, sources: Sources, note?: string): Kind => (note ? { label, sources, note } : { label, sources });
 
 const MODE_LABEL: Record<AnswerMode, string> = {
   original: "As in the original (typing or choosing)", mc: "Multiple choice (A–E)", typed: "Typing the answer",
@@ -112,7 +112,11 @@ export interface SuiteConfig {
 export function suite(c: SuiteConfig): TestDef {
   const answers = c.answers ?? ["mc", "typed"];
   const options: OptionGroup[] = [], slot: { kind?: number; answer?: number; which?: number } = {};
-  if (c.kinds.length > 1) { slot.kind = options.length; options.push({ label: "What kind of problems?", choices: c.kinds.map((k) => k.label) }); }
+  if (c.kinds.length > 1) {
+    slot.kind = options.length;
+    const hasNotes = c.kinds.some((k) => k.note);
+    options.push({ label: "What kind of problems?", choices: c.kinds.map((k) => k.label), ...(hasNotes ? { notes: c.kinds.map((k) => k.note) } : {}) });
+  }
   const block = c.inOrder?.block ?? 10;
   const starts = c.inOrder ? range(0, Math.ceil(c.inOrder.size / block) - 1).map((b) => b * block) : [];
   const addAnswer = () => { if (answers.length > 1) { slot.answer = options.length; options.push({ label: "Answer by", choices: answers.map((a) => MODE_LABEL[a]) }); } };

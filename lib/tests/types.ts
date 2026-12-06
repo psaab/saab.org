@@ -3,7 +3,7 @@
 // metadata for the home page lives separately in lib/catalog.ts (kept
 // light); tests/registry.test.ts checks the two agree.
 import type { Problem } from "../problem";
-export interface OptionGroup { label: string; choices: string[]; default?: number }
+export interface OptionGroup { label: string; choices: string[]; default?: number; notes?: (string | undefined)[] }
 export interface TestDef {
   id: string;
   title: string;

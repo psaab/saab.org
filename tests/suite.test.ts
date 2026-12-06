@@ -30,8 +30,9 @@ test("in-order serving: numbered, from the chosen start, wrapping", () => {
 });
 
 test("suite options: kind, answer, which problems — and their order", async () => {
-  const t = suite({ id: "x", title: "X", kinds: [kind("A", fixed(counter(25))), kind("B", fixed(counter(5)))], inOrder: { size: 25 } });
+  const t = suite({ id: "x", title: "X", kinds: [kind("A", fixed(counter(25)), "Objective A"), kind("B", fixed(counter(5)))], inOrder: { size: 25 } });
   assert.deepEqual(t.options!.map((o) => o.label), ["What kind of problems?", "Answer by", "Which problems?"]);
+  assert.deepEqual(t.options![0].notes, ["Objective A", undefined]);
   assert.deepEqual(t.options![2].choices, ["Random selection", "Problems 1–10 in order", "Problems 11–20 in order", "Problems 21–25 in order"]);
   const ordered = await t.gen(3, 3, [0, 1, 2]);
   assert.ok(ordered[0].prompt.startsWith("Problem 11 of 25.") && ordered[0].prompt.includes("typed"));

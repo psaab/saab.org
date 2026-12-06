@@ -3,8 +3,7 @@
 // regrouping, making change, and one- and two-step word problems.
 // Original problems: amounts, names, items and pictures are generated.
 //
-// Money in LaTeX: always inside \( … \) (the $…$ delimiter cannot hold \$),
-// cents as 45\text{¢}.
+// Money in LaTeX: written with \$ inside \( … \) (or $…$); cents as 45\text{¢}.
 import { pick, ri, shuffle, type Rng } from "../../rng";
 import { generator } from "../../suite";
 import type { Chapter } from "./types";

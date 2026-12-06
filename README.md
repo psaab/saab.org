@@ -33,8 +33,8 @@ npm run build && npm run start
   with road signs)
 - **MathDrills** — factoring (typed factorisations, degree 2–5), distance/speed/
   time, percent, prime factorization, LCM/GCD, work completion, linear systems
-  (2–4 variables), fractions (lowest terms), roots, probability, number bases
-- **Timed** — Fraction Attack, ArithmAttack (2 min) and the original 60 s attack
+  (2–4 variables), fractions (lowest terms), Fraction Attack, roots, probability, number bases
+- **Timed** — ArithmAttack (2 min) and the original 60 s attack
 - **Vocabulary** — SAT (3,456 words), TOEFL (872), French, Spanish, German;
   random or 30 words at a time; your own list, parsed **in the browser only**
 - **maths online** — the 28 University of Vienna tests with all their items
@@ -80,7 +80,7 @@ prefer `chmod 600`).
 ## Verify
 
 ```bash
-npm test         # 42 tests: every test, option and bank variant is graded
+npm test         # 100+ tests: every test, option and bank variant is graded
 npm run typecheck
 npm run build    # production build
 ```

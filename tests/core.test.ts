@@ -38,6 +38,8 @@ test("polynomial answers", () => {
   assert.ok(!isLinearFactorization("(x-2)(x+3)", "x^2-5x+6"));
   assert.ok(!isLinearFactorization("(x-2)(x-3", "x^2-5x+6"));
   assert.ok(sameExpression("2(a+b)", "2a+2b"));
+  assert.ok(!isLinearFactorization("(x+1)^99", "x^2-5x+6"));
+  assert.ok(!sameExpression("(x+y+z+1)^10", "x+1"));
 });
 
 test("grading", () => {
@@ -150,9 +152,10 @@ test("every home-page entry has a runnable test, and vice versa", async () => {
 // Every formula a test shows goes through the same path as the page
 // (renderMath / renderHtmlMath -> <span class="mj">) and must parse in
 // MathJax 4. Undefined macros are errors here (the page would draw them red).
+// Uses TeX -> MathML (same TeX parser & error handling, ~10x faster than SVG).
 test("every test's math is valid LaTeX for MathJax", async () => {
   const MathJax = await require("mathjax").init({
-    loader: { load: ["input/tex", "output/svg"] },
+    loader: { load: ["input/tex"] },
     tex: { packages: { "[-]": ["noundefined"] }, formatError: (_: unknown, err: Error) => { throw err; } },
   });
   const { TESTS } = await import("../lib/registry.js");
@@ -172,7 +175,7 @@ test("every test's math is valid LaTeX for MathJax", async () => {
             const key = m[1] + unesc(m[2]);
             if (!seen.has(key)) {
               formulas++;
-              try { await MathJax.tex2svgPromise(unesc(m[2]), { display: m[1] === "1" }); seen.set(key, null); }
+              try { await MathJax.tex2mmlPromise(unesc(m[2]), { display: m[1] === "1" }); seen.set(key, null); }
               catch (e) { seen.set(key, (e as Error).message); bad.push(`${t.id}: ${(e as Error).message} in ${unesc(m[2]).slice(0, 100)}`); }
             }
           }

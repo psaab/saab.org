@@ -49,6 +49,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
   const [now, setNow] = useState(0);
   const [err, setErr] = useState("");
   const [saveWarn, setSaveWarn] = useState(false);
+  const [copied, setCopied] = useState(false);
   const runSeed = useRef(0);
   const runOpts = useRef<number[]>([]);
   const isRedo = useRef(false);
@@ -79,14 +80,25 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
     setPhase("run");
   };
 
-  const start = async (s: number, o = opts) => {
-    setErr(""); setPhase("loading"); setSeed(s); runOpts.current = o;
+  const shareUrl = (s: number, o: number[], n: number) => {
     const url = new URL(window.location.href);
     url.searchParams.set("seed", String(s));
     url.searchParams.delete("kind");
     if (groups.length) url.searchParams.set("o", o.join(".")); else url.searchParams.delete("o");
-    if (!timed) url.searchParams.set("n", String(count));
-    window.history.replaceState(null, "", url);
+    if (!timed) url.searchParams.set("n", String(n)); else url.searchParams.delete("n");
+    return url;
+  };
+  const copyLink = async (s: number, o: number[], n: number) => {
+    try {
+      await navigator.clipboard.writeText(shareUrl(s, o, n).toString());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard unavailable */ }
+  };
+
+  const start = async (s: number, o = opts) => {
+    setErr(""); setPhase("loading"); setSeed(s); runOpts.current = o;
+    window.history.replaceState(null, "", shareUrl(s, o, count));
     try { begin(await gen(s, timed ? TIMED_BATCH : count, o), s, false); }
     catch (e) { setErr(`Could not load this test: ${(e as Error).message}`); setPhase("setup"); }
   };
@@ -140,23 +152,26 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
   };
 
   // Keyboard: A–E picks a choice, Enter checks / goes to the next problem.
+  // Keep latest handler in a ref so the listener attaches once per run (not 4x/sec in timed mode).
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target instanceof Element && e.target.closest(".board")) return; // Enter/Space on a board tile picks it
+    if (p?.choices && !feedback) {
+      const i = e.key.toUpperCase().charCodeAt(0) - 65;
+      if (e.key.length === 1 && i >= 0 && i < p.choices.length) {
+        if (p.answerIndices) setChecked((c) => c.includes(i) ? c.filter((x) => x !== i) : [...c, i]); else setPicked(i);
+        return;
+      }
+    }
+    if (e.key === "Enter") { e.preventDefault(); if (feedback) advance(); else check(); }
+  };
   useEffect(() => {
     if (phase !== "run") return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.target instanceof Element && e.target.closest(".board")) return; // Enter/Space on a board tile picks it
-      if (p?.choices && !feedback) {
-        const i = e.key.toUpperCase().charCodeAt(0) - 65;
-        if (e.key.length === 1 && i >= 0 && i < p.choices.length) {
-          if (p.answerIndices) setChecked((c) => c.includes(i) ? c.filter((x) => x !== i) : [...c, i]); else setPicked(i);
-          return;
-        }
-      }
-      if (e.key === "Enter") { e.preventDefault(); if (feedback) advance(); else check(); }
-    };
+    const onKey = (e: KeyboardEvent) => keyRef.current(e);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, [phase]);
 
   if (phase === "setup" || phase === "loading") return (
     <main className="wrap"><h1>{title}</h1>
@@ -165,15 +180,19 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
         {groups.map((g, gi) => g.choices.length > 1 && <div key={g.label}><h3 style={{ margin: "0 0 .2rem" }}>{g.label}</h3>
           {g.choices.length <= 10
             ? <div className="segmented" role="group" aria-label={g.label}>{g.choices.map((v, i) => <button key={v} aria-pressed={opts[gi] === i} onClick={() => setOpts(opts.map((x, j) => j === gi ? i : x))}>{v}</button>)}</div>
-            : <select value={opts[gi]} onChange={(e) => setOpts(opts.map((x, j) => j === gi ? +e.target.value : x))} aria-label={g.label}>{g.choices.map((v, i) => <option key={v} value={i}>{v}</option>)}</select>}</div>)}
+            : <select value={opts[gi]} onChange={(e) => setOpts(opts.map((x, j) => j === gi ? +e.target.value : x))} aria-label={g.label}>{g.choices.map((v, i) => <option key={v} value={i}>{v}</option>)}</select>}
+          {g.notes?.[opts[gi]] && <p className="muted small optNote">{g.notes[opts[gi]]}</p>}</div>)}
         {!timed && countList.length > 1 && <><h3 style={{ margin: "0 0 .2rem" }}>How many problems?</h3>
           <div className="segmented" role="group" aria-label="Number of problems">
             {countList.map((n) => <button key={n} aria-pressed={count === n} onClick={() => setCount(n)}>{n}</button>)}
           </div></>}
         {timed && <p className="muted">Timed: {timed} seconds. Answer as many as you can — the next problem appears as soon as you answer.</p>}
-        <button className="primary" disabled={phase === "loading" || seed === null} onClick={() => seed !== null && start(seed)}>{phase === "loading" ? "Loading…" : "Start test"}</button>
+        <div className="row" style={{ marginTop: ".6rem" }}>
+          <button className="primary" disabled={phase === "loading" || seed === null} onClick={() => seed !== null && start(seed)}>{phase === "loading" ? "Loading…" : "Start test"}</button>
+          {seed !== null && <button type="button" onClick={() => copyLink(seed, opts, count)}>{copied ? "Link copied" : "Copy quiz link"}</button>}
+        </div>
         {err && <p role="alert" className="warn">{err}</p>}
-        <p className="muted small">Test number {seed ?? "…"} — the same number and options always give the same problems; the link in the address bar shares it. <button className="link" onClick={() => setSeed(newSeed())}>New number</button></p>
+        <p className="muted small">Test number {seed ?? "…"} — the same number and options always give the same problems; share the link for everyone to get the same quiz. <button className="link" onClick={() => setSeed(newSeed())}>New number</button></p>
       </div></main>);
 
   if (phase === "done") {
@@ -191,6 +210,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
             <button onClick={() => start(runSeed.current, runOpts.current)}>Same test again</button>
             {missed.length > 0 && <button onClick={() => begin(missed.map((m) => m.p), runSeed.current, true)}>Redo {missed.length} missed</button>}
             <button onClick={() => setPhase("setup")}>Change options</button>
+            <button type="button" onClick={() => copyLink(runSeed.current, runOpts.current, problems.length)}>{copied ? "Link copied" : "Copy quiz link"}</button>
             <Link className="btn" href="/progress">View progress</Link><Link className="btn" href="/">All tests</Link></div>
           {missed.length > 0 && <><h2>Missed problems — worked solutions</h2>{missed.map((m, i) => (
             <div key={i} className="missed">

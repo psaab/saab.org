@@ -30,7 +30,7 @@ In numbers: 26 chapter tests, 117 lessons, 347 distinct question types.
 
 ## How a class or family can use it
 
-1. **Teach a lesson, then practise it**: pick the lesson in the chapter test's "What kind of problems?" list, 10 problems, *As in the original*. Every wrong answer shows a worked solution; *Redo missed* repeats them with new numbers.
+1. **Teach a lesson, then practise it**: pick the lesson in the chapter test's "What kind of problems?" list, 10 problems, *As in the original*. Every wrong answer shows a worked solution; *Redo missed* lets you immediately retry the problems you missed.
 2. **End of chapter**: the *Chapter test*, 20 problems. Aim for 80% before moving on; the Progress page keeps each attempt (in the browser only).
 3. **Same test for everyone**: the test number in the link (`?seed=…&o=…&n=…`) gives every student the same problems, so a teacher can share one link for a quiz and go over it together.
 4. **Every few chapters**: the Year Review on the chapters done so far; at the end of each book and of the year, the whole book / *The whole year*.

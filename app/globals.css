@@ -11,6 +11,7 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
 a{color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* header */
 .site{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.65rem clamp(1rem,4vw,2.5rem);background:var(--band);color:var(--band-ink);position:sticky;top:0;z-index:20;border-bottom:3px solid var(--accent)}
 .brand{font-size:1.3rem;font-weight:800;color:var(--band-ink);text-decoration:none;letter-spacing:-.02em}
@@ -48,6 +49,13 @@ h2{font-size:1.15rem;margin:1.8rem 0 .6rem;letter-spacing:-.01em;font-weight:750
 .dir strong{font-weight:650;font-size:1.02rem}
 .dir p{margin:0;color:var(--muted);font-size:.9rem;grid-column:1}
 .dir .tag{grid-column:2;grid-row:1/span 2;align-self:center;font-size:.75rem;font-weight:700;color:var(--muted);border:1px solid var(--line);padding:.2rem .55rem;border-radius:999px;white-space:nowrap}
+.dir .tag.mastered{color:var(--good);border-color:var(--good)}
+.dirGroup{margin-bottom:1rem}
+.dirSub{font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:.9rem 0 .4rem}
+.dirFold{margin-top:1rem}
+.dirFold>summary{cursor:pointer;font-weight:650;color:var(--muted);padding:.45rem 0;user-select:none}
+.dirFold>summary:hover{color:var(--ink)}
+.optNote{margin:-.45rem 0 .9rem}
 /* runner */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.3rem;margin:1rem 0}
 .runnerCard{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:0;padding:0;overflow:hidden}

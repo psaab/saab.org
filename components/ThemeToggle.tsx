@@ -1,7 +1,14 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 export default function ThemeToggle({ initial }: { initial: "light" | "dark" }) {
   const [theme, setTheme] = useState(initial);
+  // First visit on a dark OS: the inline script in layout.tsx sets data-theme="dark"
+  // before hydration while SSR sent initial="light". Sync so the button label matches.
+  useEffect(() => {
+    const dom = document.documentElement.dataset.theme;
+    if ((dom === "dark" || dom === "light") && dom !== theme) setTheme(dom);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const toggle = () => {
     const next = theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;

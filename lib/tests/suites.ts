@@ -43,7 +43,7 @@ export const SUITE_TESTS: TestDef[] = [
     kinds: [...banks("elementary", ELEMENTARY), kind("Decimals", bank("elementary/decimals")),
       kind("Any kind (all topics, the original's numbering)", refs("elementary/forabindex", "anykind", "elementary/")),
       kind("Test1 (the original's practice test)", refs("elementary/forabindex", "test1", "elementary/"))],
-    intro: "The newest saab.org series (forab.cgi, 2021–23), written for a grandchild: multiplication, division, fractions, decimals, time, money, measurement and shapes — about 380 templates with pictures and worked solutions. Pick a topic, or work through the whole collection in the original's order." }),
+    intro: "Elementary school math practice: multiplication, division, fractions, decimals, time, money, measurement and shapes — about 380 templates with pictures and worked solutions. Pick a topic, or work through the whole collection in order." }),
   suite({ id: "actuarial", title: "Actuarial Exams — P, FM, MFE, MLC, C", kinds: banks("actuarial", ACTUARIAL), inOrder: sizeOf(433),
     intro: "SOA-style problems from the original saab.org actuarial bank: about 1,600 templates with fresh numbers and worked solutions." }),
   suite({ id: "mathcounts", title: "MATHCOUNTS", inOrder: sizeOf(551),

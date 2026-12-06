@@ -49,7 +49,7 @@ export function parseExpr(input: string): Node | null {
     const a = atom();
     if (peek() === "^") {
       i++; const m = s.slice(i).match(/^\(?(\d{1,2})\)?/);
-      if (!m) throw new Error("exponent");
+      if (!m || +m[1] > 10) throw new Error("exponent");
       i += m[0].length; return { t: "pow", a, k: +m[1] };
     }
     return a;
@@ -76,12 +76,14 @@ function add(a: Poly, b: Poly, sign = 1): Poly {
   for (const [k, c] of b) { const v = (out.get(k) ?? 0) + sign * c; if (Math.abs(v) < 1e-9) out.delete(k); else out.set(k, v); }
   return out;
 }
+const MAX_TERMS = 256;
 function mul(a: Poly, b: Poly): Poly {
   let out: Poly = new Map();
   for (const [ka, ca] of a) for (const [kb, cb] of b) {
     const m = unkey(ka), n = unkey(kb);
     for (const v in n) m[v] = (m[v] ?? 0) + n[v];
     out = add(out, new Map([[key(m), ca * cb]]));
+    if (out.size > MAX_TERMS) throw new Error("too large");
   }
   return out;
 }
@@ -109,11 +111,15 @@ function factors(n: Node): Node[] {
 // optionally with powers and a constant, and expands to `target`.
 export function isLinearFactorization(input: string, target: string): boolean {
   const a = parseExpr(input), b = parseExpr(target);
-  if (!a || !b || !polyEqual(expand(a), expand(b))) return false;
-  return factors(a).every((f) => degree(expand(f.t === "pow" ? f.a : f)) <= 1);
+  if (!a || !b) return false;
+  try {
+    if (!polyEqual(expand(a), expand(b))) return false;
+    return factors(a).every((f) => degree(expand(f.t === "pow" ? f.a : f)) <= 1);
+  } catch { return false; }
 }
 // True when `input` expands to the same polynomial as `target` (any form).
 export function sameExpression(input: string, target: string): boolean {
   const a = parseExpr(input), b = parseExpr(target);
-  return !!a && !!b && polyEqual(expand(a), expand(b));
+  if (!a || !b) return false;
+  try { return polyEqual(expand(a), expand(b)); } catch { return false; }
 }

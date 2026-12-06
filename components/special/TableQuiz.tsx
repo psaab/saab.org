@@ -6,6 +6,7 @@
 // original addition table counted an empty 0+0 as correct).
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
+import { saveResult } from "@/lib/progress";
 
 const SIZES = [3, 4, 5, 6, 7, 8, 9, 10, 12]; // original 3-9 (default 3); capped at 12
 type Mark = "right" | "wrong";
@@ -33,6 +34,10 @@ export default function TableQuiz({ mult }: { mult: boolean }) {
       m[key(a, b)] = /^\d+$/.test(v) && +v === ans(a, b) ? "right" : "wrong";
     }
     setMarks(m); setChecks((c) => c + 1);
+    if (checks === 0) {
+      const firstRight = cells.filter(([a, b]) => m[key(a, b)] === "right").length;
+      saveResult({ suite: mult ? "multiplication-table" : "addition-table", title: `${name} Table for Youngsters`, total, correct: firstRight, when: Date.now(), seed: size, kind: `0–${size}` });
+    }
     // focus the first cell that still needs work
     setTimeout(() => tableRef.current?.querySelector<HTMLInputElement>("input.tqWrong")?.focus(), 0);
   };

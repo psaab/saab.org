@@ -8,9 +8,9 @@ import type { Problem } from "../lib/problem.js";
 import type { AnswerMode } from "../lib/suite.js";
 import { rightInput } from "./helpers.js";
 
-let mj: Promise<{ tex2svgPromise(t: string, o: { display: boolean }): Promise<unknown> }> | null = null;
+let mj: Promise<{ tex2mmlPromise(t: string, o: { display: boolean }): Promise<unknown> }> | null = null;
 const mathjax = () => (mj ??= require("mathjax").init({
-  loader: { load: ["input/tex", "output/svg"] },
+  loader: { load: ["input/tex"] },
   tex: { packages: { "[-]": ["noundefined"] }, formatError: (_: unknown, err: Error) => { throw err; } },
 }));
 const SPAN = /<span class="mj" data-display="([01])">([\s\S]*?)<\/span>/g;
@@ -51,7 +51,7 @@ export async function checkChapter(ch: Chapter, seeds = 120) {
           for (const m of (p.html ? renderHtmlMath(t) : renderMath(t)).matchAll(SPAN)) {
             const tex = unesc(m[2]), key = m[1] + tex;
             if (!seenTex.has(key)) {
-              try { await MJ.tex2svgPromise(tex, { display: m[1] === "1" }); seenTex.set(key, null); }
+              try { await MJ.tex2mmlPromise(tex, { display: m[1] === "1" }); seenTex.set(key, null); }
               catch (e) { seenTex.set(key, (e as Error).message); }
             }
             assert.equal(seenTex.get(key), null, `${where}: bad LaTeX ${tex}: ${seenTex.get(key)}`);
