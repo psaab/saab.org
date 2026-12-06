@@ -7,7 +7,8 @@
 //   literal dollar sign (currency): \$
 // Everything else is plain text (HTML-escaped; newlines kept by CSS).
 
-export const TOKEN = /(\\\$)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^$\n]+?)\$/g;
+// Inline $…$ may contain escaped dollars: "$\$3.45 + \$1$" is one formula.
+export const TOKEN = /(\\\$)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$((?:\\\$|[^$\n])+?)\$/g;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 // `src` must already be HTML-escaped.
 const span = (src: string, display: boolean) => `<span class="mj" data-display="${display ? 1 : 0}">${src}</span>`;

@@ -58,6 +58,7 @@ test("math rendering: currency stays text, math becomes MathJax placeholders, HT
   assert.equal(renderMath("\\(\\frac{1}{2}\\) and \\[\\int_0^1 x\\,dx\\]"),
     '<span class="mj" data-display="0">\\frac{1}{2}</span> and <span class="mj" data-display="1">\\int_0^1 x\\,dx</span>');
   assert.equal(renderMath("$a<b$"), '<span class="mj" data-display="0">a&lt;b</span>');
+  assert.equal(renderMath("Pay $\\$3.45 + \\$1$ now"), 'Pay <span class="mj" data-display="0">\\$3.45 + \\$1</span> now');
   assert.ok(!renderMath("<img src=x onerror=alert(1)>").includes("<img"));
   const h = renderHtmlMath("<b>Find</b> \\(x &lt; 3\\)");
   assert.equal(h, '<b>Find</b> <span class="mj" data-display="0">x &lt; 3</span>');
