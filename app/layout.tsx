@@ -24,11 +24,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="siteInner">
             <Link href="/" className="brand">
               <span className="brandMark" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M18 5H6l7 7-7 7h12" />
                 </svg>
               </span>
-              saab.org <span className="brandSub">Online Tests</span>
+              saab.org
             </Link>
             <nav aria-label="Primary navigation">
               <NavLinks />
@@ -39,9 +39,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <footer className="site">
           <div className="footerInner">
-            <span>Free math tests, drills &amp; worked solutions — for students, teachers, and self-learners. No account, no tracking.</span>
+            <span>Free math tests, drills and worked solutions — no account, no tracking.</span>
             <div className="footerLinks">
-              <Link href="/">All Tests</Link>
+              <Link href="/">Tests</Link>
               <Link href="/tools">Tools</Link>
               <Link href="/worksheet">Worksheet</Link>
               <Link href="/progress">Progress</Link>

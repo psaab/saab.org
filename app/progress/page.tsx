@@ -11,7 +11,7 @@ export default function Progress() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => setRows(loadResults()), []);
-  if (rows === null) return <main className="wrap"><h1>Your Progress</h1></main>;
+  if (rows === null) return <main className="wrap"><h1>Progress</h1></main>;
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
@@ -44,27 +44,26 @@ export default function Progress() {
   return (
     <main className="wrap">
       <Link href="/" className="crumb">← All tests</Link>
-      <h1>Your Progress</h1>
-      <p className="lede">Stored only in this browser, on this device — no account, nothing sent anywhere. Export a JSON backup anytime to move your history to another browser.</p>
+      <h1>Progress</h1>
+      <p className="lede">Saved only in this browser — no account, nothing uploaded.</p>
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ""; }} />
       {msg && <p role="status" className={msg.ok ? "ok" : "warn"} style={{ marginTop: ".75rem" }}>{msg.text}</p>}
 
       {rows.length === 0 ? (
-        <div className="card" style={{ marginTop: "1.2rem" }}>
-          <h2 style={{ marginTop: 0 }}>No tests taken yet</h2>
-          <p className="muted">Complete any test, drill, table quiz, or online worksheet and your accuracy and mastery badges will appear here automatically.</p>
+        <div className="card" style={{ marginTop: "1.25rem" }}>
+          <p style={{ marginTop: 0 }}>No tests taken yet.</p>
           <div className="row">
             <Link className="btn primary" href="/">Browse tests</Link>
-            <button type="button" onClick={() => fileRef.current?.click()}>Import backup JSON</button>
+            <button type="button" onClick={() => fileRef.current?.click()}>Import backup</button>
           </div>
         </div>
       ) : (
         <>
-          <div className="kpiGrid">
-            <div className="kpiCard"><strong>{overall}%</strong><span>Overall accuracy</span></div>
-            <div className="kpiCard"><strong>{fmtScore(totalC)} / {totalQ}</strong><span>Problems solved</span></div>
-            <div className="kpiCard"><strong>{masteredCount} / {groups.length}</strong><span>Tests mastered (≥80%)</span></div>
-            <div className="kpiCard"><strong>{rows.length}</strong><span>Total sessions</span></div>
+          <div className="kpiStrip">
+            <div><strong>{overall}%</strong><span>Accuracy</span></div>
+            <div><strong>{fmtScore(totalC)} / {totalQ}</strong><span>Solved</span></div>
+            <div><strong>{masteredCount} / {groups.length}</strong><span>Mastered (≥80%)</span></div>
+            <div><strong>{rows.length}</strong><span>Sessions</span></div>
           </div>
 
           <div className="card">
@@ -75,7 +74,7 @@ export default function Progress() {
                 <tbody>
                   {groups.map(([id, g]) => {
                     const avg = pct(g.correct, g.total);
-                    const color = avg >= 80 ? "var(--good)" : avg >= 60 ? "var(--accent)" : "var(--bad)";
+                    const color = avg >= 80 ? "var(--good)" : avg >= 60 ? "var(--amber)" : "var(--bad)";
                     return (
                       <tr key={id}>
                         <td><Link href={id === "worksheet" ? "/worksheet" : `/test/${id}`}>{g.title}</Link></td>
@@ -85,7 +84,7 @@ export default function Progress() {
                           <span className="barMini" aria-hidden="true"><div style={{ width: `${avg}%`, background: color }} /></span>
                           {avg}%
                         </td>
-                        <td><span className={`pill ${g.best >= 80 ? "good" : g.best >= 60 ? "amber" : "bad"}`}>{g.best >= 80 ? `✓ ${g.best}%` : `${g.best}%`}</span></td>
+                        <td className={g.best >= 80 ? "ok" : undefined}>{g.best}%</td>
                       </tr>
                     );
                   })}
@@ -95,7 +94,7 @@ export default function Progress() {
           </div>
 
           <div className="card">
-            <h2 style={{ marginTop: 0 }}>Every run</h2>
+            <h2 style={{ marginTop: 0 }}>Recent runs</h2>
             <div className="tqScroll">
               <table className="wide">
                 <thead><tr><th>Test</th><th>Options</th><th>Score</th><th>When</th><th>Retake</th></tr></thead>
@@ -106,9 +105,9 @@ export default function Progress() {
                       <tr key={i}>
                         <td>{r.title}</td>
                         <td className="muted small">{r.kind ?? ""}</td>
-                        <td><span className={`pill ${p >= 80 ? "good" : p >= 60 ? "amber" : "bad"}`}>{fmtScore(r.correct)}/{r.total} ({p}%)</span></td>
+                        <td className={p >= 80 ? "ok" : undefined}>{fmtScore(r.correct)}/{r.total} ({p}%)</td>
                         <td className="muted small">{new Date(r.when).toLocaleString()}</td>
-                        <td><Link href={retakeHref(r)}>Same problems →</Link></td>
+                        <td><Link href={retakeHref(r)}>Retake</Link></td>
                       </tr>
                     );
                   })}
@@ -116,9 +115,9 @@ export default function Progress() {
               </table>
             </div>
             <div className="row">
-              <button type="button" onClick={exportJson}>Export backup JSON</button>
-              <button type="button" onClick={() => fileRef.current?.click()}>Import backup JSON</button>
-              <button className="danger" onClick={() => { if (confirm("Delete all saved results from this browser?")) { clearResults(); setRows([]); setMsg(null); } }}>Clear my progress</button>
+              <button type="button" onClick={exportJson}>Export JSON</button>
+              <button type="button" onClick={() => fileRef.current?.click()}>Import JSON</button>
+              <button className="danger" onClick={() => { if (confirm("Delete all saved results from this browser?")) { clearResults(); setRows([]); setMsg(null); } }}>Clear progress</button>
             </div>
           </div>
         </>
