@@ -13,3 +13,4 @@ saab_crawl.json
 .test-build/
 tsconfig.tsbuildinfo
 next-env.d.ts
+.vercel/

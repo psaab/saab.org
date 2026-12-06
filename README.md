@@ -1,5 +1,7 @@
 # saab.org — Online Tests (modern replacement)
 
+**Live: https://saab-weld.vercel.app**
+
 Free online tests and math drills, rebuilt from the original Perl/CGI site
 (1999–2026, Elias Saab) as a modern Next.js + TypeScript app. Same problem
 quality — randomised parameters, clean answers, hints and worked solutions —
