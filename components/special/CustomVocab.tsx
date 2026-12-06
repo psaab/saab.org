@@ -7,7 +7,21 @@ import { mulberry32 } from "@/lib/rng";
 import { VOCAB_LANG, loadVocab, vocabTest, type Rows } from "@/lib/banks";
 
 const MAX = 1024 * 1024;
-type Mode = "defs" | "vocab-sat" | "vocab-french" | "vocab-spanish" | "vocab-german";
+type Mode = "defs" | "dict" | "vocab-french" | "vocab-spanish" | "vocab-german";
+
+// The original's dictionary (Webster 1913, 167,190 words) as public/dict/<letter>.json,
+// fetched only for the letters a list needs (scripts/import-data.py).
+async function lookUpDictionary(words: string[]): Promise<Map<string, string>> {
+  const letters = [...new Set(words.map((w) => w[0]?.toLowerCase()).filter((c) => c >= "a" && c <= "z"))];
+  const out = new Map<string, string>();
+  await Promise.all(letters.map(async (c) => {
+    const r = await fetch(`/dict/${c}.json`);
+    if (!r.ok) throw new Error(`dictionary ${c}: HTTP ${r.status}`);
+    const chunk = (await r.json()) as Record<string, string>;
+    for (const w of words) if (w[0]?.toLowerCase() === c && chunk[w.toLowerCase()]) out.set(w.toLowerCase(), chunk[w.toLowerCase()]);
+  }));
+  return out;
+}
 // "word<TAB>definition" is the format of the original lists; without a tab,
 // the first " - ", " = ", ":" or "," separates word from definition, so
 // definitions may themselves contain commas.
@@ -33,15 +47,19 @@ export default function CustomVocab() {
       if (parsed.length < 5 || new Set(parsed.map((p) => p[1])).size < 5) { setErr("Need at least 5 lines of “word <tab> definition” with different definitions."); return; }
       setRows({ rows: parsed }); return;
     }
-    // Word-only list: look each word up in a built-in list.
-    const list = await loadVocab(mode), dict = new Map<string, string>();
-    for (const [w, d] of list) if (!dict.has(w.toLowerCase())) dict.set(w.toLowerCase(), d);
-    const words = text.split(/\r?\n/).map((l) => l.split(/\t|,/)[0].trim()).filter(Boolean).slice(0, 5000);
+    // Word-only list: look each word up (like the original: trimmed, de-duplicated).
+    const words = [...new Map(text.split(/\r?\n/).map((l) => l.split(/\t|,/)[0].trim()).filter(Boolean)
+      .map((w) => [w.toLowerCase(), w] as const)).values()].slice(0, 5000);
+    let dict = new Map<string, string>();
+    if (mode === "dict") {
+      try { dict = await lookUpDictionary(words); } catch { setErr("Could not load the dictionary. Check your connection and try again."); return; }
+    } else for (const [w, d] of await loadVocab(mode)) if (!dict.has(w.toLowerCase())) dict.set(w.toLowerCase(), d);
     const found: Rows = []; let missing = 0;
     for (const w of words) { const d = dict.get(w.toLowerCase()); if (d) found.push([w, d]); else missing++; }
-    if (found.length < 5) { setErr(`Only ${found.length} of your words are in that list — need at least 5.`); return; }
-    setNote(`${found.length} words found${missing ? `; ${missing} not in the list were skipped` : ""}.`);
-    setRows({ rows: found, lang: VOCAB_LANG[mode] });
+    const where = mode === "dict" ? "the dictionary" : "that list";
+    if (found.length < 5 || new Set(found.map((f) => f[1])).size < 5) { setErr(`Only ${found.length} of your words are in ${where} — need at least 5.`); return; }
+    setNote(`${found.length} words found${missing ? `; ${missing} not in ${where} were skipped` : ""}.`);
+    setRows({ rows: found, lang: mode === "dict" ? undefined : VOCAB_LANG[mode] });
   };
   if (rows) return <>
     {note && <p className="wrap muted" style={{ paddingBottom: 0 }}>{note}</p>}
@@ -52,7 +70,7 @@ export default function CustomVocab() {
     <p>Choose a text file. It is read only in your browser — nothing is uploaded.</p>
     <label>What is in the file? <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
       <option value="defs">Word and definition on each line (tab, “ - ”, “:” or comma between them)</option>
-      <option value="vocab-sat">English words only — look up definitions (SAT list)</option>
+      <option value="dict">English words only — look up definitions (dictionary of 167,190 words)</option>
       <option value="vocab-french">English words only — translate to French</option>
       <option value="vocab-spanish">English words only — translate to Spanish</option>
       <option value="vocab-german">English words only — translate to German</option>
