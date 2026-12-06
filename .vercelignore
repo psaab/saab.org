@@ -1,0 +1,11 @@
+# Never upload the legacy Perl tree or secrets to Vercel
+saab/
+github-saab.token
+*.token
+saab_crawl.json
+.test-build/
+tests/
+scripts/
+TEST_MAP.md
+tests.json
+.git/
