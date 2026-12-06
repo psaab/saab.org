@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { CATALOG } from "@/lib/catalog";
 
 export default function Home() {
@@ -11,10 +12,11 @@ export default function Home() {
   return (<main className="wrap">
     <div className="masthead">
       <h1>Learn math with free tests and drills</h1>
-      <p className="lede">Practice makes it stick. Work through unlimited fresh problems — algebra, geometry, calculus, fractions, SAT and TOEFL vocabulary, actuarial exams, MATHCOUNTS and the California DMV test — every one with hints and a worked solution. Pick a test, choose how many problems, start.</p>
+      <p className="lede">Practice makes it stick. Thousands of original saab.org problems — from times tables and fractions through algebra, calculus, MATHCOUNTS and actuarial exams — each with fresh numbers and a worked solution. Pick a test, choose how many problems, start.</p>
       <div className="stats">
         <div><strong>{CATALOG.length}</strong><span>tests &amp; drills</span></div>
-        <div><strong>10,000+</strong><span>words &amp; questions banked</span></div>
+        <div><strong>5,600+</strong><span>problem templates</span></div>
+        <div><strong>10,000+</strong><span>words &amp; questions</span></div>
         <div><strong>100%</strong><span>free, no account</span></div>
       </div>
     </div>
@@ -29,14 +31,14 @@ export default function Home() {
           const items = shown.filter((e) => e.category === c);
           if (!items.length) return null;
           return (<section key={c}><h2>{c}</h2><div className="dir">
-            {items.map((e) => <a key={e.id} href={`/test/${e.id}`}><strong>{e.title}</strong><p>{e.desc}</p><span className="tag">{e.category}</span></a>)}
+            {items.map((e) => <Link key={e.id} href={`/test/${e.id}`}><strong>{e.title}</strong><p>{e.desc}</p><span className="tag">{e.category}</span></Link>)}
           </div></section>);
         })}
         {shown.length === 0 && <p>No tests match. <button className="link" onClick={() => { setQ(""); setCat("All"); }}>Clear search</button></p>}
         <section><h2>Tools &amp; worksheets</h2><div className="dir">
-          <a href="/tools"><strong>Fraction Calculator &amp; Loan Amortization</strong><p>Fraction calculator and loan amortization schedule.</p><span className="tag">Tools</span></a>
-          <a href="/worksheet"><strong>Printable Worksheet Generator</strong><p>Generate a worksheet, do it on paper, check the answer key.</p><span className="tag">Tools</span></a>
-          <a href="/progress"><strong>Your Progress</strong><p>Scores stored only on this device.</p><span className="tag">Tools</span></a>
+          <Link href="/tools"><strong>Fraction Calculator &amp; Loan Amortization</strong><p>Fraction calculator and loan amortization schedule.</p><span className="tag">Tools</span></Link>
+          <Link href="/worksheet"><strong>Printable Worksheet Generator</strong><p>Generate a worksheet, do it on paper, check the answer key.</p><span className="tag">Tools</span></Link>
+          <Link href="/progress"><strong>Your Progress</strong><p>Scores stored only on this device.</p><span className="tag">Tools</span></Link>
         </div></section>
       </div>
     </div>

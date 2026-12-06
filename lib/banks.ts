@@ -1,34 +1,58 @@
 // Question banks imported from the legacy site (scripts/import-data.py):
-// vocab word lists from saab/words/*.all, DMV questions from saab/TheTest (607 Qs).
-import { Rng, ri, shuffle } from "./rng";
-import type { Problem } from "./generators";
-import sat from "../data/vocab-satshuffled.json";
-import toefl from "../data/vocab-tofelshuffled.json";
-import french from "../data/vocab-french.json";
-import spanish from "../data/vocab-spanish.json";
-import german from "../data/vocab-german.json";
-import dmvData from "../data/dmv.json";
+// vocab word lists from saab/words/*.all, DMV questions from saab/TheTest.
+// Banks are loaded on demand (dynamic import → separate chunk per bank), so
+// a fraction drill never downloads 140 KB of DMV questions.
+import { Rng, shuffle, sampleIdx } from "./rng";
+import type { Problem } from "./problem";
 
-export const VOCAB_LISTS: Record<string, { title: string; rows: string[][] }> = {
-  "vocab-sat": { title: "SAT Vocabulary (3,457 words)", rows: sat as string[][] },
-  "vocab-toefl": { title: "TOEFL Vocabulary", rows: toefl as string[][] },
-  "vocab-french": { title: "English → French Vocabulary", rows: french as string[][] },
-  "vocab-spanish": { title: "English → Spanish Vocabulary", rows: spanish as string[][] },
-  "vocab-german": { title: "English → German Vocabulary", rows: german as string[][] },
+export type Rows = string[][];
+export const VOCAB_META: Record<string, { title: string; load: () => Promise<{ default: unknown }> }> = {
+  "vocab-sat": { title: "SAT Vocabulary (3,456 words)", load: () => import("../data/vocab-satshuffled.json") },
+  "vocab-toefl": { title: "TOEFL Vocabulary (872 words)", load: () => import("../data/vocab-tofelshuffled.json") },
+  "vocab-french": { title: "English → French Vocabulary", load: () => import("../data/vocab-french.json") },
+  "vocab-spanish": { title: "English → Spanish Vocabulary", load: () => import("../data/vocab-spanish.json") },
+  "vocab-german": { title: "English → German Vocabulary", load: () => import("../data/vocab-german.json") },
 };
-export function vocabProblem(r: Rng, rows: string[][], custom = false): Problem {
-  const i = ri(r, 0, rows.length - 1), [word, def] = rows[i];
-  const wrong = new Set<string>();
-  while (wrong.size < 3) { const d = rows[ri(r, 0, rows.length - 1)][1]; if (d !== def) wrong.add(d); }
-  const all = shuffle(r, [def, ...wrong]);
-  return { prompt: `What does “${word}” mean?`, choices: all, answerIndex: all.indexOf(def),
-    solution: `“${word}” — ${def}.` };
+export async function loadVocab(id: string): Promise<Rows> {
+  return (await VOCAB_META[id].load()).default as Rows;
 }
-interface DmvQ { q: string; correct: string; wrong: string[] }
-export function dmvProblem(r: Rng): Problem {
-  const item = (dmvData as DmvQ[])[ri(r, 0, dmvData.length - 1)];
-  const all = shuffle(r, [item.correct, ...item.wrong.slice(0, 3)]);
-  return { prompt: item.q, choices: all, answerIndex: all.indexOf(item.correct),
-    solution: `Correct answer: ${item.correct}` };
+
+// Literal "$" in imported text is currency, never math.
+export const lit = (s: string) => s.replace(/\$/g, "\\$");
+
+// Translation lists ask "French for X?"; definition lists ask "What does X mean?".
+const askFor = (lang?: string) => (w: string) => lang ? `What is the ${lang} for “${lit(w)}”?` : `What does “${lit(w)}” mean?`;
+export const VOCAB_LANG: Record<string, string | undefined> = { "vocab-french": "French", "vocab-spanish": "Spanish", "vocab-german": "German" };
+
+// One vocabulary question per chosen row, no repeats within a test; 5
+// choices (a–e, as vocab.cgi) whose distractors come from the whole list
+// (`pool`), never another sense of the same word.
+export function vocabTest(r: Rng, rows: Rows, n: number, lang?: string, pool: Rows = rows): Problem[] {
+  const ask = askFor(lang);
+  // A word may have several senses (rows); ask each word at most once per test.
+  const senses = new Map<string, string[]>();
+  for (const [w, d] of rows) senses.set(w, [...(senses.get(w) ?? []), d]);
+  const allSenses = new Map<string, Set<string>>();
+  for (const [w, d] of pool) allSenses.set(w, (allSenses.get(w) ?? new Set()).add(d));
+  const defs = [...new Set(pool.map((x) => x[1]))];
+  const words = [...senses.keys()];
+  return sampleIdx(r, words.length, n).map((i) => {
+    const word = words[i], mine = senses.get(word)!, def = mine[Math.floor(r() * mine.length)];
+    const exclude = new Set([...(allSenses.get(word) ?? []), ...mine]);
+    const candidates = defs.filter((d) => !exclude.has(d));
+    if (candidates.length < 2) throw new Error("The list needs at least 3 different definitions.");
+    const all = shuffle(r, [def, ...shuffle(r, candidates).slice(0, 4)]);
+    return { prompt: ask(word), choices: all.map(lit), answerIndex: all.indexOf(def), solution: `“${lit(word)}” — ${lit(def)}.` };
+  });
 }
-export const DMV_COUNT = (dmvData as DmvQ[]).length;
+
+export interface DmvQ { q: string; correct: string; wrong: string[]; image?: string }
+export const DMV_SOURCE = { load: (): Promise<{ default: unknown }> => import("../data/dmv.json") };
+export async function loadDmv(): Promise<DmvQ[]> { return (await DMV_SOURCE.load()).default as DmvQ[]; }
+export function dmvTest(r: Rng, bank: DmvQ[], n: number): Problem[] {
+  return sampleIdx(r, bank.length, n).map((i) => {
+    const item = bank[i];
+    const all = shuffle(r, [item.correct, ...item.wrong.slice(0, 2)]); // original DMV is 3-choice (A–C)
+    return { prompt: lit(item.q), image: item.image, choices: all.map(lit), answerIndex: all.indexOf(item.correct), solution: `Correct answer: ${lit(item.correct)}` };
+  });
+}

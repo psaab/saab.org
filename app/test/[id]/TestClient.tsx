@@ -1,0 +1,13 @@
+"use client";
+import Runner from "@/components/Runner";
+import CustomVocab from "@/components/special/CustomVocab";
+import TableQuiz from "@/components/special/TableQuiz";
+import { TESTS } from "@/lib/registry";
+
+export default function TestClient({ id }: { id: string }) {
+  if (id === "custom-vocab") return <CustomVocab />;
+  if (id === "addition-table" || id === "multiplication-table") return <TableQuiz mult={id === "multiplication-table"} />;
+  const t = TESTS[id];
+  if (!t) return <main className="wrap"><h1>Test not found</h1></main>;
+  return <Runner key={id} id={t.id} title={t.title} intro={t.intro} gen={t.gen} timed={t.timed} options={t.options} counts={t.counts} />;
+}

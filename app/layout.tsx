@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
 import "./globals.css";
 // First visit only: honor OS preference and persist it to the cookie the
@@ -12,8 +13,8 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const theme = (await cookies()).get("saab-theme")?.value === "dark" ? "dark" : "light";
   return (<html lang="en" data-theme={theme} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head><body>
-    <header className="site"><a href="/" className="brand">saab.org <span>Online Tests</span></a>
-      <nav><a href="/">Tests</a><a href="/tools">Tools</a><a href="/worksheet">Worksheet</a><a href="/progress">Progress</a><ThemeToggle initial={theme} /></nav></header>
+    <header className="site"><Link href="/" className="brand">saab.org <span>Online Tests</span></Link>
+      <nav><Link href="/">Tests</Link><Link href="/tools">Tools</Link><Link href="/worksheet">Worksheet</Link><Link href="/progress">Progress</Link><ThemeToggle initial={theme} /></nav></header>
     {children}
     <footer className="site">Learn math with free tests, drills and worked solutions — for students, teachers and self-learners. No account, no tracking.</footer>
   </body></html>);

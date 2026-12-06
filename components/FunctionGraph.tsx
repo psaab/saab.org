@@ -34,6 +34,10 @@ export default function FunctionGraph({ spec }: { spec: GraphSpec }) {
       <path d={d} fill="none" stroke="#b5441c" strokeWidth="2.4" />
       {spec.markX !== undefined && Number.isFinite(f(spec.markX)) && (
         <circle cx={sx(spec.markX)} cy={sy(f(spec.markX))} r="4.5" fill="var(--accent)" stroke="var(--ink)" />)}
+      {spec.point && <>
+        {xt.map((x) => <line key={"hx" + x} x1={sx(x - 0.5)} y1={pad} x2={sx(x - 0.5)} y2={H - pad} stroke="var(--line)" strokeWidth="0.4" strokeDasharray="2 3" />)}
+        {yt.map((y) => <line key={"hy" + y} x1={pad} y1={sy(y - 0.5)} x2={W - pad} y2={sy(y - 0.5)} stroke="var(--line)" strokeWidth="0.4" strokeDasharray="2 3" />)}
+        <circle cx={sx(spec.point[0])} cy={sy(spec.point[1])} r="5.5" fill="#b5441c" stroke="var(--ink)" /></>}
     </svg>
   );
 }

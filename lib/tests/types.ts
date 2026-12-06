@@ -1,0 +1,16 @@
+// A test the Runner can run. Each content area exports a TestDef[] from its
+// own module in lib/tests/ and lib/registry.ts collects them. Catalog
+// metadata for the home page lives separately in lib/catalog.ts (kept
+// light); tests/registry.test.ts checks the two agree.
+import type { Problem } from "../problem";
+export interface OptionGroup { label: string; choices: string[]; default?: number }
+export interface TestDef {
+  id: string;
+  title: string;
+  intro?: string;             // one or two sentences shown on the setup card
+  timed?: number;             // seconds; unlimited problems until time runs out
+  options?: OptionGroup[];    // setup choices (kind, level, operation…); gen gets the chosen indices
+  counts?: number[];          // problem-count choices (default 5/10/15/20/30)
+  // Must be deterministic in (seed, n, opts). May be async to lazy-load a bank.
+  gen: (seed: number, n: number, opts: number[]) => Problem[] | Promise<Problem[]>;
+}

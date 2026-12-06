@@ -25,12 +25,25 @@ export function fracStr(n: number, d: number): string { // reduced, mixed if imp
   const whole = Math.trunc(n / d), rem = Math.abs(n % d);
   return whole !== 0 && rem !== 0 ? `${whole} ${rem}/${d}` : `${n}/${d}`;
 }
-export function parseAnswer(s: string): number | null { // "3", "3/4", "1 1/2", "2.5"
-  s = s.trim().replace(/,/g, "");
+export function parseAnswer(s: string): number | null { // "3", "3/4", "1 1/2", "2.5", "x = 5", "$12", "25%"
+  s = s.trim().replace(/,/g, "").replace(/^[a-z]\s*=\s*/i, "").replace(/^\$/, "").replace(/%$/, "").replace(/\u2212/g, "-").trim();
   if (!s) return null;
   const mixed = s.match(/^(-?\d+)\s+(\d+)\s*\/\s*(\d+)$/);
   if (mixed) { const w = +mixed[1], n = +mixed[2], d = +mixed[3]; return d ? w + Math.sign(w || 1) * (n / d) : null; }
   const fr = s.match(/^(-?\d+)\s*\/\s*(\d+)$/);
   if (fr) return +fr[2] ? +fr[1] / +fr[2] : null;
   const v = Number(s); return Number.isFinite(v) ? v : null;
+}
+// k distinct indices from [0, n) (cycles through a fresh shuffle if k > n),
+// so a test never repeats a question until the bank is exhausted.
+export function sampleIdx(r: Rng, n: number, k: number): number[] {
+  const out: number[] = [];
+  while (out.length < k && n > 0) out.push(...shuffle(r, Array.from({ length: n }, (_, i) => i)).slice(0, k - out.length));
+  return out;
+}
+// Signed term for display: coefficient c on symbol v, e.g. (3,"y") -> "+ 3y", (-1,"y") -> "- y".
+export function term(c: number, v: string, first = false): string {
+  const mag = Math.abs(c) === 1 && v ? "" : `${Math.abs(c)}`;
+  if (first) return `${c < 0 ? "-" : ""}${mag}${v}`;
+  return `${c < 0 ? "-" : "+"} ${mag}${v}`;
 }

@@ -1,0 +1,27 @@
+// Imported banks: vocabulary lists and the California DMV test.
+import { mulberry32 } from "../rng";
+import { VOCAB_META, VOCAB_LANG, loadVocab, vocabTest, loadDmv, dmvTest } from "../banks";
+import type { TestDef } from "./types";
+
+// Block choices are computed from the list size at import time (see
+// scripts/import-data.py); kept static so the setup card renders without
+// downloading the list.
+export const VOCAB_ROWS: Record<string, number> = { "vocab-sat": 3456, "vocab-toefl": 872, "vocab-french": 2012, "vocab-spanish": 2016, "vocab-german": 2019 };
+const BLOCK = 30;
+const blocks = (n: number) => ["Random words from the whole list", ...Array.from({ length: Math.ceil(n / BLOCK) }, (_, i) => `Words ${i * BLOCK + 1} to ${Math.min((i + 1) * BLOCK, n)}`)];
+
+export const BANK_TESTS: TestDef[] = [
+  ...Object.entries(VOCAB_META).map(([id, m]): TestDef => ({
+    id, title: m.title, counts: [10, 20, 30, 40, 50],
+    intro: "Pick the meaning of each word. Practise the whole list at random, or learn it 30 words at a time.",
+    options: [{ label: "Which words?", choices: blocks(VOCAB_ROWS[id]) }],
+    gen: async (seed, n, [b]) => {
+      const rows = await loadVocab(id), r = mulberry32(seed);
+      const pick = b === 0 ? rows : rows.slice((b - 1) * BLOCK, b * BLOCK);
+      return vocabTest(r, pick, b === 0 ? n : Math.min(n, pick.length), VOCAB_LANG[id], rows);
+    },
+  })),
+  { id: "dmv", title: "California Written Driving Test", counts: [10, 20, 30, 40],
+    intro: "Questions from the California DMV written test, including road signs. No question repeats within a test.",
+    gen: async (seed, n) => dmvTest(mulberry32(seed), await loadDmv(), n) },
+];

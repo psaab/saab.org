@@ -2,13 +2,14 @@
   "name": "saab-org",
   "version": "1.0.0",
   "private": true,
-  "description": "Modern replacement for saab.org — free online tests and math drills",
+  "description": "Modern replacement for saab.org \u2014 free online tests and math drills",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsc -p tsconfig.test.json && node --test .test-build/tests/generators.test.js",
-    "import-data": "python3 scripts/import-data.py"
+    "test": "tsc -p tsconfig.test.json && node --test \".test-build/tests/*.test.js\"",
+    "import-data": "python3 scripts/import-data.py",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "katex": "^0.19.1",
