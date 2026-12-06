@@ -14,3 +14,6 @@ saab_crawl.json
 tsconfig.tsbuildinfo
 next-env.d.ts
 .vercel/
+/public/mathjax/
+/.claude/worktrees/
+__pycache__/
