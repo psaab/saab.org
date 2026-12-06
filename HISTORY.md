@@ -132,11 +132,37 @@ checked explicitly. The sweep twice caught duplicate-choice generator
 bugs that reading alone had missed; both were fixed at the generator
 and re-verified.
 
+## 9. The audit, and shipping the original problems
+
+A follow-up review found the rewrite had kept the original's names but not
+its content: one template per calculus/HSM/actuarial kind where the
+original had 47–923, a "157-problem" MATHCOUNTS set made of 3 templates, a
+factoring drill that asked for "the larger root", maths-online tests with one
+made-up question each — plus real bugs (currency `$` parsed as math, timed
+tests saving 0 correct, unrepeatable seeds, a browser freeze on the last
+TOEFL block, a 544 KB bundle on every test page).
+
+Four parallel read-only audits went through every CGI family
+([docs/AUDIT.md](docs/AUDIT.md), details in [docs/audit/](docs/audit/)).
+Their key discovery: every template in the shared engine and in MATHCOUNTS
+runs unmodified on modern Perl with a small harness (stub CGI.pm, rewrite
+`Switch` blocks, never call `system`). So instead of hand-porting ~5,700
+templates, `scripts/import-banks.py` now runs them offline with fixed seeds,
+sanitizes the HTML, converts MathJax-2 markup for KaTeX, validates every
+formula with KaTeX, and ships per-kind JSON loaded only when a test starts.
+The maths-online pages' data scripts are executed in a Node sandbox the same
+way. The never-linked 2021–23 elementary series came along for free.
+
+The MathDrills, timed attacks, youngsters' drills, worksheet and tools were
+re-ported faithfully from the audit (typed factorisations checked by
+polynomial expansion, 2–4-variable systems, lowest-terms fractions,
+fill-in tables, step-by-step fraction calculator). The Runner gained option
+groups, multi-answer and multi-field questions, retries with hints, typed
+answers, shareable `?seed=&o=&n=` links and keyboard control.
+
 ## Where things stand
 
-Full endpoint parity with the site as mapped, modernized in
-architecture, security, math rendering, and graphics. The remaining
-honest limitation (also in AGENTS.md/DISSECTION.md): banks are
-faithful topic/type ports with fresh generators rather than
-transcriptions of all ~4,000 individual Perl problem routines —
-extractable from `./saab` if verbatim banks are ever wanted.
+The site now serves the original problems: about 5,600 templates across
+the suites plus every maths-online item, with the original drills ported
+faithfully. Remaining gaps are listed at the end of
+[docs/AUDIT.md](docs/AUDIT.md).

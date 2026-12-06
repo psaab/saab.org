@@ -18,33 +18,43 @@ https://saab-weld.vercel.app · repo `github.com/psaab/saab.org` (`main`).
 | [TEST_MAP.md](TEST_MAP.md) | Every test on the original site (61 endpoints) + its legacy source file |
 | [HISTORY.md](HISTORY.md) | How the site came to be: phases, decisions, detours |
 | [DISSECTION.md](DISSECTION.md) | Deep parity spec: bank sizes, generation mechanics, selectors, graphics pipeline, known original defects |
+| [docs/AUDIT.md](docs/AUDIT.md) | Audit of every original CGI vs this rewrite, and what was done about each finding |
 
 ## Layout
 
 ```
 app/            Next.js App Router pages
   page.tsx        home: searchable test directory (data from lib/catalog.ts)
-  test/[id]/      test runner pages (kind selectors wired here)
-  tools/          fraction calculator, loan amortization
-  worksheet/      printable worksheet generator
+  test/[id]/      page.tsx (server, static params from the catalog) → TestClient.tsx
+  tools/          fraction calculator with steps, loan amortization (logic in lib/tools.ts)
+  worksheet/      worksheet generator (online-scored or printable)
   progress/       local progress (localStorage)
 components/
-  Runner.tsx      setup → run → results → redo-missed flow; variants/counts props
-  FunctionGraph   SVG function plots (replaces original Mathematica GIFs)
-  MathText        KaTeX rendering of $...$ segments in prompts/solutions
+  Runner.tsx      setup → run → results → redo-missed; option groups, retries, timed mode
+  FunctionGraph   SVG function plots / marked points
+  MathText        KaTeX rendering (lib/mathrender.ts): $…$, \(…\), \[…\]; \$ = literal dollar
+  special/        CustomVocab (in-browser upload), TableQuiz (fill-in tables)
   ThemeToggle     dark-mode toggle (writes the saab-theme cookie)
 lib/
-  generators.ts   seeded problem generators (MathDrills, suites) + make*Problem kind makers
-  calculus.ts     the 13 calculus kinds incl. graph problems
-  moe.ts          28 maths-online tests
-  banks.ts        vocab/DMV problem builders over data/*.json
+  problem.ts      the Problem type every test returns
+  registry.ts     id → TestDef, collected from lib/tests/*
+  tests/          TestDefs by area: drills/ (MathDrills ports), timed, youngsters,
+                  suites (original banks), banks (vocab, DMV), moe (maths online)
+  legacy.ts       Problems from data/banks/* (original templates, pre-run offline)
+  banks.ts        vocabulary / DMV problem builders over data/*.json (lazy-loaded)
+  grade.ts        grading for every answer style; poly.ts parses typed polynomials
   catalog.ts      home directory metadata (NO bank data — keep it light)
-  rng.ts          mulberry32 seeded RNG, fraction parse/format, gcd/lcm
-  graph.ts        GraphSpec type shared by generators and FunctionGraph
-  progress.ts     localStorage results (visible warning if save fails)
-data/             imported banks (committed): dmv.json (607 Qs), vocab-*.json
-scripts/import-data.py  re-imports banks from ./saab (see below)
-tests/            generator invariant tests (node --test, compiled via tsconfig.test.json)
+  rng.ts          mulberry32 seeded RNG, sampling without repeats, fraction helpers
+data/
+  banks/          original template output: <suite>/<kind>.json, mathcounts*.json, moe.json
+  dmv.json, vocab-*.json
+public/banks/     pictures referenced by bank problems (copied from the legacy tree)
+scripts/
+  import-banks.py runs the original Perl templates (scripts/legacy/*-harness.pl) and the
+                  maths-online data scripts (moe-extract.js); sanitizes; KaTeX-checks
+  import-data.py  vocabulary and DMV
+docs/AUDIT.md     audit of every original CGI (details in docs/audit/)
+tests/            node --test (compiled via tsconfig.test.json)
 saab/             LEGACY Perl tree (39 GB) — git-ignored, read-only reference
 ```
 
@@ -53,18 +63,21 @@ saab/             LEGACY Perl tree (39 GB) — git-ignored, read-only reference
 ```bash
 npm install
 npm run dev            # http://localhost:3000
-npm test               # 22 generator/bank tests (300+ seeds per suite)
+npm test               # every test × option × seeds, every bank variant graded
 npx tsc --noEmit       # typecheck — must be clean
 npm run build          # production build — must pass
 npm run start -- -p 3100
+python3 scripts/import-banks.py [bank]   # regenerate data/banks from ./saab (bank: calculus, hsm, …)
+python3 scripts/import-data.py           # regenerate vocabulary + DMV
 ```
 
 Verify browser behavior with the headless Chrome container on this box
 (CDP at `127.0.0.1:9222`, container `headless-shell`): navigate via the
 docker gateway `http://172.18.0.1:3100/...` (the app's host port), drive
-setup → start → answer → check, and assert grading feedback. A reference
-sweep lives in the session history; recreate it rather than trusting
-HTTP 200s. Always inspect at least one screenshot for visual changes.
+setup → start → answer → check, and assert grading feedback:
+`node scripts/browser-sweep.mjs http://172.18.0.1:3100 <ids,comma> <outdir>`
+reports KaTeX errors, broken images and console errors per test, and saves
+screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
 
 ## Rules that matter here
 
@@ -77,19 +90,24 @@ HTTP 200s. Always inspect at least one screenshot for visual changes.
   as the old URL>` (see TEST_MAP §8). Do not copy its defects: shared tmp
   files, answers in hidden fields/cookies, `eval()` on input, shell calls,
   plaintext passwords. DISSECTION.md lists them.
-- **Generators are seeded.** Every problem comes from `mulberry32(seed)`;
-  same seed must produce the same test (shareable/reproducible). New
-  generators must return `Problem` (`prompt`, `solution`, optional
-  `choices`+`answerIndex` or numeric `answer`+`tolerance`, optional
-  `graph`, optional `hint`) and pass the invariant tests (no duplicate
-  choices, finite answers, worked solution present).
-- **Math is KaTeX, graphs are SVG.** Write math as `$...$` LaTeX inside
-  prompt/solution strings; attach `graph: GraphSpec` for plotted problems.
-  Do not reintroduce GIF/Mathematica assets or image-based math.
+- **Content comes from the originals.** Suites are not hand-written:
+  `python3 scripts/import-banks.py [bank]` re-runs the legacy templates
+  (needs ./saab and /usr/bin/perl) and rewrites `data/banks/` and
+  `public/banks/`. Fix content problems in the importer (sanitizer, markup
+  conversion, drop lists), not by editing the JSON. It prints templates it
+  dropped (broken in the original, or math KaTeX can't parse).
+- **Everything is seeded.** Every test's `gen(seed, n, opts)` must be
+  deterministic (same link = same problems) and must not repeat a question
+  within a test while the bank has others (`sampleIdx`). New tests return
+  `Problem` (see lib/problem.ts) and are covered by `npm test`, which grades
+  the right answer for every option combination and many seeds.
+- **Math is KaTeX.** Hand-written problems use `$…$` (write currency as
+  `\\$`); imported banks are sanitized HTML with `\(…\)` math
+  (`Problem.html`). New graphs are SVG (FunctionGraph); the original
+  pre-rendered pictures are only used for imported problems.
 - **Kind selectors are parity, not decoration.** The original suites have
   exact kind lists (calculus 13, HSM 4, actuarial 5 exams, MATHCOUNTS 9,
-  vocab blocks-of-30, DMV 10/20/30/40). Keep the `make*Problem(r, kind)`
-  makers and Runner `variants` wiring when editing suites.
+  vocab blocks-of-30, DMV 10/20/30/40). They are `options` on the TestDefs.
 - **No accounts/server state.** Tests run fully client-side; custom vocab
   files are parsed in the browser (1 MB cap, never uploaded); progress is
   localStorage with a visible failure warning. Keep CSP/security headers

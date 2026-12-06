@@ -3,10 +3,11 @@
 **Live: https://saab-weld.vercel.app**
 
 Free online tests and math drills, rebuilt from the original Perl/CGI site
-(1999–2026, Elias Saab) as a modern Next.js + TypeScript app. Same problem
-quality — randomised parameters, clean answers, hints and worked solutions —
-with none of the legacy risks: no shared server temp files, no answers in
-hidden fields/cookies, no shell calls, no server file uploads.
+(1999–2026, Elias Saab) as a modern Next.js + TypeScript app. The problems
+*are* the originals: about 5,600 of the site's Perl problem templates are
+run offline and shipped as banks, and the MathDrills are faithful ports —
+with none of the legacy risks: no server code at all, no answers in hidden
+fields/cookies, no shell calls, no uploads.
 
 ## Run
 
@@ -19,20 +20,27 @@ npm run build && npm run start
 
 ## What's here
 
-- **MathDrills** — factoring, distance/speed/time, percent, prime factorization,
-  LCM/GCD, work completion, linear equations, fraction drills, roots
-- **Timed** — Fraction Attack & ArithmAttack (2 minutes, as many as you can)
-- **Suites** — High School Math, Calculus (13 topics), Actuarial (SOA Exam
-  P/FM/MFE/MLC/C, 5-choice), MATHCOUNTS, California DMV (607 imported questions)
-- **Vocabulary** — SAT (3,457 words), TOEFL, French, Spanish, German lists
-  imported from the original site, plus upload-your-own-list parsed **in the
-  browser only** (1 MB cap, never uploaded)
-- **Youngsters** — fruit addition, addition & multiplication table quizzes
-- **Tools** — fraction calculator, loan amortization; printable worksheets
-- **Progress** — scores and missed-problem redo stored only in `localStorage`
+- **Suites** (from the original template banks, multiple choice or typed answers):
+  Elementary School Math (11 topics, ~380 templates), High School (Algebra,
+  Geometry, Trigonometry, Calculus Prep, ~1,800), Calculus (13 topics,
+  ~1,160), MATHCOUNTS (551, by topic or round) and the 157 one-by-one set,
+  Actuarial (Exam P/FM/MFE/MLC/C, ~1,590), California DMV (579 questions,
+  with road signs)
+- **MathDrills** — factoring (typed factorisations, degree 2–5), distance/speed/
+  time, percent, prime factorization, LCM/GCD, work completion, linear systems
+  (2–4 variables), fractions (lowest terms), roots, probability, number bases
+- **Timed** — Fraction Attack, ArithmAttack (2 min) and the original 60 s attack
+- **Vocabulary** — SAT (3,456 words), TOEFL (872), French, Spanish, German;
+  random or 30 words at a time; your own list, parsed **in the browser only**
+- **maths online** — the 28 University of Vienna tests with all their items
+- **Youngsters** — fruit addition, fill-in addition & multiplication tables
+- **Tools** — fraction calculator with steps, loan amortization; worksheets
+- **Progress** — per-test scores and one-click retakes, stored only in `localStorage`
 
-Tests are reproducible: every run has a seed, and missed problems can be
-redone immediately with worked solutions.
+Tests are reproducible: every run has a test number (seed) in the URL, so
+the same link gives the same problems; missed problems can be redone with
+worked solutions. See [docs/AUDIT.md](docs/AUDIT.md) for the audit of the
+original CGIs that drove this.
 
 ## For coding agents
 
@@ -46,13 +54,15 @@ records how the site was created.
 
 | Path | What |
 |---|---|
-| [lib/generators.ts](lib/generators.ts) | Problem generators ported from the Perl CGIs |
-| [lib/banks.ts](lib/banks.ts) | Vocab/DMV banks (data in [data/](data)) |
-| [lib/rng.ts](lib/rng.ts) | Seeded RNG, fraction parsing/formatting |
+| [lib/tests/](lib/tests) | Every runnable test (`TestDef`), by area; [lib/registry.ts](lib/registry.ts) collects them |
+| [lib/legacy.ts](lib/legacy.ts) | Problems from the original template banks in [data/banks/](data/banks) |
+| [lib/banks.ts](lib/banks.ts) | Vocabulary / DMV banks (data in [data/](data)) |
+| [lib/grade.ts](lib/grade.ts), [lib/poly.ts](lib/poly.ts) | Grading: numbers, fractions, multi-field, typed factorisations |
 | [components/Runner.tsx](components/Runner.tsx) | Test runner (setup → run → results → redo missed) |
-| [scripts/import-data.py](scripts/import-data.py) | Re-import banks from the legacy `./saab` tree |
-| [tests/](tests) | Generator invariant tests (`npm test`) |
-| [TEST_MAP.md](TEST_MAP.md) | Map of every test on the original site + its source file |
+| [scripts/import-banks.py](scripts/import-banks.py) | Runs the original Perl templates offline → `data/banks/` (needs `./saab`) |
+| [scripts/import-data.py](scripts/import-data.py) | Re-imports vocabulary and DMV from `./saab` |
+| [tests/](tests) | `npm test`: every test × option × many seeds, every bank variant |
+| [docs/AUDIT.md](docs/AUDIT.md) | Audit of every original CGI, and what was done about each finding |
 
 ## Legacy code
 
@@ -65,6 +75,7 @@ prefer `chmod 600`).
 ## Verify
 
 ```bash
-npm test         # 22 generator tests, 300 seeds per suite
-npm run build    # production build + typecheck
+npm test         # 42 tests: every test, option and bank variant is graded
+npm run typecheck
+npm run build    # production build
 ```

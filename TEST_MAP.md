@@ -140,23 +140,23 @@ Full list in `tests.json` under `paid_catalog`.
 ## 8. Source code — `./saab/` (same path names)
 
 Confirmed: the live URL path maps 1:1 to a file under
-[saab/](/home/ps/git/saab.org/saab) — **61/61 mapped tests present**
+[saab/](saab) — **61/61 mapped tests present**
 (29 Perl CGI, 32 HTML/JS). Tree: ~141k files, 39 GB (includes photos,
 videos, backups and `.bak`/`.OLD` CGI variants not listed here).
 
 | Live URL | Source file |
 |---|---|
-| `www.saab.org/dmv.cgi` | [saab/dmv.cgi](/home/ps/git/saab.org/saab/dmv.cgi) (30 KB Perl) |
-| `www.saab.org/vocab.cgi`, `vocab_up.cgi` | [saab/vocab.cgi](/home/ps/git/saab.org/saab/vocab.cgi), [saab/vocab_up.cgi](/home/ps/git/saab.org/saab/vocab_up.cgi) + lists in [saab/words/](/home/ps/git/saab.org/saab/words) (`satshuffled.all`, `french.all`, `spanish.all`, `german.all`, `tofelshuffled.all`) |
-| `www.saab.org/hsm.cgi` / `calculus.cgi` / `actuarial.cgi` | [saab/hsm.cgi](/home/ps/git/saab.org/saab/hsm.cgi), [saab/calculus.cgi](/home/ps/git/saab.org/saab/calculus.cgi), [saab/actuarial.cgi](/home/ps/git/saab.org/saab/actuarial.cgi) |
-| `mathcounts.saab.org/mc.cgi` | [saab/mc.cgi](/home/ps/git/saab.org/saab/mc.cgi); problem bank in [saab/family/mathcounts/](/home/ps/git/saab.org/saab/family/mathcounts) (`ALLPROBLEMS`, `algebraproblems`, `geometryproblems`, …) |
-| `sat.saab.org/sat.cgi` (403 live) | [saab/sat.cgi](/home/ps/git/saab.org/saab/sat.cgi) (62 KB — code exists, web server blocks it) |
-| `www.saab.org/mathdrills/*.cgi` | [saab/mathdrills/](/home/ps/git/saab.org/saab/mathdrills) (`factor.cgi`, `sdv.cgi`, `percent.cgi`, `primef.cgi`, `lcmgcd.cgi`, `workcompletion.cgi`, `lineq.cgi`, `fraction.cgi`, `fraction_a.cgi`, `mathc_table.cgi`, `attack.html`, …) |
-| `www.saab.org/moe/moe/tests/**` (28 tests) | [saab/moe/moe/tests/](/home/ps/git/saab.org/saab/moe/moe/tests) (33 HTML files incl. puzzle extras) |
-| Upload tests | [saab/fupvocab.html](/home/ps/git/saab.org/saab/fupvocab.html) → [saab/fup.cgi](/home/ps/git/saab.org/saab/fup.cgi); [saab/fupvocab2.html](/home/ps/git/saab.org/saab/fupvocab2.html) → [saab/fup2.cgi](/home/ps/git/saab.org/saab/fup2.cgi) |
+| `www.saab.org/dmv.cgi` | [saab/dmv.cgi](saab/dmv.cgi) (30 KB Perl) |
+| `www.saab.org/vocab.cgi`, `vocab_up.cgi` | [saab/vocab.cgi](saab/vocab.cgi), [saab/vocab_up.cgi](saab/vocab_up.cgi) + lists in [saab/words/](saab/words) (`satshuffled.all`, `french.all`, `spanish.all`, `german.all`, `tofelshuffled.all`) |
+| `www.saab.org/hsm.cgi` / `calculus.cgi` / `actuarial.cgi` | [saab/hsm.cgi](saab/hsm.cgi), [saab/calculus.cgi](saab/calculus.cgi), [saab/actuarial.cgi](saab/actuarial.cgi) |
+| `mathcounts.saab.org/mc.cgi` | [saab/mc.cgi](saab/mc.cgi); problem bank in [saab/family/mathcounts/](saab/family/mathcounts) (`ALLPROBLEMS`, `algebraproblems`, `geometryproblems`, …) |
+| `sat.saab.org/sat.cgi` (403 live) | [saab/sat.cgi](saab/sat.cgi) (62 KB — code exists, web server blocks it) |
+| `www.saab.org/mathdrills/*.cgi` | [saab/mathdrills/](saab/mathdrills) (`factor.cgi`, `sdv.cgi`, `percent.cgi`, `primef.cgi`, `lcmgcd.cgi`, `workcompletion.cgi`, `lineq.cgi`, `fraction.cgi`, `fraction_a.cgi`, `mathc_table.cgi`, `attack.html`, …) |
+| `www.saab.org/moe/moe/tests/**` (28 tests) | [saab/moe/moe/tests/](saab/moe/moe/tests) (33 HTML files incl. puzzle extras) |
+| Upload tests | [saab/fupvocab.html](saab/fupvocab.html) → [saab/fup.cgi](saab/fup.cgi); [saab/fupvocab2.html](saab/fupvocab2.html) → [saab/fup2.cgi](saab/fup2.cgi) |
 
-Root cause found for the broken test: [saab/fc.cgi](/home/ps/git/saab.org/saab/fc.cgi:12)
-does `require "mylib.cgi"` — [saab/mylib.cgi](/home/ps/git/saab.org/saab/mylib.cgi)
+Root cause found for the broken test: [saab/fc.cgi](saab/fc.cgi:12)
+does `require "mylib.cgi"` — [saab/mylib.cgi](saab/mylib.cgi)
 exists locally (64 KB) but is missing from the live server's Perl `@INC`,
 hence the live software error. Every test in `tests.json` now carries
 `local_path`, `local_size_bytes` and `kind` (`perl-cgi` / `html-js`).

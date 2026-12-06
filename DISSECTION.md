@@ -15,8 +15,9 @@ One shared engine (`calculus.cgi` / `hsm.cgi` / `actuarial.cgi` / `mc.cgi` /
    `ChooseElementsFromList` for parameters; hand-authored near-miss formulas
    or `AddNoise` (±1, ±2, ∓3) for distractors.
 3. Answers are **5-choice A–E** radio buttons (correct answer shuffled into a
-   random slot) — free-text entry exists in the library (`gridin`) but is
-   disabled everywhere in practice.
+   random slot). Free-text entry (`$gridin=1`) is used by 368 HSM template
+   slots — and leaks into later problems because nothing resets it (see
+   docs/audit/engine.md §6.1).
 4. State lives in ~14 hidden form fields + per-user server files
    (predictable `tmp/` names with IP+PID); scoring is exact letter match,
    with anti-resubmit by overwriting the answer file with a sentinel.
@@ -45,15 +46,25 @@ hints that reveal part of the answer, and sequential template cycling.
 
 - **Per-problem generated graphs:** `MakeImage()` writes a Mathematica
   notebook per request and shells out to `/usr/local/bin/math`, embedding
-  the exported GIF (`<img>`). Heavy, licensed, shell-out — not carried over.
+  the exported GIF (`<img>`). Every reachable call is guarded by
+  `$mmaOn=0`, so in practice the pre-rendered GIF below is always used.
 - **Pre-rendered GIF library:** 904 files in `calculusgif/`, 1,349 in
   `actuarialgif/` (named `<kind>_p<N>.gif`, some parameterized, some shared);
   14,691 GIFs and ~29k JPG/PNG across the whole tree.
 - Score counters as digit GIFs; fruit photos (50×50) in fruit addition;
   maths-online header art and drag tiles in JS.
-- **Modern replacement:** client-side SVG function plots
-  ([FunctionGraph](/home/ps/git/saab.org/components/FunctionGraph.tsx)) +
-  KaTeX math (the original used MathJax 2.7.2). No Mathematica, no GIFs.
+- **Modern replacement:** problems imported from the original banks keep
+  their pre-rendered pictures (only the ~1,100 referenced files, copied to
+  `public/banks/`); new graphs are client-side SVG
+  ([FunctionGraph](components/FunctionGraph.tsx)); math is KaTeX (the
+  original used MathJax 2.7.2). Measured image use: 17% of calculus
+  prompts (not 7%), 39% of HSM slots, ~0% of actuarial.
+
+## How the replacement uses this
+
+The batch suites are no longer re-implemented: `scripts/import-banks.py`
+runs every reachable template of every kind offline (several seeds each)
+and ships the results as `data/banks/`. See [docs/AUDIT.md](docs/AUDIT.md).
 
 ## Selectors implemented in the replacement
 
