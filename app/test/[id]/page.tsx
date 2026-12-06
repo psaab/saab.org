@@ -29,7 +29,7 @@ function CustomVocab() {
   };
   if (rows) return <Runner id="custom-vocab" title="Your Vocabulary List" gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, () => vocabProblem(r, rows, true)); }} />;
   return (<main className="wrap"><h1>Practice Your Own Vocabulary List</h1><div className="card">
-    <p>Choose a text file with one “word &lt;tab&gt; definition” per line. It is read only in your browser — nothing is uploaded (the original site uploaded it to a shared server folder).</p>
+    <p>Choose a text file with one “word &lt;tab&gt; definition” per line. It is read only in your browser — nothing is uploaded.</p>
     <input type="file" accept=".txt,.csv,.all" aria-label="Vocabulary file" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
     {err && <p role="alert" className="warn">{err}</p>}</div></main>);
 }

@@ -22,7 +22,7 @@ export function vocabProblem(r: Rng, rows: string[][], custom = false): Problem 
   while (wrong.size < 3) { const d = rows[ri(r, 0, rows.length - 1)][1]; if (d !== def) wrong.add(d); }
   const all = shuffle(r, [def, ...wrong]);
   return { prompt: `What does “${word}” mean?`, choices: all, answerIndex: all.indexOf(def),
-    solution: `“${word}” — ${def}.${custom ? "" : " (From the original saab.org word list.)"}` };
+    solution: `“${word}” — ${def}.` };
 }
 interface DmvQ { q: string; correct: string; wrong: string[] }
 export function dmvProblem(r: Rng): Problem {

@@ -22,7 +22,7 @@ const near = (v: number, r: Rng, n = 3) => { const s = new Set<string>(); while 
 
 export const SUITES: Record<string, Suite> = {
   // ---- MathDrills (saab/mathdrills/*.cgi) ----
-  factor: { title: "Factoring Polynomials", category: "MathDrills", desc: "Factor quadratics, levelled like the original factor.cgi.", gen: (r) => {
+  factor: { title: "Factoring Polynomials", category: "MathDrills", desc: "Factor quadratics, levelled from easy to hard.", gen: (r) => {
     const a = ri(r, -9, 9) || 3, b = ri(r, -9, 9) || -4, s = a + b, p = a * b;
     return num(Math.max(-a, -b), `Factor:  x² ${s >= 0 ? "+" : "−"} ${Math.abs(s)}x ${p >= 0 ? "+" : "−"} ${Math.abs(p)}   —  give the larger root.`,
       `x² + (${s})x + (${p}) = (x + (${a}))(x + (${b})), so the roots are ${-a} and ${-b}; the larger is ${Math.max(-a, -b)}.`,
