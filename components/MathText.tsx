@@ -12,7 +12,7 @@ import { renderMath, renderHtmlMath } from "@/lib/mathrender";
 export { renderMath, renderHtmlMath };
 
 interface MJ {
-  tex2svgPromise(tex: string, o: { display: boolean }): Promise<Element>;
+  tex2svgPromise(tex: string, o: { display: boolean; containerWidth?: number; em?: number; ex?: number }): Promise<Element>;
   startup: { promise: Promise<void>; document: { updateDocument(): void } };
 }
 declare global { interface Window { MathJax?: MJ | Record<string, unknown> } }
@@ -23,7 +23,11 @@ function loadMathJax(): Promise<MJ> {
   ready = new Promise<MJ>((resolve, reject) => {
     window.MathJax = {
       loader: { paths: { mathjax: "/mathjax", fonts: "/mathjax/fonts" } },
-      svg: { fontCache: "local" },
+      // Display formulas wider than their box break onto more lines (phones)
+      // instead of scrolling sideways.
+      // Fira (sans-serif) math matches the site's text; self-hosted under /mathjax/fonts.
+      output: { font: "mathjax-fira" },
+      svg: { fontCache: "local", displayOverflow: "linebreak", linebreaks: { inline: true, width: "100%" } },
       options: {
         // Speech for screen readers (MathJax 4 adds an aria-label and
         // aria-braillelabel to every formula). The speech engine runs in a
@@ -57,6 +61,14 @@ function loadMathJax(): Promise<MJ> {
   return ready;
 }
 
+// The width a formula may use (for line breaking), and the text's font size.
+function box(el: HTMLElement) {
+  let p: HTMLElement | null = el.parentElement;
+  while (p && getComputedStyle(p).display === "inline") p = p.parentElement;
+  const em = parseFloat(getComputedStyle(el).fontSize) || 16;
+  return p ? { containerWidth: p.clientWidth - parseFloat(getComputedStyle(p).paddingLeft) - parseFloat(getComputedStyle(p).paddingRight), em, ex: em / 2 } : {};
+}
+
 // MathJax conversions must not interleave: run them one after another.
 let queue: Promise<unknown> = Promise.resolve();
 function typeset(root: HTMLElement) {
@@ -66,10 +78,13 @@ function typeset(root: HTMLElement) {
     const mj = await loadMathJax();
     for (const el of spans) {
       if (!el.isConnected || el.dataset.done) continue;
-      const tex = el.textContent ?? "";
+      // Fractions in answer choices and short prompts are what the student
+      // reads and compares: set them full size there ([data-bigfrac]).
+      let tex = el.textContent ?? "";
+      if (el.dataset.display !== "1" && /\\frac/.test(tex) && el.closest("[data-bigfrac]")) tex = `\\displaystyle ${tex}`;
       try {
         const node = await Promise.race([
-          mj.tex2svgPromise(tex, { display: el.dataset.display === "1" }),
+          mj.tex2svgPromise(tex, { display: el.dataset.display === "1", ...box(el) }),
           new Promise<never>((_, no) => setTimeout(() => no(new Error("timeout")), 10000)),
         ]);
         el.replaceChildren(node);

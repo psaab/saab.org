@@ -74,7 +74,7 @@ export function fractionSteps(a: string, op: FracOp, b: string): FracResult | Fr
   if (typeof y === "string") return { ok: false, error: `Second number: ${y}` };
   const fx = mixedValue(x), fy = mixedValue(y);
   if (op === "÷" && fy.n === 0) return { ok: false, error: "You cannot divide by zero." };
-  const steps: string[] = [`Consider the entered expression $${texInput(x)} ${opTex[op]} ${paren(texInput(y))}$.`];
+  const steps: string[] = [`Start with $${texInput(x)} ${opTex[op]} ${paren(texInput(y))}$.`];
   const hasWhole = (m: Mixed) => m.w !== 0 && m.n !== 0 && m.d !== 1;
   // 1. improper fractions, 2. reduce each
   let p = fx, q = fy;

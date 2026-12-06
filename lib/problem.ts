@@ -30,7 +30,7 @@ export interface Problem {
   // as the fraction of pairs right; tiles whose text is identical are interchangeable.
   board?: { left: string[]; right: string[]; match: number[] };
   // Learning record (lib/learning.ts). `skill` names what the problem
-  // practises (a suite kind or a Grade 3 lesson; absent = the whole test).
+  // practices (a suite kind or a Grade 3 lesson; absent = the whole test).
   // `ref` and `origin` are set by the Runner / review page, never by tests.
   skill?: string;
   ref?: ItemRef;

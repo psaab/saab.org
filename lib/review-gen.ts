@@ -25,7 +25,7 @@ export async function reviewProblems(items: Item[], tests: Record<string, TestDe
   return out;
 }
 
-/** A mixed review: `per` fresh problems from each of several practised skills, interleaved. */
+/** A mixed review: `per` fresh problems from each of several practiced skills, interleaved. */
 export async function mixedProblems(skills: Skill[], seed: number, n: number, tests: Record<string, TestDef>, per = 2): Promise<Problem[]> {
   const r = mulberry32(seed);
   const usable = skills.filter((s) => tests[s.t] && !tests[s.t].timed);

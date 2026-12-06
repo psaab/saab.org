@@ -154,6 +154,9 @@ test("mixed review: two problems per skill, interleaved, each regenerable from i
 test("symbol keys depend on the kind of answer, never its value", () => {
   const num = (answer: number, placeholder?: string): Problem => ({ prompt: "", solution: "", answer, placeholder });
   assert.deepEqual(answerKeys(num(3)), NUMERIC_KEYS);
+  assert.deepEqual(answerKeys(num(3), true), [], "young learners: whole numbers");
+  assert.deepEqual(answerKeys(num(3.5, "$0.00"), true), ["."]);
+  assert.deepEqual(answerKeys(num(1.2, "$0.00"), true), answerKeys(num(4, "$0.00"), true), "still never the value");
   assert.deepEqual(answerKeys(num(-0.75)), NUMERIC_KEYS);
   assert.ok(answerKeys(num(245, "h:mm")).includes(":"));
   assert.deepEqual(answerKeys({ prompt: "", solution: "", choices: ["a"], answerIndex: 0 }), []);

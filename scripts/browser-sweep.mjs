@@ -83,9 +83,14 @@ const nav = async (url) => {
 // Optional home-page check
 if (flags.has("--home")) {
   await nav(`${base}/`);
-  const home = await ev(`(() => ({ h1: document.querySelector("h1")?.innerText, links: document.querySelectorAll(".dir a").length, folds: document.querySelectorAll(".dirFold").length }))()`);
+  // Level picker: every level's list together must reach every catalog test.
+  const home = await ev(`(async () => {
+    const seen = new Set(), tiles = [...document.querySelectorAll("button.levelTile")];
+    for (const t of tiles) { t.click(); await new Promise((r) => setTimeout(r, 150)); document.querySelectorAll("a.testRow").forEach((a) => seen.add(a.getAttribute("href"))); }
+    return { h1: document.querySelector("h1")?.innerText, levels: tiles.length, links: seen.size };
+  })()`);
   await shot("home");
-  const ok = home.links > 50 && logs.length === 0;
+  const ok = home.levels >= 4 && home.links === catalog.length && logs.length === 0;
   console.log(JSON.stringify({ check: "home", ...home, logs: [...logs], ok }));
   if (!ok) failures.push("home");
 }

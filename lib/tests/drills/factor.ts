@@ -51,7 +51,7 @@ export function makeFactorProblem(r: Rng, kindIdx: number, degIdx: number, levId
     tries: n,
     creditByTries: true, // as the original: n factors offered, minus one per factor handed over as a hint
     onWrong: (attempt) => ({
-      hint: `You are not right. Here is a hint: ${attempt === 1 ? "the first factor is" : `the first ${attempt} factors are`} filled in for you — find the rest.`,
+      hint: `Not quite. Here is a hint: ${attempt === 1 ? "the first factor is" : `the first ${attempt} factors are`} filled in for you — find the rest.`,
       prefill: each.slice(0, attempt).join(""),
     }),
     hint: `Each factor $(a${v} + b)$ gives a root $${v} = -b/a$. Try values $-b/a$ where $b$ divides the constant term and $a$ divides the leading coefficient.`,

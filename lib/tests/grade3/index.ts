@@ -47,7 +47,7 @@ const ANSWERS = ["original", "mc", "typed"] as const;
 export const GRADE3_TESTS: TestDef[] = GRADE3_TOPICS.map(({ id, title, chapter }) => suite({
   id,
   title: `Grade 3 · ${title}`,
-  intro: `${chapter.question} Practise all lessons mixed together, or focus on one lesson at a time. Every problem has fresh numbers, a hint, and a worked solution.`,
+  intro: `${chapter.question} Practice all lessons mixed together, or focus on one lesson at a time. Every problem has fresh numbers, a hint, and a worked solution.`,
   // Every problem knows its lesson (the skill whose level it counts for), also in the mixed kind.
   kinds: ((lessons) => [mixedKind("All lessons mixed", lessons), ...lessons])(
     chapter.lessons.map((l) => kind(l.title, fixed(l.sources), `Objective: ${l.objective}`))),

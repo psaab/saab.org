@@ -331,7 +331,21 @@ def sanitize(s, img=lambda src: None):
     r = re.sub(r"\ue000(\d+)\ue001", put, c.result())
     r = re.sub(r"(\s*<br>\s*){3,}", "<br><br>", r)
     r = re.sub(r"^(\s|<br>)+|(\s|<br>)+$", "", r)
-    return r.strip()
+    return fix_typos(r).strip()
+
+# Typos in the original templates' prose (outside formulas), fixed on import.
+TYPOS = [
+    (re.compile(r"\b(minutes|hours) form (?=\d|the \d)"), r"\1 from "),
+    (re.compile(r"\b(less|greater|more) than a right angles\b"), r"\1 than a right angle"),
+    (re.compile(r"\blength of rectangular\b"), "length of a rectangular"),
+    (re.compile(r"(^|[.!?]\s+|<br>\s*)it is clear\b"), r"\1It is clear"),
+    (re.compile(r"(<br>\s*)+\.\s*(?=<br>|$)"), ""),   # a lone "." on its own line
+]
+def fix_typos(r):
+    parts = re.split(r"(\\\(.*?\\\)|\\\[.*?\\\])", r, flags=re.S)  # leave formulas alone
+    for i in range(0, len(parts), 2):
+        for pat, rep in TYPOS: parts[i] = pat.sub(rep, parts[i])
+    return "".join(parts)
 
 ONE_WAY = re.compile(r"^(?:\s|<br>)*(?:<span[^>]*>)?(?:\s|<br>)*(here is one way of doing this problem:?|one way:?)(?:\s|<br>)*(?:</span>)?(?:\s|<br>)*", re.I)
 def clean_solution(s, img):
@@ -473,7 +487,8 @@ def moe():
             os.makedirs(os.path.dirname(os.path.join(dst_root, rel)), exist_ok=True)
             shutil.copyfile(path, os.path.join(dst_root, rel))
             return "/banks/moe/" + rel
-        H = lambda h: sanitize(unwrap_cells(h or ""), img)
+        # The English pages kept German connectives in set definitions ("x = 3 oder x = 4").
+        H = lambda h: re.sub(r"(?<=\s)(oder|und)(?=\s)", lambda m: {"oder": "or", "und": "and"}[m.group(1)], sanitize(unwrap_cells(h or ""), img))
         title = re.sub(r"\s*-\s*(multiple choice test.*|puzzle|association of categories|interactive test)$", "", t.get("title") or "", flags=re.I).strip()
         e = {"id": "moe-" + os.path.basename(t["file"])[:-5], "title": title, "format": t["format"]}
         if t["format"] in ("mc-single", "mc-multi"):

@@ -113,7 +113,7 @@ export const mixedKind = (label: string, kinds: Kind[], note?: string): Kind => 
 export const KIND_GROUP = "What kind of problems?";
 
 const MODE_LABEL: Record<AnswerMode, string> = {
-  original: "As in the original (typing or choosing)", mc: "Multiple choice (A–E)", typed: "Typing the answer",
+  original: "Mixed: some typed, some multiple choice", mc: "Multiple choice (A–E)", typed: "Typing the answer",
 };
 export interface SuiteConfig {
   id: string; title: string; intro?: string;

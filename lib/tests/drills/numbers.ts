@@ -38,7 +38,7 @@ export const PRIMEF_TEST = def({
     return {
       prompt: `Find the prime factorization of ${n}.\nEnter the prime factorization below separated by a blank space. To enter the prime factorization of $300 = 2^2 \\cdot 3 \\cdot 5^2$, you can enter it in any order: 3 2^2 5^2.`,
       check: primeFactorCheck(n),
-      answerLabel: pfText(m),
+      answerLabel: `$${pfTex(m)}$ (typed ${pfText(m)})`, accept: [pfText(m)], // check() grades; accept[0] is how it is typed
       placeholder: "e.g. 2^2 3 5^2",
       hint: `Part of your answer is $${top[1] > 1 ? `${top[0]}^{${top[1]}}` : top[0]}$ (typed ${top[1] > 1 ? `${top[0]}^${top[1]}` : top[0]}).`,
       solution: `Divide by primes, smallest first: $${divisionSteps(n)}$. So $${n} = ${pfTex(m)}$, entered as ${pfText(m)}.`,
@@ -55,7 +55,7 @@ function lcmgcdProblem(r: Rng, lev: number, isLcm: boolean): Problem {
   const res = pick.map(([p, e]) => (e > 1 ? `${p}^{${e}}` : `${p}`)).join(" \\cdot ");
   return {
     prompt: isLcm ? `Find the lowest common multiple of ${a} and ${b}.` : `Find the greatest common divisor of ${a} and ${b}.`,
-    answer: ans, tolerance: 0,
+    answer: ans, tolerance: 0, keys: [], // always a whole number: no symbol keys
     hint: `The prime factorizations are $${a} = ${pfTex(fa)}$ and $${b} = ${pfTex(fb)}$.`,
     solution: `$${a} = ${pfTex(fa)}$ and $${b} = ${pfTex(fb)}$. The ${isLcm ? "LCM takes every prime with its highest" : "GCD takes the common primes with their lowest"} exponent: $${res} = ${ans}$.`,
   };

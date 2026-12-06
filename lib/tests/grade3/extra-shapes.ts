@@ -201,7 +201,7 @@ const countLines = generator(4, (r, k, mode) => {
     image: gridPicture({ cols: w + 2, rows: h + 2, cell: 26, figs: [{ cells: F, dx: 1, dy: 1, color: pick(r, FIG_COLORS) }] }),
     hint: "Try folding it up and down, side to side, and along both diagonals. Count the folds where the halves match.",
     solution: n === 0 ? "None of the folds (up and down, side to side, or along a diagonal) makes the two halves match, so the figure has $0$ lines of symmetry."
-      : `The halves match when you fold it ${names.join(", ")}. So it has $${n}$ line${n > 1 ? "s" : ""} of symmetry.${n < 4 ? " Other folds do not make the halves match." : ""}`,
+      : `The halves match when you fold it ${[...new Set(names)].map((x) => (x === "along a diagonal" && names.filter((y) => y === x).length > 1 ? "along both diagonals" : x)).join(", ")}. So it has $${n}$ line${n > 1 ? "s" : ""} of symmetry.${n < 4 ? " Other folds do not make the halves match." : ""}`,
   }, n, [0, 1, 2, 4].filter((x) => x !== n), (v) => `$${v}$`, { unit: "lines", allowNonPositive: true });
 });
 

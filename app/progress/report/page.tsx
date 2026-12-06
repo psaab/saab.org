@@ -59,7 +59,7 @@ export default function ReportPage() {
         <button className="primary" type="button" onClick={() => window.print()}>Print or save as PDF</button>
         {!shared && <button type="button" onClick={copyLink}>{copied ? "Link copied" : "Copy a link to this report"}</button>}
       </div>
-      {!shared && <p className="muted small noprint">The link holds the report itself (after the #, which is never sent to any server). Anyone with the link can read it; it does not change as you practise.</p>}
+      {!shared && <p className="muted small noprint">The link holds the report itself (after the #, which is never sent to any server). Anyone with the link can read it; it does not change as you practice.</p>}
 
       <div className="kpiStrip">
         <div><strong>{rep.sessions}</strong><span>Sessions</span></div>
@@ -91,7 +91,7 @@ export default function ReportPage() {
               </div>
             ))}
           </>
-        ) : <p className="muted">No skills practised yet.</p>}
+        ) : <p className="muted">No skills practiced yet.</p>}
       </div>
 
       {rep.recent.length > 0 && (

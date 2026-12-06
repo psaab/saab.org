@@ -14,6 +14,10 @@ import PairBoard, { type Pairs } from "@/components/PairBoard";
 import Scratchpad from "@/components/Scratchpad";
 import SymbolBar, { useCoarsePointer } from "@/components/SymbolBar";
 import { answerKeys, numericAnswer } from "@/lib/keys";
+import { levelOf } from "@/lib/levels";
+
+// Young learners' whole-number answers need no minus or fraction keys.
+const YOUNG = new Set(["grade3", "elementary"]);
 import { KIND_GROUP } from "@/lib/suite";
 import { LEVELS, loadLearning, loadRewards, milestones, recordRun, saveLearning, skillKey, streak, type Change, type Outcome, type RunKind, type Skill, skillName } from "@/lib/learning";
 import { TESTS } from "@/lib/registry";
@@ -22,6 +26,34 @@ export type Gen = (seed: number, count: number, opts: number[]) => Problem[] | P
 interface Answer { p: Problem; given: Given; ok: boolean; tries: number; score: number }
 const total = (as: Answer[]) => as.reduce((s, a) => s + a.score, 0);
 const newSeed = () => Math.floor(Math.random() * 1e9);
+// A "solution" that only restates the answer ("Correct: 5", "Correct answer: …", "word — meaning")
+// adds nothing under "the answer is …": don't show it twice.
+// The original site's figures are small GIFs (graphs 165×120, number lines
+// 576×58 with tiny printed labels). Small figures are shown larger; wide
+// strips keep their natural size and scroll sideways on a narrow screen
+// rather than shrinking until their labels can't be read.
+function fitImages(root: HTMLElement | null) {
+  if (!root) return;
+  for (const img of root.querySelectorAll<HTMLImageElement>(".prompt img, .promptSmall img, .solution img, .mediaStage img.qimg")) {
+    if (img.closest(".choice, .board")) continue;
+    const fit = () => {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || h < 50 || w < 90) return; // inline symbols stay as they are
+      if (img.classList.contains("qimg")) { if (w < 200) img.style.width = `min(100%, ${w * 2}px)`; return; } // drawn diagrams keep their size
+      if (w < 330) img.style.width = `min(100%, ${Math.round(w * (w < 200 ? 2.1 : 1.5))}px)`;
+      else if (w / h > 4) { img.style.width = `${w}px`; img.style.maxWidth = "none"; }
+    };
+    if (img.complete) fit(); else img.addEventListener("load", fit, { once: true });
+  }
+}
+const plainText = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\\[()[\]]/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+function repeatsAnswer(solution: string, answer: string) {
+  const s = plainText(solution).replace(/[.\s]+$/, ""), a = plainText(answer).replace(/[.\s]+$/, "");
+  if (!s) return true;
+  if (!a) return false;
+  const rest = s.replace(/^(correct( answer)?|the (correct )?answer is|answer)\s*[:\-—]?\s*/, "");
+  return rest === a || (s.endsWith(a) && s.length - a.length < 40 && /[—:-]\s*$/.test(s.slice(0, s.length - a.length)));
+}
 const TIMED_BATCH = 300;
 
 export function Content({ p, text }: { p: Problem; text: string }) {
@@ -147,7 +179,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     }
     setLearned(null);
     if (done.length && !isRedo.current && tracking) {
-      // The options that practise just a skill: this run's, with the kind set to that skill's kind.
+      // The options that practice just a skill: this run's, with the kind set to that skill's kind.
       const ki = groups.findIndex((g) => g.label === KIND_GROUP);
       const skillOpts = (label: string) => {
         const c = ki >= 0 ? groups[ki].choices.indexOf(label) : -1;
@@ -250,6 +282,9 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     setFeedback({ ok: ok && sc >= 1, answer: rightAnswer(p), score: sc, given });
   };
 
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { fitImages(cardRef.current); }, [idx, feedback, phase, problems]);
+
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -270,7 +305,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     return () => window.removeEventListener("keydown", onKey);
   }, [phase]);
 
-  const practise = (sk: Skill) => {
+  const practice = (sk: Skill) => {
     const o = sk.o ? sk.o.split(".").map(Number) : [];
     if (o.length === groups.length && o.every((v, i) => v >= 0 && v < groups[i].choices.length)) setOpts(o);
   };
@@ -317,19 +352,19 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
         {timed && <p className="optNote">Timed drill: {timed} seconds. The next problem appears immediately after each answer. You can hide the timer while solving.</p>}
 
         <div className="row" style={{ marginTop: "1.1rem" }}>
-          <button className="primary" disabled={phase === "loading" || seed === null} onClick={() => seed !== null && start(seed)}>
+          <button className="primary startBtn" disabled={phase === "loading" || seed === null} onClick={() => seed !== null && start(seed)}>
             {phase === "loading" ? "Loading…" : "Start test"}
           </button>
         </div>
         {err && <p role="alert" className="warn" style={{ marginTop: ".8rem" }}>{err}</p>}
 
-        {shareable && <div className="seedLine">
-          <span>Quiz <code>#{seed ?? "…"}</code> — same number gives the same problems</span>
+        {shareable && <p className="seedLine">
+          <span title={seed !== null ? `Problem set #${seed}: the same link always gives the same problems` : undefined}>Same problems for someone else?</span>
           <span className="seedActions">
             {seed !== null && <button className="link" type="button" onClick={() => copyLink(seed, opts, count)}>{copied ? "Link copied" : "Copy link"}</button>}
-            <button className="link" type="button" onClick={() => setSeed(newSeed())}>New number</button>
+            <button className="link" type="button" onClick={() => setSeed(newSeed())}>New problems</button>
           </span>
-        </div>}
+        </p>}
       </div>
       {tracking && track === "test" && skills.length > 0 && (
         <div className="card skillCard">
@@ -338,8 +373,8 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
             {[...skills].sort((a, b) => a.label.localeCompare(b.label)).map((sk) => (
               <li key={skillKey(sk.t, sk.label)}>
                 <span className={`lvl lvl${sk.level}`}>{LEVELS[sk.level]}</span>
-                <span className="skillName">{sk.label || "This test"}</span>
-                {groups.length > 0 && sk.label && <button type="button" className="link" onClick={() => practise(sk)}>Practise</button>}
+                <span className="skillName">{sk.label || "Whole test"}</span>
+                {groups.length > 0 && sk.label && <button type="button" className="link" onClick={() => practice(sk)}>Practice</button>}
               </li>
             ))}
           </ul>
@@ -359,7 +394,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
       <main className="wrap wrapNarrow">
         <Link href="/" className="crumb">← All tests</Link>
         <h1>{title}</h1>
-        <div className="card">
+        <div className="card" ref={cardRef}>
           <div className="resultsHero">
             <div className="scoreRing" aria-label={`Score: ${pct} percent`}>
               <svg viewBox="0 0 108 108">
@@ -417,7 +452,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
               <h2>Review missed ({missed.length})</h2>
               {missed.map((m, i) => (
                 <div key={i} className="missed">
-                  <div className="promptSmall"><Content p={m.p} text={m.p.prompt} /></div>
+                  <div className="promptSmall" data-bigfrac=""><Content p={m.p} text={m.p.prompt.trim()} /></div>
                   {m.p.image && <div className="mediaStage"><img className="qimg" src={m.p.image} alt="Picture for this question" /></div>}
                   {m.p.graph && <div className="mediaStage"><FunctionGraph spec={m.p.graph} /></div>}
                   {m.score > 0 && (
@@ -427,7 +462,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                     <PairBoard board={m.p.board} html={m.p.html} pairs={m.given.pairs ?? []} marks={boardMarks(m.p, m.given)} />
                   ) : (
                     <>
-                      <div className="missedCompare">
+                      <div className="missedCompare" data-bigfrac="">
                         <span className="missedPill"><span className="bad">Yours:</span> {m.p.choices ? <Content p={m.p} text={givenAnswer(m.p, m.given)} /> : <span className="typed">{givenAnswer(m.p, m.given)}</span>}</span>
                         <span className="missedPill"><span className="ok">Correct:</span> <Content p={m.p} text={rightAnswer(m.p)} /></span>
                       </div>
@@ -480,22 +515,23 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
             <button
               type="button"
               className="toolBtn"
+              aria-label="Scratchpad"
               aria-pressed={showScratch}
               onClick={() => setShowScratch((s) => !s)}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
               </svg>
-              Scratchpad
+              <span className="toolBtnText">Scratchpad</span>
             </button>
           </div>
         </div>
       </div>
 
       <div className={`examWorkspace${showScratch ? " withScratch" : ""}`}>
-        <div className="runnerCard">
+        <div className="runnerCard" ref={cardRef}>
           {p?.origin && <p className="origin">{skillName(p.origin)}</p>}
-          <div className="prompt">{p && <Content p={p} text={p.prompt} />}</div>
+          <div className="prompt" data-bigfrac="">{p && <Content p={p} text={p.prompt.trim()} />}</div>
           {p?.image && <div className="mediaStage"><img className="qimg" src={p.image} alt="Picture for this question" /></div>}
           {p?.graph && <div className="mediaStage"><FunctionGraph spec={p.graph} /></div>}
 
@@ -511,7 +547,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
           ) : p?.choices ? (
             <>
               {p.answerIndices && <p className="muted small" style={{ marginTop: 0 }}>Select every correct answer.</p>}
-              <div className="choices">
+              <div className="choices" data-bigfrac="">
                 {p.choices.map((c, i) => {
                   const on = p.answerIndices ? checked.includes(i) : picked === i;
                   const isStruck = !feedback && struck.includes(i);
@@ -529,7 +565,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                           if (!feedback) { e.preventDefault(); toggleStrike(i); }
                         }}
                       >
-                        <span className="letter">{p.answerIndices ? (on ? "✓" : "○") : label}</span>
+                        <span className={`letter${p.answerIndices ? " box" : ""}`}>{p.answerIndices ? (on ? "✓" : "") : label}</span>
                         <span className="choiceBody"><Content p={p} text={c} /></span>
                       </button>
                       {!feedback && (
@@ -577,7 +613,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                 value={input}
                 disabled={!!feedback}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder={p?.placeholder ?? (p?.check || (p?.accept && p.answer === undefined) ? "Your answer" : "e.g. 42, 3/4, 1 1/2, 2.5")}
+                placeholder={p?.placeholder ?? (p?.check || (p?.accept && p.answer === undefined) ? "Your answer" : "Your answer")}
                 autoFocus
                 autoComplete="off"
                 autoCapitalize="off"
@@ -588,7 +624,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
               {p?.unit && <span className="unit">{p.unit}</span>}
             </form>
           )}
-          {coarse && p && !feedback && !p.choices && !p.board && <SymbolBar keys={answerKeys(p)} target={() => (keyTarget.current?.isConnected ? keyTarget.current : inputRef.current)} />}
+          {coarse && p && !feedback && !p.choices && !p.board && <SymbolBar keys={answerKeys(p, YOUNG.has(levelOf.get(p.ref?.t ?? id) ?? ""))} target={() => (keyTarget.current?.isConnected ? keyTarget.current : inputRef.current)} />}
 
           {retryMsg && !feedback && <p role="status" className="bad" style={{ margin: ".65rem 0" }}><MathText text={retryMsg} /></p>}
           {p?.hint && !feedback && (
@@ -607,9 +643,11 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                     ? "Correct."
                     : feedback.score > 0
                       ? `Correct with ${attempt === 1 ? "1 factor" : `${attempt} factors`} given: ${fmtScore(feedback.score)} of 1.`
-                      : <>Not quite — the answer is <Content p={p} text={feedback.answer} />{/[.!?]\s*$/.test(feedback.answer.replace(/<[^>]*>/g, "")) ? "" : "."}</>)}
+                      : /<img|data:image|\.(gif|png|svg)/i.test(feedback.answer) || (p.choices && feedback.answer.length > 90)
+                        ? <>Not quite — the right answer is marked in green.</>
+                        : <>Not quite — the answer is <Content p={p} text={feedback.answer} />{/[.!?][\s$}]*(\\\))?\s*$/.test(feedback.answer.replace(/<[^>]*>/g, "")) ? "" : "."}</>)}
               </p>
-              {!p.board && <div className="solution"><Content p={p} text={p.solution} /></div>}
+              {!p.board && !repeatsAnswer(p.solution, feedback.answer) && <div className="solution"><Content p={p} text={p.solution} /></div>}
             </div>
           )}
 
@@ -630,7 +668,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
               <button className="ghost" onClick={() => finish()}>Finish now</button>
             </div>
             <p className="kbdHint">
-              {p?.board ? "Tab & Space to pair · " : p?.choices ? "A–E choose · Right-click cross out · " : ""}Enter to {feedback ? "continue" : "check"}
+              {p?.board ? "Tab & Space to pair · " : p?.choices && !feedback ? `${p.answerIndices ? "Letters A–" : "A–"}${String.fromCharCode(64 + p.choices.length)} to choose · Right-click to cross out · ` : ""}Enter to {feedback ? "continue" : "check"}
             </p>
           </div>
         </div>

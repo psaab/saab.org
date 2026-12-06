@@ -20,7 +20,7 @@ const gen = async (t: TestDef, seed: number, n: number, o: number[]) => await t.
 // The input a student would type for the right answer.
 function rightGiven(p: Problem) {
   if (p.fields) return { fields: p.fields.map((f) => `${f.answer}`) };
-  if (p.check) return { input: (p.answerLabel ?? "").split(" = ")[0] };
+  if (p.check) return { input: p.accept?.[0] ?? (p.answerLabel ?? "").split(" = ")[0] }; // accept[0]: the typed form when the label is formatted
   if (p.accept) return { input: p.accept[0] };
   return { input: `${p.answer}` };
 }

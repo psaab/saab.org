@@ -14,15 +14,20 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const span = (src: string, display: boolean) => `<span class="mj" data-display="${display ? 1 : 0}">${src}</span>`;
 
 export function renderMath(text: string): string {
-  let out = "", last = 0;
+  let out = "", last = 0, endsDot = false;
+  // "5 ft 2 in.." when an abbreviation ending in "." closes a sentence, in the
+  // text or right after a formula that ends in one ("$2\ \text{in.}$.").
+  const prose = (s: string) => esc((endsDot ? s.replace(/^\.(?!\.)/, "") : s).replace(/(\w\.)\.(?!\.)/g, "$1"));
   for (const m of text.matchAll(TOKEN)) {
-    out += esc(text.slice(last, m.index));
+    out += prose(text.slice(last, m.index));
+    const tex = m[1] ? "" : (m[2] ?? m[3] ?? m[4] ?? m[5])!;
     if (m[1]) out += "$";
-    else if (m[2] ?? m[3]) out += span(esc((m[2] ?? m[3])!), true);
-    else out += span(esc((m[4] ?? m[5])!), false);
+    else if (m[2] ?? m[3]) out += span(esc(tex), true);
+    else out += span(esc(tex), false);
+    endsDot = /\.\s*\}?\s*$/.test(tex) && !/\\ldots|\.\.\.\s*\}?\s*$/.test(tex);
     last = m.index! + m[0].length;
   }
-  return out + esc(text.slice(last));
+  return out + prose(text.slice(last));
 }
 
 // Imported banks are HTML sanitized at build time (scripts/import-banks.py:

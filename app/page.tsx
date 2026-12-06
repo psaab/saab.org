@@ -1,11 +1,17 @@
 "use client";
+// Home: pick a level ("What are you studying?"), then a test from a compact
+// list grouped by subject (lib/levels.ts). Search looks across every level.
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CATALOG, type Entry } from "@/lib/catalog";
+import { LEVELS as STAGES, levelCount, type Level } from "@/lib/levels";
 import { loadResults, type Result } from "@/lib/progress";
 import { dueItems, dueLabel, loadLearning, nextDue, LEVELS, type Skill } from "@/lib/learning";
 
-/** A test's skill levels as a row of segments (one per skill practised). */
+const BY_ID = new Map(CATALOG.map((e) => [e.id, e]));
+const LEVEL_KEY = "saab-level";
+
+/** A test's skill levels as a row of segments (one per skill practiced). */
 function LevelDots({ skills }: { skills: Skill[] }) {
   const counts = [4, 3, 2, 1].map((l) => [l, skills.filter((s) => s.level === l).length] as const).filter(([, n]) => n);
   const label = counts.map(([l, n]) => `${n} ${LEVELS[l].toLowerCase()}`).join(", ");
@@ -17,38 +23,18 @@ function LevelDots({ skills }: { skills: Skill[] }) {
   );
 }
 
-const CAT_META: Record<string, { tone: string; icon: string }> = {
-  "Grade 3": { tone: "tone-cobalt", icon: "M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" },
-  "Suites": { tone: "tone-violet", icon: "M12 2 2 7l10 5 10-5-10-5ZM2 17l10 5 10-5M2 12l10 5 10-5" },
-  "MathDrills": { tone: "tone-teal", icon: "M4 6h16M4 12h16M4 18h10" },
-  "Timed": { tone: "tone-amber", icon: "M12 6v6l4 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z" },
-  "Vocabulary": { tone: "tone-rose", icon: "M5 8l6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6" },
-  "Elementary": { tone: "tone-emerald", icon: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" },
-  "Youngsters": { tone: "tone-emerald", icon: "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" },
-  "maths online": { tone: "tone-violet", icon: "M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z" },
-};
-
-function SectionIcon({ category }: { category: string }) {
-  const meta = CAT_META[category] ?? { tone: "tone-cobalt", icon: "M12 2v20M2 12h20" };
-  return (
-    <span className={`catIcon ${meta.tone}`} aria-hidden="true">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-        <path d={meta.icon} />
-      </svg>
-    </span>
-  );
-}
-
 export default function Home() {
   const [q, setQ] = useState("");
-  const [cat, setCat] = useState("All");
+  const [stage, setStage] = useState("grade3");
   const [lastBy, setLastBy] = useState<Record<string, number>>({});
   const [skillsBy, setSkillsBy] = useState<Record<string, Skill[]>>({});
-  const [review, setReview] = useState<{ due: number; queued: number; next?: number; practised: number } | null>(null);
   const [recent, setRecent] = useState<Result[]>([]);
+  const [review, setReview] = useState<{ due: number; queued: number; next?: number; practiced: number } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get("level") ?? (() => { try { return localStorage.getItem(LEVEL_KEY); } catch { return null; } })();
+    if (want && STAGES.some((l) => l.id === want)) setStage(want);
     const rows = loadResults();
     const m: Record<string, number> = {};
     const seen = new Set<string>();
@@ -67,7 +53,7 @@ export default function Home() {
     for (const sk of ls.skills) (sb[sk.t] ??= []).push(sk);
     setSkillsBy(sb);
     if (ls.items.length || ls.skills.length)
-      setReview({ due: dueItems(ls, Date.now()).length, queued: ls.items.length, next: nextDue(ls), practised: ls.skills.filter((s) => s.level > 0).length });
+      setReview({ due: dueItems(ls, Date.now()).length, queued: ls.items.length, next: nextDue(ls), practiced: ls.skills.filter((s) => s.level > 0).length });
   }, []);
 
   useEffect(() => {
@@ -81,80 +67,63 @@ export default function Home() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const cats = useMemo(() => ["All", ...new Set(CATALOG.map((c) => c.category))], []);
-  const countsByCat = useMemo(() => {
-    const m: Record<string, number> = { All: CATALOG.length };
-    for (const e of CATALOG) m[e.category] = (m[e.category] ?? 0) + 1;
-    return m;
-  }, []);
+  const pick = (id: string) => {
+    setStage(id);
+    try { localStorage.setItem(LEVEL_KEY, id); } catch { /* storage blocked */ }
+    const url = new URL(window.location.href);
+    url.searchParams.set("level", id);
+    window.history.replaceState(null, "", url);
+  };
 
-  const shown = useMemo(() => CATALOG.filter((e) =>
-    (cat === "All" || e.category === cat) &&
-    (e.title + " " + e.desc).toLowerCase().includes(q.toLowerCase())), [q, cat]);
+  const query = q.trim().toLowerCase();
+  const matches = useMemo(() => (query ? new Set(CATALOG.filter((e) => `${e.title} ${e.desc}`.toLowerCase().includes(query)).map((e) => e.id)) : null), [query]);
+  const current = STAGES.find((l) => l.id === stage) ?? STAGES[0];
 
-  const renderDir = (items: Entry[]) => (
-    <div className="dir">
-      {items.map((e) => {
-        const last = lastBy[e.id], sk = skillsBy[e.id];
-        return (
-          <Link key={e.id} href={`/test/${e.id}`}>
-            <div className="dirTop">
-              <strong>{e.title}</strong>
-              <span className="dirRight">
-                {sk?.length ? <LevelDots skills={sk} /> : last !== undefined && (
-                  <span className="scoreMark" title="Last score">{last}%</span>
-                )}
-                <span className="dirArrow" aria-hidden="true">→</span>
-              </span>
-            </div>
-            <p>{e.desc}</p>
-          </Link>
-        );
-      })}
-    </div>
-  );
+  const row = (e: Entry) => {
+    const last = lastBy[e.id], sk = skillsBy[e.id];
+    return (
+      <li key={e.id}>
+        <Link href={`/test/${e.id}`} className="testRow">
+          <span className="testRowMain">
+            <strong>{e.title}</strong>
+            <span className="testRowDesc">{e.desc}</span>
+          </span>
+          <span className="testRowMeta">
+            {sk?.length ? <LevelDots skills={sk} /> : last !== undefined && <span className="scoreMark" title="Last score">{last}%</span>}
+          </span>
+          <span className="testRowArrow" aria-hidden="true">→</span>
+        </Link>
+      </li>
+    );
+  };
+  const groups = (l: Level, only?: Set<string> | null) => l.groups.map((g) => {
+    const items = g.ids.filter((id) => !only || only.has(id)).map((id) => BY_ID.get(id)!).filter(Boolean);
+    if (!items.length) return null;
+    return (
+      <div key={g.name} className="testGroup">
+        <h3>{g.name}</h3>
+        <ul className="testList">{items.map(row)}</ul>
+      </div>
+    );
+  });
 
   return (
-    <main className="wrap">
-      <div className="homeHead">
-        <div className="homeHeadText">
-          <h1>Free math tests &amp; drills</h1>
-          <p className="lede">
-            {CATALOG.length} interactive tests with fresh numbers, instant grading, and worked solutions — from Grade 3 to calculus and competition prep.
-          </p>
+    <main className="wrap home">
+      <section className="homeHero">
+        <div>
+          <h1>Free math practice</h1>
+          <p className="lede">Fresh problems every time, instant feedback and a worked solution for each one. No account needed.</p>
         </div>
         <div className="homeSearch">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
           </svg>
-          <input
-            ref={searchRef}
-            type="search"
-            placeholder="Search fractions, calculus, DMV…"
-            aria-label="Search tests"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          {q ? (
-            <button type="button" className="homeClear" onClick={() => setQ("")} aria-label="Clear search">
-              ✕
-            </button>
-          ) : (
-            <kbd aria-hidden="true">/</kbd>
-          )}
+          <input ref={searchRef} type="search" placeholder={`Search ${CATALOG.length} tests`} aria-label="Search tests" value={q} onChange={(e) => setQ(e.target.value)} />
+          {q ? <button type="button" className="homeClear" onClick={() => setQ("")} aria-label="Clear search">✕</button> : <kbd aria-hidden="true">/</kbd>}
         </div>
-      </div>
+      </section>
 
-      <div className="catTabs" role="group" aria-label="Test categories">
-        {cats.map((c) => (
-          <button key={c} aria-pressed={cat === c} onClick={() => setCat(c)}>
-            {c}
-            {c !== "All" && <span className="catTabCount">{countsByCat[c]}</span>}
-          </button>
-        ))}
-      </div>
-
-      {review && !q && cat === "All" && (
+      {review && !query && (
         <div className="reviewStrip">
           <div>
             <strong>{review.due ? `${review.due} ${review.due === 1 ? "problem" : "problems"} due for review` : "Review"}</strong>
@@ -165,12 +134,12 @@ export default function Home() {
           </div>
           <div className="row">
             {review.due > 0 && <Link className="btn primary" href="/review">Review now</Link>}
-            {review.practised >= 2 && <Link className="btn" href="/review?mode=mixed">Mixed review</Link>}
+            {review.practiced >= 2 && <Link className="btn" href="/review?mode=mixed">Mixed review</Link>}
           </div>
         </div>
       )}
 
-      {recent.length > 0 && !q && cat === "All" && (
+      {recent.length > 0 && !query && (
         <div className="recentRow" aria-label="Recent tests">
           <span className="recentLabel">Continue:</span>
           {recent.map((r, i) => {
@@ -185,64 +154,44 @@ export default function Home() {
         </div>
       )}
 
-      {q && (
-        <p className="muted small" style={{ marginTop: "-.6rem", marginBottom: "1rem" }}>
-          {shown.length} {shown.length === 1 ? "result" : "results"} for “{q}” · <button className="link" onClick={() => { setQ(""); setCat("All"); }}>Clear</button>
-        </p>
-      )}
-
-      {cats.filter((c) => c !== "All").map((c) => {
-        const items = shown.filter((e) => e.category === c);
-        if (!items.length) return null;
-        return (
-          <section key={c} className="catSection">
-            <div className="catHeader">
-              <div className="catHeaderLeft">
-                <SectionIcon category={c} />
-                <h2>{c}</h2>
-              </div>
-              <span className="catSub">{items.length} {items.length === 1 ? "test" : "tests"}</span>
-            </div>
-            {renderDir(items)}
-          </section>
-        );
-      })}
-
-      {shown.length === 0 && (
-        <p className="muted">No tests match. <button className="link" onClick={() => { setQ(""); setCat("All"); }}>Show all tests</button></p>
-      )}
-
-      {!q && cat === "All" && (
-        <section className="catSection">
-          <div className="catHeader">
-            <div className="catHeaderLeft">
-              <span className="catIcon tone-teal" aria-hidden="true">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                  <rect width="16" height="20" x="4" y="2" rx="2" /><line x1="8" x2="16" y1="6" y2="6" /><line x1="8" x2="16" y1="14" y2="14" /><line x1="8" x2="12" y1="18" y2="18" />
-                </svg>
-              </span>
-              <h2>Tools &amp; worksheets</h2>
-            </div>
-            <span className="catSub">2 tools</span>
-          </div>
-          <div className="dir">
-            <Link href="/tools">
-              <div className="dirTop">
-                <strong>Fraction Calculator &amp; Loan Amortization</strong>
-                <span className="dirArrow" aria-hidden="true">→</span>
-              </div>
-              <p>Step-by-step fraction arithmetic and monthly loan amortization schedules.</p>
-            </Link>
-            <Link href="/worksheet">
-              <div className="dirTop">
-                <strong>Printable Worksheet Generator</strong>
-                <span className="dirArrow" aria-hidden="true">→</span>
-              </div>
-              <p>Reproducible arithmetic sheets to solve online or print with an answer key.</p>
-            </Link>
-          </div>
+      {matches ? (
+        <section aria-live="polite">
+          <p className="muted small">
+            {matches.size} {matches.size === 1 ? "test matches" : "tests match"} “{q.trim()}” · <button className="link" onClick={() => setQ("")}>Clear search</button>
+          </p>
+          {STAGES.map((l) => {
+            const gs = groups(l, matches);
+            if (!gs.some(Boolean)) return null;
+            return <div key={l.id} className="levelPanel"><h2>{l.name}</h2>{gs}</div>;
+          })}
         </section>
+      ) : (
+        <>
+          <h2 className="homeQ">What are you studying?</h2>
+          <div className="levelTiles" role="group" aria-label="Level">
+            {STAGES.map((l) => (
+              <button key={l.id} type="button" className="levelTile" aria-pressed={l.id === current.id} onClick={() => pick(l.id)}>
+                <strong>{l.name}</strong>
+                <span className="levelTileBlurb">{l.blurb}</span>
+                <span className="levelTileCount">{levelCount(l)} tests</span>
+              </button>
+            ))}
+          </div>
+          <section className="levelPanel" aria-label={current.name}>
+            <h2>{current.name}</h2>
+            {groups(current)}
+          </section>
+        </>
       )}
+
+      <section className="homeTools">
+        <h2>Tools</h2>
+        <div className="toolLinks">
+          <Link href="/worksheet"><strong>Printable worksheets</strong><span>Arithmetic sheets with an answer key</span></Link>
+          <Link href="/tools"><strong>Fraction calculator</strong><span>Step-by-step fraction arithmetic</span></Link>
+          <Link href="/tools"><strong>Loan amortization</strong><span>Monthly payment schedules</span></Link>
+        </div>
+      </section>
     </main>
   );
 }

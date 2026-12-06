@@ -10,10 +10,12 @@ const require = createRequire(import.meta.url);
 const root = join(dirname(new URL(import.meta.url).pathname), "..");
 const mj = dirname(require.resolve("mathjax/package.json"));
 const font = dirname(require.resolve("@mathjax/mathjax-newcm-font/package.json"));
+// Fira: a sans-serif math font that sits well next to the site's sans-serif text.
+const fira = dirname(require.resolve("@mathjax/mathjax-fira-font/package.json"));
 const out = join(root, "public", "mathjax");
 const stamp = join(out, ".version");
 // The suffix changes when what is copied changes (sre: speech, 2026-12).
-const version = `${require("mathjax/package.json").version} ${require("@mathjax/mathjax-newcm-font/package.json").version} sre`;
+const version = `${require("mathjax/package.json").version} ${require("@mathjax/mathjax-newcm-font/package.json").version} sre fira`;
 if (existsSync(stamp) && readFileSync(stamp, "utf8") === version) process.exit(0);
 
 rmSync(out, { recursive: true, force: true });
@@ -24,6 +26,8 @@ const skip = new Set(["node-main.js", "node-main.cjs", "node-main.mjs", "node-ma
 const unused = (rel) => skip.has(rel.split("/")[0]) || /chtml|(^|\/)(tex-)?mml-|nofont/.test(rel) || /^sre\/require/.test(rel);
 cpSync(mj, out, { recursive: true, filter: (src) => !unused(src.slice(mj.length + 1)) });
 cpSync(join(font, "svg"), join(out, "fonts", "mathjax-newcm-font", "svg"), { recursive: true });
+cpSync(join(fira, "svg"), join(out, "fonts", "mathjax-fira-font", "svg"), { recursive: true });
+cpSync(join(fira, "svg.js"), join(out, "fonts", "mathjax-fira-font", "svg.js"));
 // MathJax starts the speech engine from a blob: script, which the CSP
 // (rightly) does not allow. components/MathText.tsx starts it from this
 // same-origin file instead (worker-src falls back to script-src 'self').

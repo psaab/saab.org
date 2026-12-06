@@ -12,10 +12,12 @@ const TEXT_SYMBOLS = ["-", "+", "/", "^", "(", ")", ":"];
 /** True when the answer is a number typed into a decimal keypad. */
 export const numericAnswer = (p: Problem) => !p.choices && !p.board && !p.check && !p.accept;
 
-export function answerKeys(p: Problem): string[] {
+/** young: a Grade 3 / elementary test, whose numeric answers are whole numbers unless the placeholder shows otherwise. */
+export function answerKeys(p: Problem, young = false): string[] {
   if (p.keys) return p.keys;
   if (p.choices || p.board) return [];
   const ph = p.placeholder ?? "";
+  if (numericAnswer(p) && young) return [["/", "/"], [".", "."], ["$", "."], [":", ":"]].filter(([c]) => ph.includes(c)).map(([, k]) => k).filter((k, i, a) => a.indexOf(k) === i);
   if (numericAnswer(p)) return ph.includes(":") ? [...NUMERIC_KEYS, ":"] : NUMERIC_KEYS;
   // Text answers: the symbols the placeholder's example uses, and a space
   // between numbers ("2 1/3", "2^2 3 5").

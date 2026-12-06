@@ -5,7 +5,7 @@ import { def } from "../util";
 import { rotating, HINT_OPTION, withHint, round, money, type Template } from "./common";
 
 const p = (prompt: string, answer: number, hint: string, solution: string, tolerance = 0.01): Problem =>
-  ({ prompt, answer, tolerance, hint, solution, placeholder: "Your answer (no $ or % sign needed)" });
+  ({ prompt, answer, tolerance, hint, solution, placeholder: "A number (no $ or %)" });
 const pct2 = (r: Rng, lo: number, hi: number) => ri(r, lo, hi) / 100; // e.g. 5.00–7.99 (percent, 2 dp)
 const fx = (x: number, dp = 2) => round(x, dp).toFixed(dp);
 

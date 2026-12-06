@@ -13,7 +13,7 @@ const blocks = (n: number) => ["Random words from the whole list", ...Array.from
 export const BANK_TESTS: TestDef[] = [
   ...Object.entries(VOCAB_META).map(([id, m]): TestDef => ({
     id, title: m.title, counts: [10, 20, 30, 40, 50],
-    intro: "Pick the meaning of each word. Practise the whole list at random, or learn it 30 words at a time.",
+    intro: "Pick the meaning of each word. Practice the whole list at random, or learn it 30 words at a time.",
     options: [{ label: "Which words?", choices: blocks(VOCAB_ROWS[id]) }],
     gen: async (seed, n, [b]) => {
       const rows = await loadVocab(id), r = mulberry32(seed);

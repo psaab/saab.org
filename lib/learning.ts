@@ -22,7 +22,7 @@ export type Level = 0 | 1 | 2 | 3 | 4;
 
 /** A missed problem waiting for review. step = index into STEPS of the next gap. */
 export interface Item extends ItemRef { title: string; label: string; step: number; due: number; last: number }
-/** A skill: test t, kind label ("" = the whole test), and options o that practise just it. */
+/** A skill: test t, kind label ("" = the whole test), and options o that practice just it. */
 export interface Skill { t: string; title: string; label: string; o: string; level: Level; seen: number; right: number; last: number; prof?: number }
 /** days: local dates ("2026-12-06") with a review or mixed review done (the optional streak). */
 export interface Store { v: 1; items: Item[]; skills: Skill[]; days?: string[] }
@@ -76,7 +76,7 @@ export function recordRun(store: Store, outcomes: Outcome[], kind: RunKind, now:
     const old = skills.get(k);
     const s: Skill = old ?? { t: first.ref.t, title: first.title, label: first.label, o: first.o, level: 0, seen: 0, right: 0, last: now };
     s.seen += os.length; s.right += got; s.last = now; s.title = first.title;
-    if (kind === "test") s.o = first.o; // the newest way to practise just this skill
+    if (kind === "test") s.o = first.o; // the newest way to practice just this skill
     const from = s.level;
     let to: Level = from;
     if (os.length >= MIN_ITEMS) {
@@ -88,7 +88,7 @@ export function recordRun(store: Store, outcomes: Outcome[], kind: RunKind, now:
         else to = from === 4 ? 2 : (Math.max(from, 1) as Level);
       } else if (all) {
         // In a mixed or review run: one level up; Mastered only from a
-        // Proficient reached on an earlier day (retained, not just practised).
+        // Proficient reached on an earlier day (retained, not just practiced).
         to = from < 2 ? 2 : from === 2 ? 3 : from === 3 && s.prof !== undefined && !sameDay(s.prof, now) ? 4 : from;
       } else if (none) to = Math.max(1, from - 1) as Level;
       else if (from === 0) to = 1;

@@ -35,7 +35,9 @@ app/            Next.js App Router pages
 components/
   Runner.tsx      setup → run → results → redo-missed; option groups, retries, timed mode
   FunctionGraph   SVG function plots / marked points
-  MathText        LaTeX via MathJax 4 → SVG (lib/mathrender.ts): $…$, \(…\), \[…\]; \$ = literal dollar
+  MathText        LaTeX via MathJax 4 → SVG (lib/mathrender.ts): $…$, \(…\), \[…\]; \$ = literal dollar.
+                  Fira (sans-serif) math font; wide formulas line-break to fit; inline \frac is
+                  set full size inside [data-bigfrac] (answer choices, prompts)
   PairBoard       maths-online puzzle board (drag or click-to-pair, scored per pair)
   special/        CustomVocab (in-browser upload, dictionary lookup), TableQuiz (fill-in tables)
   ThemeToggle     dark-mode toggle (writes the saab-theme cookie)
@@ -51,6 +53,9 @@ lib/
   banks.ts        vocabulary / DMV problem builders over data/*.json (lazy-loaded)
   grade.ts        grading for every answer style, score() for partial credit; poly.ts parses typed polynomials
   catalog.ts      home directory metadata (NO bank data — keep it light)
+  levels.ts       how the home page groups the catalog: level (Grade 3, Elementary, Middle & high
+                  school, College & exams, Vocabulary & driving) → subject. A new test must be
+                  added here too (tests/levels.test.ts fails otherwise)
   rng.ts          mulberry32 seeded RNG, sampling without repeats, fraction helpers
   learning.ts     review queue (1/3/7/16/35-day ladder) + per-skill mastery levels; pure, localStorage wrapper at the end
   review-gen.ts   regenerates review problems from (test, seed, options, count, index) refs — needs the registry

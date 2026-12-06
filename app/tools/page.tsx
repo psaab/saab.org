@@ -64,7 +64,7 @@ function Amortization() {
 }
 
 export default function Tools() {
-  return (<main className="wrap wrapNarrow"><Link href="/" className="crumb">← All tests</Link><h1>Math &amp; Finance Tools</h1>
+  return (<main className="wrap wrapNarrow"><Link href="/" className="crumb">← All tests</Link><h1>Math &amp; Finance Tools</h1><p className="lede">Also: <Link href="/worksheet">printable arithmetic worksheets</Link> with an answer key.</p>
     <p className="lede">Step-by-step fraction arithmetic and full monthly/yearly loan amortization schedules — computed locally in your browser.</p>
     <FractionCalc />
     <Amortization />

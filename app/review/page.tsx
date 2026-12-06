@@ -1,6 +1,6 @@
 "use client";
 // Review: the spaced queue of missed problems (lib/learning.ts) and mixed
-// review across the skills already practised. Everything is local to this
+// review across the skills already practiced. Everything is local to this
 // browser; problems are regenerated from the tests (lib/review-gen.ts).
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -22,8 +22,8 @@ export default function ReviewPage() {
     if (new URLSearchParams(window.location.search).get("mode") === "mixed") setMode("mixed");
   }, []);
 
-  const practised = useMemo(() => (store?.skills ?? []).filter((s) => s.level > 0 && TESTS[s.t] && !TESTS[s.t].timed), [store]);
-  const cats = useMemo(() => [...new Set(practised.map((s) => CATEGORY.get(s.t) ?? "Other"))], [practised]);
+  const practiced = useMemo(() => (store?.skills ?? []).filter((s) => s.level > 0 && TESTS[s.t] && !TESTS[s.t].timed), [store]);
+  const cats = useMemo(() => [...new Set(practiced.map((s) => CATEGORY.get(s.t) ?? "Other"))], [practiced]);
   if (!store) return <main className="wrap wrapNarrow"><h1>Review</h1></main>;
 
   const due = dueItems(store, Date.now()), next = nextDue(store);
@@ -52,7 +52,7 @@ export default function ReviewPage() {
           ) : (
             <p style={{ marginTop: 0 }}>No problems to review yet. Problems you miss in a test come back here the next day, then after 3, 7, 16 and 35 days, until you have got them right at every step.</p>
           )}
-          {practised.length >= 2
+          {practiced.length >= 2
             ? <button className="primary" onClick={() => switchTo("mixed")}>Try a mixed review</button>
             : <Link className="btn primary" href="/">Take a test</Link>}
         </div>
@@ -80,24 +80,24 @@ export default function ReviewPage() {
     );
   }
 
-  if (practised.length < 2) return (
+  if (practiced.length < 2) return (
     <main className="wrap wrapNarrow">
       <Link href="/" className="crumb">← All tests</Link>
       <h1>Mixed review</h1>
       {tabs}
       <div className="card">
-        <p style={{ marginTop: 0 }}>A mixed review draws problems from several skills you have practised, mixed together. That is how a skill becomes <strong>Mastered</strong>. Practise at least two skills first (two topics, or two lessons of a topic).</p>
+        <p style={{ marginTop: 0 }}>A mixed review draws problems from several skills you have practiced, mixed together. That is how a skill becomes <strong>Mastered</strong>. Practice at least two skills first (two topics, or two lessons of a topic).</p>
         <Link className="btn primary" href="/">Take a test</Link>
       </div>
     </main>
   );
-  const scopes = ["Everything I have practised", ...cats];
+  const scopes = ["Everything I have practiced", ...cats];
   return (
     <Runner
       key="mixed" id="mixed-review" title="Mixed review" track="mixed" shareable={false}
       counts={[6, 10, 16]}
       options={cats.length > 1 ? [{ label: "From", choices: scopes }] : []}
-      intro="Two problems from each of several skills you have practised, mixed together: skills still to master first, then mastered ones to check they stuck. Getting every problem of a Proficient skill right here, on a later day than you reached Proficient, makes it Mastered; missing all of them moves it down."
+      intro="Two problems from each of several skills you have practiced, mixed together: skills still to master first, then mastered ones to check they stuck. Getting every problem of a Proficient skill right here, on a later day than you reached Proficient, makes it Mastered; missing all of them moves it down."
       setupExtra={tabs}
       gen={async (seed, n, o) => {
         const scope = o[0] ? scopes[o[0]] : undefined;

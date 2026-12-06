@@ -927,3 +927,79 @@ button.ptile.empty{cursor:pointer}
   .report .kpiStrip{border:1px solid #ccc}
   .hintBox,.symbolBar,.navBadge{display:none!important}
 }
+
+/* ---------------------------------------------------------------- home: level picker + compact lists */
+.homeHero{display:flex;align-items:flex-end;justify-content:space-between;gap:1.25rem 2rem;flex-wrap:wrap;padding:.4rem 0 1.4rem}
+.homeHero>div:first-child{flex:1;min-width:260px}
+.homeHero h1{font-size:clamp(1.9rem,3.6vw,2.6rem);margin:0 0 .35rem}
+.homeHero .lede{margin:0;max-width:52ch}
+.homeQ{font-size:1rem;font-weight:700;color:var(--ink-soft);margin:.4rem 0 .7rem;letter-spacing:-.01em}
+.levelTiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.6rem;margin-bottom:1.6rem}
+button.levelTile{
+  display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;text-align:left;
+  padding:.85rem .9rem;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);
+  box-shadow:var(--shadow-xs);color:var(--ink);font-weight:400;white-space:normal;height:100%;
+}
+button.levelTile:hover:not(:disabled){border-color:var(--primary-border);background:var(--surface);transform:none}
+button.levelTile strong{font-size:.98rem;font-weight:700;letter-spacing:-.01em}
+.levelTileBlurb{font-size:.79rem;line-height:1.35;color:var(--muted);flex:1}
+.levelTileCount{font-size:.75rem;font-weight:650;color:var(--muted)}
+button.levelTile[aria-pressed="true"]{border-color:var(--primary);background:var(--primary-soft);box-shadow:0 0 0 1px var(--primary) inset}
+button.levelTile[aria-pressed="true"] strong,button.levelTile[aria-pressed="true"] .levelTileCount{color:var(--primary)}
+.levelPanel>h2{font-size:1.35rem;margin:0 0 .2rem}
+.testGroup{margin-top:1.1rem}
+.testGroup h3{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 .35rem}
+.testList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.5rem;
+  border-top:1px solid var(--line)}
+.testList li{border-bottom:1px solid var(--line);min-width:0}
+a.testRow{display:flex;align-items:center;gap:.75rem;padding:.62rem .35rem;text-decoration:none;color:var(--ink);border-radius:8px}
+a.testRow:hover{background:var(--surface)}
+a.testRow:hover strong{color:var(--primary)}
+.testRowMain{display:flex;flex-direction:column;min-width:0;flex:1}
+.testRowMain strong{font-weight:620;font-size:.95rem;line-height:1.3}
+.testRowDesc{font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.1rem}
+.testRowMeta{flex-shrink:0;display:flex;align-items:center}
+.testRowMeta .scoreMark{font-size:.75rem;font-weight:650;color:var(--muted);background:var(--surface2);border-radius:999px;padding:.08rem .45rem}
+.testRowArrow{color:var(--muted);opacity:.5;flex-shrink:0;transition:transform .14s ease}
+a.testRow:hover .testRowArrow{opacity:1;color:var(--primary);transform:translateX(2px)}
+.homeTools{margin-top:2.4rem;padding-top:1.2rem;border-top:1px solid var(--line)}
+.homeTools h2{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 .6rem}
+.toolLinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+.toolLinks a{display:flex;flex-direction:column;gap:.15rem;padding:.7rem .85rem;border:1px solid var(--line);border-radius:var(--radius-sm);
+  text-decoration:none;color:var(--ink);background:var(--surface)}
+.toolLinks a:hover{border-color:var(--primary-border)}
+.toolLinks strong{font-size:.9rem;font-weight:650}
+.toolLinks span{font-size:.79rem;color:var(--muted)}
+@media (max-width:900px){
+  .levelTiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .levelTiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .levelTileBlurb{display:none}
+  button.levelTile{padding:.7rem .8rem}
+  .testList{grid-template-columns:1fr}
+  .toolLinks{grid-template-columns:1fr}
+  .homeSearch{width:100%}
+}
+/* Header: four links that fit on a phone (Worksheets live under Tools on the home page). */
+@media (max-width:600px){
+  .siteNav{overflow:visible;justify-content:space-between}
+  .siteNav a{padding:.36rem .55rem;font-size:.86rem}
+}
+/* Keyboard hints mean nothing on a touch screen. */
+@media (pointer:coarse){ .kbdHint{display:none} }
+button.startBtn{padding:.75rem 1.6rem;font-size:1rem}
+@media (max-width:600px){ button.startBtn{width:100%} }
+input[type="file"]{min-height:44px;padding:.45rem;cursor:pointer}
+/* Runner polish from the visual sweep */
+.letter.box{border-radius:4px;font-size:.8rem}
+@media (max-width:740px){
+  .runTitle{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:.84rem;line-height:1.25}
+  .toolBtnText{display:none}
+}
+.prompt,.solution,.promptSmall{overflow-x:auto}
+@media (max-width:740px){ .toolBtn,.timerBtn,.examExit{min-height:40px;min-width:40px;justify-content:center} }
+@media (max-width:640px){ button.levelTile:last-child:nth-child(odd){grid-column:1/-1} }
+/* maths-online graph tiles are navy-backed GIFs: light in the light theme (red curves stay red) */
+html:not([data-theme="dark"]) img[src*="/banks/moe/fun"][src*="/images/"],
+html:not([data-theme="dark"]) img[src*="/banks/moe/diff"][src*="/images_"]{filter:invert(1) hue-rotate(180deg)}
