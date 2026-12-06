@@ -224,6 +224,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
   };
   const selectChoice = (i: number) => {
     if (feedback || struck.includes(i)) return;
+    setRetryMsg((m) => (/ first\.$/.test(m) ? "" : m));
     if (p?.answerIndices) {
       setChecked((cs) => cs.includes(i) ? cs.filter((x) => x !== i) : [...cs, i]);
     } else {
@@ -264,7 +265,8 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
   const check = () => {
     if (!p || feedback || phase !== "run") return;
     const given: Given = { input, picked, checked, fields, pairs };
-    if (!answered(p, given)) { if (p.board) setRetryMsg("Pair every tile first."); return; }
+    // Never a silent dead button: say what is missing.
+    if (!answered(p, given)) { setRetryMsg(p.board ? "Pair every tile first." : p.choices ? (p.answerIndices ? "Tick at least one answer first." : "Pick an answer first.") : "Type your answer first."); return; }
     const ok = grade(p, given);
     const tries = attempt + 1;
     if (!ok && tries < (p.tries ?? 1) && !timed) {
@@ -547,7 +549,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
           ) : p?.choices ? (
             <>
               {p.answerIndices && <p className="muted small" style={{ marginTop: 0 }}>Select every correct answer.</p>}
-              <div className="choices" data-bigfrac="">
+              <div className="choices" data-bigfrac="" key={idx}>{/* fresh nodes per problem: no colour fade-over from the last one */}
                 {p.choices.map((c, i) => {
                   const on = p.answerIndices ? checked.includes(i) : picked === i;
                   const isStruck = !feedback && struck.includes(i);

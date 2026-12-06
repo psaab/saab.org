@@ -125,6 +125,8 @@ for (const tid of ids) {
   const started = hasStart && await ev(`(() => { const b=[...document.querySelectorAll("button")].find(b=>b.textContent==="Start test"); if(!b) return false; b.click(); return true; })()`);
   if (started) await waitFor(`!!document.querySelector(".prompt")`, 8000);
   const qMathMs = await mathWait();
+  // Images over a real network may still be loading: wait (up to 8 s) before judging them broken.
+  await waitFor(`[...document.querySelectorAll(".prompt img, .choice img, .qimg, .board img")].every(i => i.complete)`, 8000);
   const info = await ev(`(() => ({ prompt: document.querySelector(".prompt")?.innerText?.slice(0,160), choices: document.querySelectorAll(".choice").length, boardRows: document.querySelectorAll(".boardRow").length,
     mathErr: document.querySelectorAll(".mj-error, [data-mjx-error], .mj:not([data-done])").length, math: document.querySelectorAll("mjx-container").length,
     imgs: [...document.querySelectorAll(".prompt img, .choice img, .qimg, .board img")].map(i=>i.complete && i.naturalWidth>0),

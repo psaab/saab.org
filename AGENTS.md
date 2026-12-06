@@ -20,6 +20,7 @@ https://saab-weld.vercel.app · repo `github.com/psaab/saab.org` (`main`).
 | [DISSECTION.md](DISSECTION.md) | Deep parity spec: bank sizes, generation mechanics, selectors, graphics pipeline, known original defects |
 | [docs/AUDIT.md](docs/AUDIT.md) | Audit of every original CGI vs this rewrite, and what was done about each finding |
 | [docs/GRADE3_PLAN.md](docs/GRADE3_PLAN.md) | The Grade 3 track: chapters, lessons, objectives, how to use it, quality gates |
+| [docs/UX_RESEARCH.md](docs/UX_RESEARCH.md) | UX research (two merged passes): what shipped (A1–A8, layout pass), the open roadmap (P0-n/P1-n/P2-n), decisions owed, what not to do |
 
 ## Layout
 
