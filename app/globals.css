@@ -110,7 +110,7 @@ mjx-container[jax="SVG"]{font-size:1.06em}
 .solution{white-space:pre-wrap}
 .promptSmall{white-space:pre-wrap;font-weight:550;margin:.4rem 0}
 button:disabled{opacity:.6;cursor:progress}
-.qimg{display:block;max-width:min(100%,260px);height:auto;margin:.4rem 0 1rem;background:#fff;border-radius:6px}
+.qimg{display:block;max-width:min(100%,340px);height:auto;margin:.4rem 0 1rem;background:#fff;border-radius:6px}
 .answerRow{display:flex;align-items:center;gap:.6rem}.answerRow input{flex:1}
 .unit{color:var(--muted);font-weight:600;white-space:nowrap}
 .fields{display:flex;gap:1rem;flex-wrap:wrap}.fields label{display:flex;align-items:center;gap:.4rem;font-weight:600}.fields input{width:7rem;margin:.3rem 0}
@@ -207,3 +207,5 @@ button.ptile.empty{cursor:pointer}
 .trayTiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5rem}
 .missed .board{margin-top:.4rem}
 @media (max-width:520px){.boardRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 1.2rem;gap:.4rem}.boardArrow{display:none}.ptile{padding:.4rem}}
+/* Grade 3: pictures as answer choices */
+.choice img.choiceimg{display:block;max-width:100%;max-height:220px;height:auto;background:#fff;border-radius:6px}

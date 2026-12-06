@@ -2,6 +2,28 @@
 // Counts match data/*.json imported by scripts/import-data.py.
 export interface Entry { id: string; title: string; category: string; desc: string }
 export const CATALOG: Entry[] = [
+  // Grade 3 (lib/tests/grade3; docs/GRADE3_PLAN.md) — first, as the featured category.
+  { id: "grade3-review", title: "Grade 3 · Year Review", category: "Grade 3", desc: "The whole of third grade, one book, or any chapter — fresh numbers, pictures and worked solutions." },
+  { id: "grade3-a1", title: "Book A, Chapter 1: Numbers to 10,000", category: "Grade 3", desc: "Counting · Place Value · Comparing and Ordering Numbers · Number Patterns · Challenge problems" },
+  { id: "grade3-a2", title: "Book A, Chapter 2: Mental Math and Estimation", category: "Grade 3", desc: "Mental Addition · Mental Subtraction · Rounding Numbers · Estimating Sums and Differences · Challenge problems" },
+  { id: "grade3-a3", title: "Book A, Chapter 3: Addition up to 10,000", category: "Grade 3", desc: "Addition Without Regrouping · Regrouping Ones and Tens · Regrouping Hundreds · Missing Digits · Real-World Problems: Addition · Challenge problems" },
+  { id: "grade3-a4", title: "Book A, Chapter 4: Subtraction up to 10,000", category: "Grade 3", desc: "Subtraction Without Regrouping · Subtraction With Regrouping · Subtracting Across Zeros · Checking and Missing Digits · Real-World Problems: Subtraction · Challenge problems" },
+  { id: "grade3-a5", title: "Book A, Chapter 5: Using Bar Models: Addition and Subtraction", category: "Grade 3", desc: "Part-Whole Bar Models · Comparison Bar Models · Two-Step Word Problems · Reading Bar Models · Challenge problems" },
+  { id: "grade3-a6", title: "Book A, Chapter 6: Multiplication Tables of 6, 7, 8, and 9", category: "Grade 3", desc: "Multiplying by 6 and 7 · Multiplying by 8 and 9 · Division: Finding the Missing Number · Challenge problems" },
+  { id: "grade3-a7", title: "Book A, Chapter 7: Multiplication", category: "Grade 3", desc: "Multiplying Without Regrouping · Multiplying With Regrouping in Ones and Tens · Multiplying 3-Digit Numbers With Regrouping · Challenge problems" },
+  { id: "grade3-a8", title: "Book A, Chapter 8: Division", category: "Grade 3", desc: "Odd and Even Numbers · Division With Remainders · Dividing 2- and 3-Digit Numbers · Real-World Problems: Division · Challenge problems" },
+  { id: "grade3-a9", title: "Book A, Chapter 9: Using Bar Models: Multiplication and Division", category: "Grade 3", desc: "Equal Units: Multiplying and Dividing · Comparing: Times as Many · Two-Step Word Problems · Challenge problems" },
+  { id: "grade3-ch7", title: "Book B, Chapter 7: Fractions", category: "Grade 3", desc: "Understanding Unit Fractions · Fractions as Part of a Whole · Fractions as Part of a Set · Understanding Equivalent Fractions · Comparing Fractions" },
+  { id: "grade3-ch8", title: "Book B, Chapter 8: Measurement", category: "Grade 3", desc: "Mass: Kilograms and Grams · Liquid Volume: Liters and Milliliters · Real-World Problems: One-Step Problems" },
+  { id: "grade3-ch9", title: "Book B, Chapter 9: Area and Perimeter", category: "Grade 3", desc: "Area · Square Units (cm² and in²) · Square Units (m² and ft²) · Perimeter and Area · More Perimeter" },
+  { id: "grade3-ch10", title: "Book B, Chapter 10: Time", category: "Grade 3", desc: "Telling Time · Converting Hours and Minutes · Elapsed Time" },
+  { id: "grade3-ch11", title: "Book B, Chapter 11: Graphs and Line Plots", category: "Grade 3", desc: "Making Picture Graphs with Scales · Making Bar Graphs with Scales · Reading and Interpreting Bar Graphs · Line Plots and Estimation" },
+  { id: "grade3-ch12", title: "Book B, Chapter 12: Angles, Lines, and Two-Dimensional Figures", category: "Grade 3", desc: "Introducing Angles · Introducing Perpendicular and Parallel Lines · Polygons · Quadrilaterals" },
+  { id: "grade3-money", title: "Topic: Money", category: "Grade 3", desc: "Dollars and Cents · Adding Money · Subtracting Money · Making Change · Real-World Problems: Money" },
+  { id: "grade3-length", title: "Topic: Metric Length and Measurement Problems", category: "Grade 3", desc: "Meters and Centimeters · Kilometers and Meters · Choosing Units and Estimating · Two-Step Measurement Problems" },
+  { id: "grade3-customary", title: "Topic: Customary Length, Weight and Capacity", category: "Grade 3", desc: "Measuring Length · Measuring Weight · Measuring Capacity" },
+  { id: "grade3-time-temp", title: "Topic: Adding and Subtracting Time; Temperature", category: "Grade 3", desc: "Adding Hours and Minutes · Subtracting Hours and Minutes · Measuring Temperature · Real-World Problems: Time and Temperature" },
+  { id: "grade3-shapes", title: "Topic: Congruent Figures and Symmetry", category: "Grade 3", desc: "Congruent Figures · Symmetry" },
   { id: "elementary", title: "Elementary School Math", category: "Suites", desc: "The forab.cgi engine: multiplication, division, fractions, decimals, time, money, measurement and shapes — ~380 original templates with pictures, by topic or in the original's order." },
   { id: "hsm", title: "High School & Middle School Math", category: "Suites", desc: "Algebra, Geometry, Trigonometry, Calculus Prep — ~1,800 original problem templates with diagrams and solutions." },
   { id: "calculus", title: "Calculus", category: "Suites", desc: "13 topics from Calculus I to Vector Calculus — ~1,160 original problem templates, many with graphs." },

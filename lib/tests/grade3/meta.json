@@ -1,0 +1,698 @@
+[
+ {
+  "id": "grade3-a1",
+  "title": "Grade 3 · Book A, Chapter 1: Numbers to 10,000",
+  "intro": "How do you count, read, write, compare and order numbers to 10,000? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A1.1: Counting",
+     "Lesson A1.2: Place Value",
+     "Lesson A1.3: Comparing and Ordering Numbers",
+     "Lesson A1.4: Number Patterns",
+     "Lesson A1.C: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a2",
+  "title": "Grade 3 · Book A, Chapter 2: Mental Math and Estimation",
+  "intro": "How can you add and subtract in your head, and how do you estimate? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A2.1: Mental Addition",
+     "Lesson A2.2: Mental Subtraction",
+     "Lesson A2.3: Rounding Numbers",
+     "Lesson A2.4: Estimating Sums and Differences",
+     "Lesson A2.C: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a3",
+  "title": "Grade 3 · Book A, Chapter 3: Addition up to 10,000",
+  "intro": "How do you add numbers up to 10,000, with and without regrouping? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A3.1: Addition Without Regrouping",
+     "Lesson A3.2: Regrouping Ones and Tens",
+     "Lesson A3.3: Regrouping Hundreds",
+     "Lesson A3.4: Missing Digits",
+     "Lesson A3.5: Real-World Problems: Addition",
+     "Lesson A3.C: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a4",
+  "title": "Grade 3 · Book A, Chapter 4: Subtraction up to 10,000",
+  "intro": "How do you subtract numbers up to 10,000, and how do you check your answer? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A4.1: Subtraction Without Regrouping",
+     "Lesson A4.2: Subtraction With Regrouping",
+     "Lesson A4.3: Subtracting Across Zeros",
+     "Lesson A4.4: Checking and Missing Digits",
+     "Lesson A4.5: Real-World Problems: Subtraction",
+     "Lesson A4.C: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a5",
+  "title": "Grade 3 · Book A, Chapter 5: Using Bar Models: Addition and Subtraction",
+  "intro": "How can bar models help you solve addition and subtraction problems? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A5.1: Part-Whole Bar Models",
+     "Lesson A5.2: Comparison Bar Models",
+     "Lesson A5.3: Two-Step Word Problems",
+     "Lesson A5.4: Reading Bar Models",
+     "Lesson A5.C: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a6",
+  "title": "Grade 3 · Book A, Chapter 6: Multiplication Tables of 6, 7, 8, and 9",
+  "intro": "How can you use facts you know to multiply and divide by 6, 7, 8 and 9? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A6.1: Multiplying by 6 and 7",
+     "Lesson A6.2: Multiplying by 8 and 9",
+     "Lesson A6.3: Division: Finding the Missing Number",
+     "Lesson A6.4: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a7",
+  "title": "Grade 3 · Book A, Chapter 7: Multiplication",
+  "intro": "How do you multiply a 2- or 3-digit number by a 1-digit number? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A7.1: Multiplying Without Regrouping",
+     "Lesson A7.2: Multiplying With Regrouping in Ones and Tens",
+     "Lesson A7.3: Multiplying 3-Digit Numbers With Regrouping",
+     "Lesson A7.4: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a8",
+  "title": "Grade 3 · Book A, Chapter 8: Division",
+  "intro": "How do you divide, and what do you do with a remainder? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A8.1: Odd and Even Numbers",
+     "Lesson A8.2: Division With Remainders",
+     "Lesson A8.3: Dividing 2- and 3-Digit Numbers",
+     "Lesson A8.4: Real-World Problems: Division",
+     "Lesson A8.5: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a9",
+  "title": "Grade 3 · Book A, Chapter 9: Using Bar Models: Multiplication and Division",
+  "intro": "How can bar models help you solve multiplication and division problems? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A9.1: Equal Units: Multiplying and Dividing",
+     "Lesson A9.2: Comparing: Times as Many",
+     "Lesson A9.3: Two-Step Word Problems",
+     "Lesson A9.4: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-ch7",
+  "title": "Grade 3 · Book B, Chapter 7: Fractions",
+  "intro": "How can you find equivalent fractions? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson 7.1: Understanding Unit Fractions",
+     "Lesson 7.2: Fractions as Part of a Whole",
+     "Lesson 7.3: Fractions as Part of a Set",
+     "Lesson 7.4: Understanding Equivalent Fractions",
+     "Lesson 7.5: Comparing Fractions"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-ch8",
+  "title": "Grade 3 · Book B, Chapter 8: Measurement",
+  "intro": "How can you measure mass and volume? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson 8.1: Mass: Kilograms and Grams",
+     "Lesson 8.2: Liquid Volume: Liters and Milliliters",
+     "Lesson 8.3: Real-World Problems: One-Step Problems"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-ch9",
+  "title": "Grade 3 · Book B, Chapter 9: Area and Perimeter",
+  "intro": "What is the relationship between area and perimeter? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson 9.1: Area",
+     "Lesson 9.2: Square Units (cm² and in²)",
+     "Lesson 9.3: Square Units (m² and ft²)",
+     "Lesson 9.4: Perimeter and Area",
+     "Lesson 9.5: More Perimeter"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-ch10",
+  "title": "Grade 3 · Book B, Chapter 10: Time",
+  "intro": "How do you use a timeline to represent the start time, end time, and elapsed time of an activity? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson 10.1: Telling Time",
+     "Lesson 10.2: Converting Hours and Minutes",
+     "Lesson 10.3: Elapsed Time"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-ch11",
+  "title": "Grade 3 · Book B, Chapter 11: Graphs and Line Plots",
+  "intro": "How can you organize data? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson 11.1: Making Picture Graphs with Scales",
+     "Lesson 11.2: Making Bar Graphs with Scales",
+     "Lesson 11.3: Reading and Interpreting Bar Graphs",
+     "Lesson 11.4: Line Plots and Estimation"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-ch12",
+  "title": "Grade 3 · Book B, Chapter 12: Angles, Lines, and Two-Dimensional Figures",
+  "intro": "How can you classify polygons? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson 12.1: Introducing Angles",
+     "Lesson 12.2: Introducing Perpendicular and Parallel Lines",
+     "Lesson 12.3: Polygons",
+     "Lesson 12.4: Quadrilaterals"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-money",
+  "title": "Grade 3 · Topic: Money",
+  "intro": "How do you read, add and subtract amounts of money and make change? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson M.1: Dollars and Cents",
+     "Lesson M.2: Adding Money",
+     "Lesson M.3: Subtracting Money",
+     "Lesson M.4: Making Change",
+     "Lesson M.5: Real-World Problems: Money"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-length",
+  "title": "Grade 3 · Topic: Metric Length and Measurement Problems",
+  "intro": "How do you measure, convert and compare lengths in meters, centimeters and kilometers, and solve two-step measurement problems? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson L.1: Meters and Centimeters",
+     "Lesson L.2: Kilometers and Meters",
+     "Lesson L.3: Choosing Units and Estimating",
+     "Lesson L.4: Two-Step Measurement Problems"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-customary",
+  "title": "Grade 3 · Topic: Customary Length, Weight and Capacity",
+  "intro": "How do you measure and convert lengths, weights and capacities in inches, feet, yards, ounces, pounds, cups, pints, quarts and gallons? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson C.1: Measuring Length",
+     "Lesson C.2: Measuring Weight",
+     "Lesson C.3: Measuring Capacity"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-time-temp",
+  "title": "Grade 3 · Topic: Adding and Subtracting Time; Temperature",
+  "intro": "How do you add and subtract hours and minutes, read a thermometer, and solve time and temperature problems? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson T.1: Adding Hours and Minutes",
+     "Lesson T.2: Subtracting Hours and Minutes",
+     "Lesson T.3: Measuring Temperature",
+     "Lesson T.4: Real-World Problems: Time and Temperature"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-shapes",
+  "title": "Grade 3 · Topic: Congruent Figures and Symmetry",
+  "intro": "How can you tell if two figures are congruent, and how do you find lines of symmetry? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson S.1: Congruent Figures",
+     "Lesson S.2: Symmetry"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-review",
+  "title": "Grade 3 · Year Review",
+  "intro": "A cumulative review of third grade: the whole year, one book, or any chapter. Every kind of question comes up once before any repeats.",
+  "counts": [
+   10,
+   20,
+   30,
+   40
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "The whole year",
+     "Book A (chapters 1–9)",
+     "Book B (chapters 7–12)",
+     "More topics (money, length, customary units, time and temperature, symmetry)",
+     "Book A, Chapter 1: Numbers to 10,000",
+     "Book A, Chapter 2: Mental Math and Estimation",
+     "Book A, Chapter 3: Addition up to 10,000",
+     "Book A, Chapter 4: Subtraction up to 10,000",
+     "Book A, Chapter 5: Using Bar Models: Addition and Subtraction",
+     "Book A, Chapter 6: Multiplication Tables of 6, 7, 8, and 9",
+     "Book A, Chapter 7: Multiplication",
+     "Book A, Chapter 8: Division",
+     "Book A, Chapter 9: Using Bar Models: Multiplication and Division",
+     "Book B, Chapter 7: Fractions",
+     "Book B, Chapter 8: Measurement",
+     "Book B, Chapter 9: Area and Perimeter",
+     "Book B, Chapter 10: Time",
+     "Book B, Chapter 11: Graphs and Line Plots",
+     "Book B, Chapter 12: Angles, Lines, and Two-Dimensional Figures",
+     "Money",
+     "Metric Length and Measurement Problems",
+     "Customary Length, Weight and Capacity",
+     "Adding and Subtracting Time; Temperature",
+     "Congruent Figures and Symmetry"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ }
+]

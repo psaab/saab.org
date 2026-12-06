@@ -19,6 +19,7 @@ https://saab-weld.vercel.app · repo `github.com/psaab/saab.org` (`main`).
 | [HISTORY.md](HISTORY.md) | How the site came to be: phases, decisions, detours |
 | [DISSECTION.md](DISSECTION.md) | Deep parity spec: bank sizes, generation mechanics, selectors, graphics pipeline, known original defects |
 | [docs/AUDIT.md](docs/AUDIT.md) | Audit of every original CGI vs this rewrite, and what was done about each finding |
+| [docs/GRADE3_PLAN.md](docs/GRADE3_PLAN.md) | The Grade 3 track: chapters, lessons, objectives, how to use it, quality gates |
 
 ## Layout
 
@@ -41,7 +42,8 @@ lib/
   registry.ts     id → TestDef, collected from lib/tests/*
   tests/          TestDefs by area: drills/ (MathDrills ports), timed, youngsters,
                   suites (original banks), banks (vocab, DMV), moe (maths online),
-                  elementary/ (the one-topic elementary drills)
+                  elementary/ (the one-topic elementary drills),
+                  grade3/ (Grade 3 chapters: generators + SVG pictures; index.ts builds the suites)
   suite.ts        the generic bank-test framework: kinds of sources, random or in-order serving, answer modes
   legacy.ts       Problems from data/banks/* (original templates, pre-run offline)
   banks.ts        vocabulary / DMV problem builders over data/*.json (lazy-loaded)

@@ -12,7 +12,8 @@
     "start": "next start",
     "test": "tsc -p tsconfig.test.json && node --test \".test-build/tests/*.test.js\"",
     "import-data": "python3 scripts/import-data.py",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "grade3-meta": "tsc -p tsconfig.test.json && node scripts/grade3-meta.cjs"
   },
   "dependencies": {
     "mathjax": "^4.1.3",

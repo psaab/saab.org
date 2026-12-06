@@ -8,7 +8,8 @@ import { BANK_TESTS } from "./tests/banks";
 import { MOE_TESTS } from "./tests/moe";
 import { YOUNGSTER_TESTS } from "./tests/youngsters";
 import { ELEMENTARY_DRILLS } from "./tests/elementary";
+import { GRADE3_TESTS } from "./tests/grade3/lazy";
 
 export const TESTS: Record<string, TestDef> = Object.fromEntries(
-  [...DRILL_TESTS, ...TIMED_TESTS, ...SUITE_TESTS, ...BANK_TESTS, ...MOE_TESTS, ...YOUNGSTER_TESTS, ...ELEMENTARY_DRILLS].map((t) => [t.id, t]),
+  [...DRILL_TESTS, ...TIMED_TESTS, ...SUITE_TESTS, ...BANK_TESTS, ...MOE_TESTS, ...YOUNGSTER_TESTS, ...ELEMENTARY_DRILLS, ...GRADE3_TESTS].map((t) => [t.id, t]),
 );
