@@ -1,7 +1,7 @@
 "use client";
 import { use, useState } from "react";
 import Runner from "@/components/Runner";
-import { SUITES, type Problem } from "@/lib/generators";
+import { SUITES, CALC_KINDS, HSM_KINDS, ACTUARIAL_KINDS, MATHCOUNTS_KINDS, makeCalcProblem, makeHsmProblem, makeActuarialProblem, makeMathcountsProblem, type Problem } from "@/lib/generators";
 import { MOE_TESTS } from "@/lib/moe";
 import { VOCAB_LISTS, vocabProblem, dmvProblem } from "@/lib/banks";
 import { mulberry32, ri } from "@/lib/rng";
@@ -10,14 +10,20 @@ export default function TestPage({ params }: { params: Promise<{ id: string }> }
   const { id } = use(params);
   if (id === "custom-vocab") return <CustomVocab />;
   if (id === "addition-table" || id === "multiplication-table") return <TableQuiz mult={id.startsWith("mult")} />;
+  if (id === "calculus") return <Runner id={id} title="Calculus" variants={[...CALC_KINDS]} gen={(seed, n, v) => { const r = mulberry32(seed); return Array.from({ length: n }, () => makeCalcProblem(r, v)); }} />;
+  if (id === "hsm") return <Runner id={id} title="High School & Middle School Math" variants={HSM_KINDS} gen={(seed, n, v) => { const r = mulberry32(seed); return Array.from({ length: n }, () => makeHsmProblem(r, v)); }} />;
+  if (id === "actuarial") return <Runner id={id} title="Actuarial Exams" variants={ACTUARIAL_KINDS} gen={(seed, n, v) => { const r = mulberry32(seed); return Array.from({ length: n }, () => makeActuarialProblem(r, v)); }} />;
+  if (id === "mathcounts") return <Runner id={id} title="MATHCOUNTS Drills" variants={MATHCOUNTS_KINDS} gen={(seed, n, v) => { const r = mulberry32(seed); return Array.from({ length: n }, () => makeMathcountsProblem(r, MATHCOUNTS_KINDS[v])); }} />;
   const moe = MOE_TESTS.find((m) => m.id === id);
   if (moe) return <Runner id={id} title={`${moe.title} — maths online (${moe.type})`} gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, () => moe.gen(r)); }} />;
   const suite = SUITES[id];
   if (suite && id === "mathcounts-bank") return <Runner id={id} title={suite.title} gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, (_, i) => { const p = suite.gen(r); return { ...p, prompt: `Problem ${i + 1} of 157: ${p.prompt}` }; }); }} />;
   if (suite) return <Runner id={id} title={suite.title} timed={suite.timed} gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, () => suite.gen(r)); }} />;
   const vocab = VOCAB_LISTS[id];
-  if (vocab) return <Runner id={id} title={vocab.title} gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, () => vocabProblem(r, vocab.rows)); }} />;
-  if (id === "dmv") return <Runner id={id} title="California Written Driving Test" gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, () => dmvProblem(r)); }} />;
+  if (vocab) { const blocks = Math.ceil(vocab.rows.length / 30);
+    const variants = ["Random words (any)", ...Array.from({ length: blocks }, (_, i) => `Words ${i * 30 + 1} to ${Math.min((i + 1) * 30, vocab.rows.length)}`)];
+    return <Runner id={id} title={vocab.title} variants={variants} counts={[10, 20, 30, 40, 50]} gen={(seed, n, v) => { const r = mulberry32(seed); const rows = v === 0 ? vocab.rows : vocab.rows.slice((v - 1) * 30, (v - 1) * 30 + 30); return Array.from({ length: n }, () => vocabProblem(r, rows)); }} />; }
+  if (id === "dmv") return <Runner id={id} title="California Written Driving Test" counts={[10, 20, 30, 40]} gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, () => dmvProblem(r)); }} />;
   return <main className="wrap"><h1>Test not found</h1><p><a href="/">Back to all tests</a></p></main>;
 }
 

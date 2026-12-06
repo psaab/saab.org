@@ -2,8 +2,10 @@
 // randomised parameters, clean answers, hints and worked solutions as the originals).
 import { Rng, ri, pick, shuffle, gcd, lcm, fracStr } from "./rng";
 
+import type { GraphSpec } from "./graph";
 export interface Problem {
   prompt: string;
+  graph?: GraphSpec;
   hint?: string;
   solution: string;
   choices?: string[];      // multiple choice (answerIndex is correct)
@@ -81,49 +83,41 @@ SUITES["arithmattack"] = { title: "ArithmAttack", category: "Timed", timed: 120,
   return num(v, `${a} ${op} ${b} = ?`, `${a} ${op} ${b} = ${v}`, undefined, 0);
 }};
 // ---- High School Math (hsm.cgi) ----
-SUITES["hsm"] = { title: "High School & Middle School Math", category: "Suites", desc: "Algebra, Geometry, Trigonometry, Calculus Prep — 1–30 problems (hsm.cgi).", gen: (r) => {
-  const kind = ri(r, 0, 3);
+export const HSM_KINDS = ["Algebra", "Geometry", "Trigonometry", "Calculus Prep"];
+export function makeHsmProblem(r: Rng, kind: number): Problem {
   if (kind === 0) { const x = ri(r, -12, 15), a = ri(r, 2, 9), b = ri(r, -15, 15); return num(x, `Algebra: solve ${a}x + (${b}) = ${a * x + b} for x.`, `${a}x = ${a * x}, so x = ${x}.`, undefined, 0); }
   if (kind === 1) { const a = ri(r, 3, 12), b = ri(r, 3, 12); return num(a * b / 2, `Geometry: a triangle has base ${a} and height ${b}. What is its area?`, `Area = ½ × base × height = ½ × ${a} × ${b} = ${a * b / 2}.`); }
   if (kind === 2) { const deg = pick(r, [30, 45, 60]), rad = Math.round((deg * Math.PI / 180) * 1000) / 1000; return num(rad, `Trigonometry: convert ${deg}° to radians (3 decimal places).`, `${deg}° × π/180 = ${rad} rad.`, "radians = degrees × π/180", 0.002); }
-  const x0 = ri(r, 1, 6); return num(3 * x0 * x0, `Calculus Prep: if f(x) = x³, what is f′(${x0})?`, `f′(x) = 3x², so f′(${x0}) = 3 × ${x0}² = ${3 * x0 * x0}.`, "Power rule: d/dx xⁿ = n·xⁿ⁻¹", 0);
-}};
-// ---- Calculus (calculus.cgi, 13 topics) ----
-const calcTopics: [string, (r: Rng) => Problem][] = [
-  ["Review of functions", (r) => { const a = ri(r, 2, 6), x = ri(r, 1, 8); return num(a * x + 3, `$f(x) = ${a}x + 3$. Find $f(${x})$.`, `f(${x}) = ${a}×${x} + 3 = ${a * x + 3}.`, undefined, 0); }],
-  ["Limits and Continuity", (r) => { const a = ri(r, 2, 9); return num(a + 1, `Evaluate $\\lim_{x \\to ${a}} \\dfrac{x^2-1}{x-1}$.`, `$\\dfrac{x^2-1}{x-1} = x+1$ for $x \\ne 1$, so the limit is $${a}+1 = ${a + 1}$.`, "Factor and cancel, then substitute.", 0); }],
-  ["Derivatives I", (r) => { const n = ri(r, 2, 6), x = ri(r, 1, 5); return num(n * Math.pow(x, n - 1), `If $f(x) = x^{${n}}$, find $f'(${x})$.`, `$f'(x) = ${n}x^{${n - 1}}$, so $f'(${x}) = ${n * Math.pow(x, n - 1)}$.`, undefined, 0); }],
-  ["Derivatives II", (r) => { const a = ri(r, 2, 8), x = ri(r, 1, 4); return num(2 * a * x, `If $f(x) = ${a}x^2$, find $f'(${x})$.`, `$f'(x) = ${2 * a}x$, so $f'(${x}) = ${2 * a * x}$.`, undefined, 0); }],
-  ["Derivatives III", (r) => { const x = ri(r, 1, 3); return num(Math.round(Math.exp(x) * 100) / 100, `If $f(x) = e^x$, find $f'(${x})$ (2 decimal places).`, `$f'(x) = e^x$, so $f'(${x}) = e^{${x}} \\approx ${Math.round(Math.exp(x) * 100) / 100}$.`, undefined, 0.02); }],
-  ["Calculus II Part 1", (r) => { const n = ri(r, 1, 4); return num(1 / (n + 1), `Evaluate $\\int_0^1 x^{${n}} \\, dx$ (as a decimal).`, `$\\int_0^1 x^{${n}} dx = \\left[\\dfrac{x^{${n + 1}}}{${n + 1}}\\right]_0^1 = \\dfrac{1}{${n + 1}} \\approx ${Math.round(1 / (n + 1) * 1000) / 1000}$.`, undefined, 0.002); }],
-  ["Calculus II Part 2", (r) => { const a = ri(r, 2, 9); return num(a * a, `Evaluate $\\int_0^{${a}} 2x \\, dx$.`, `$\\int 2x\\,dx = x^2$, so the value is $${a}^2 = ${a * a}$.`, undefined, 0); }],
-  ["Calculus II Part 3", (r) => { const n = ri(r, 2, 6), v = 2 * (1 - Math.pow(0.5, n)); return num(v, `Find the sum of the first ${n} terms of $1 + \\tfrac12 + \\tfrac14 + \\tfrac18 + \\cdots$`, `Geometric series: S = (1 − (1/2)^${n})/(1 − 1/2) = ${v}.`, "S = a(1−rⁿ)/(1−r)", 0.001); }],
-  ["Vectors, Lines, Planes", (r) => { const a = ri(r, 1, 6), b = ri(r, 1, 6), c = ri(r, 1, 6), d = ri(r, 1, 6); return num(a * c + b * d, `Find the dot product $( ${a}, ${b} ) \\cdot ( ${c}, ${d} )$.`, `(${a})(${c}) + (${b})(${d}) = ${a * c + b * d}.`, undefined, 0); }],
-  ["Vector Functions", (r) => { const t = ri(r, 1, 5); return num(2 * t, `$\\mathbf{r}(t) = \\langle t^2, 2t \\rangle$. Give the first component of $\\mathbf{r}\'\ (t)$ at $t=${t}$.`, `$\\mathbf{r}\'\ (t) = \\langle 2t, 2 \\rangle$; first component at $t=${t}$ is $${2 * t}$.`, undefined, 0); }],
-  ["Partial Derivatives", (r) => { const x = ri(r, 1, 5), y = ri(r, 1, 5); return num(2 * x * y, `$f(x,y) = x^2 y$. Find $\\dfrac{\\partial f}{\\partial x}$ at $(${x}, ${y})$.`, `$\\dfrac{\\partial f}{\\partial x} = 2xy = 2(${x})(${y}) = ${2 * x * y}$.`, "Treat y as a constant.", 0); }],
-  ["Multiple Integrals", (r) => { const a = ri(r, 1, 4), b = ri(r, 1, 4); return num(a * b, `Evaluate $\\int_0^{${a}} \\int_0^{${b}} 1 \\, dy \\, dx$.`, `Inner integral is ${b}; outer is $${b} \\times ${a} = ${a * b}$ (the rectangle area).`, undefined, 0); }],
-  ["Vector Calculus", (r) => { const a = ri(r, 1, 6); return num(2 * a, `$\\mathbf{F}(x,y) = \\langle x^2, y^2 \\rangle$. Give $\\dfrac{\\partial P}{\\partial x}$ at $x=${a}$.`, `$\\dfrac{\\partial P}{\\partial x} = 2x = ${2 * a}$ at $x=${a}$.`, undefined, 0); }],
-];
-SUITES["calculus"] = { title: "Calculus", category: "Suites", desc: "13 topics from Calculus I to Vector Calculus, 1–30 problems (calculus.cgi).", gen: (r) => {
-  const [name, g] = pick(r, calcTopics); const p = g(r); return { ...p, prompt: `[${name}] ${p.prompt}` };
-}};
+  const x0 = ri(r, 1, 6); return num(3 * x0 * x0, `Calculus Prep: if $f(x) = x^3$, what is $f'(${x0})$?`, `$f'(x) = 3x^2$, so $f'(${x0}) = 3 \\times ${x0}^2 = ${3 * x0 * x0}$.`, "Power rule: $\\frac{d}{dx} x^n = n x^{n-1}$", 0);
+}
+SUITES["hsm"] = { title: "High School & Middle School Math", category: "Suites", desc: "Algebra, Geometry, Trigonometry, Calculus Prep.", gen: (r) => makeHsmProblem(r, ri(r, 0, 3)) };
+// ---- Calculus: see lib/calculus.ts (13 kinds, graph problems) ----
+import { makeCalcProblem, CALC_KINDS } from "./calculus";
+SUITES["calculus"] = { title: "Calculus", category: "Suites", desc: "13 kinds from Calculus I to Vector Calculus, with graph problems.", gen: (r) => makeCalcProblem(r, ri(r, 0, CALC_KINDS.length - 1)) };
+export { CALC_KINDS, makeCalcProblem };
 // ---- Actuarial (actuarial.cgi: Exam P, FM, MFE, MLC, C) ----
-SUITES["actuarial"] = { title: "Actuarial — Exam P / FM / MFE / MLC / C", category: "Suites", desc: "SOA-style 5-choice problems with randomised parameters (actuarial.cgi).", gen: (r) => {
-  const kind = ri(r, 0, 4);
+export const ACTUARIAL_KINDS = ["Exam P", "Exam FM", "Exam MFE", "Exam MLC", "Exam C"];
+export function makeActuarialProblem(r: Rng, kind: number): Problem {
   if (kind === 0) { const n = ri(r, 5, 20); const v = Math.round((1 - Math.pow(1 - 1 / 6, n)) * 100) / 100; return mc(r, `[Exam P] A fair die is rolled ${n} times. What is the probability of getting at least one 6 (2 dp)?`, `${v}`, near(v, r), `P(at least one) = 1 − (5/6)^${n} ≈ ${v}.`); }
   if (kind === 1) { const P = pick(r, [1000, 2000, 5000]), i = pick(r, [0.03, 0.05, 0.06, 0.08]), t = ri(r, 2, 10), v = Math.round(P * Math.pow(1 + i, t) * 100) / 100; return mc(r, `[Exam FM] $${P} is invested at ${(i * 100)}% effective annual interest. Accumulated value after ${t} years?`, `$${v}`, near(v, r).map((x) => `$${x}`), `AV = ${P}(1+${i})^${t} = $${v}.`); }
   if (kind === 2) { const S = pick(r, [80, 100, 120]), K = 100, v = Math.max(S - K, 0); return mc(r, `[Exam MFE] A call option has strike ${K}; the stock ends at ${S}. Payoff?`, `$${v}`, ["$0", "$10", "$20", "$30"].filter((x) => x !== `$${v}`).slice(0, 4), `Call payoff = max(S − K, 0) = max(${S} − ${K}, 0) = $${v}.`); }
   if (kind === 3) { const q = pick(r, [0.01, 0.02, 0.05]), v = Math.round((1 - q) * 100) / 100; return mc(r, `[Exam MLC] A life has one-year mortality q = ${q}. Probability of surviving the year?`, `${v}`, near(v, r), `Survival p = 1 − q = ${v}.`); }
   const lambda = ri(r, 2, 8); return mc(r, `[Exam C] Losses are Poisson with mean ${lambda}. Variance of the loss count?`, `${lambda}`, near(lambda, r), `For Poisson, variance = mean = ${lambda}.`);
-}};
+}
+SUITES["actuarial"] = { title: "Actuarial — Exam P / FM / MFE / MLC / C", category: "Suites", desc: "SOA-style 5-choice problems with randomised parameters.", gen: (r) => makeActuarialProblem(r, ri(r, 0, 4)) };
 // ---- MATHCOUNTS (mc.cgi) ----
-SUITES["mathcounts"] = { title: "MATHCOUNTS Drills", category: "Suites", desc: "Sprint/Target/Team/Countdown-style problems (mc.cgi on mathcounts.saab.org).", gen: (r) => {
-  const kind = ri(r, 0, 3);
+export const MATHCOUNTS_KINDS = ["Any Kind", "Probability", "Geometry", "Algebra", "Counting", "Sprint", "Target", "Team", "CountDown"];
+export function makeMathcountsProblem(r: Rng, kindName: string): Problem {
+  if (kindName === "Probability") { const favourable = ri(r, 1, 5); const v = Math.round(favourable / 6 * 1000) / 1000; return { prompt: `[Probability] A fair die is rolled once. What is the probability of rolling a number greater than ${6 - favourable}? (decimal, 3 places)`, solution: `Favourable outcomes: ${favourable} of 6, so the probability is ${favourable}/6, about ${v}.`, answer: favourable / 6, tolerance: 0.002 }; }
+  if (kindName === "Sprint" || kindName === "CountDown") { const a = ri(r, 12, 99), b = ri(r, 12, 99); return num(a + b, `[${kindName}] Compute quickly: ${a} + ${b}.`, `${a} + ${b} = ${a + b}.`, undefined, 0); }
+  if (kindName === "Target" || kindName === "Team") { const n = ri(r, 4, 10); return num(n * (n - 1) / 2, `[${kindName}] How many handshakes if ${n} people each shake hands once with everyone else?`, `$\\binom{${n}}{2} = ${n * (n - 1) / 2}$.`, undefined, 0); }
+  const kind = kindName === "Geometry" ? 2 : kindName === "Algebra" ? 3 : kindName === "Counting" ? 1 : ri(r, 0, 3);
   if (kind === 0) { const a = ri(r, 3, 9), b = ri(r, 3, 9); return num(a + b, `[Counting] How many outcomes when rolling two dice sum to a value — first: in how many ways can two dice show a total of ${a + b} if a=${a}, b=${b} is one way? Give a+b.`, `a + b = ${a} + ${b} = ${a + b}.`, undefined, 0); }
   if (kind === 1) { const n = ri(r, 4, 10); return num(n * (n - 1) / 2, `[Counting] How many handshakes if ${n} people each shake hands once with everyone else?`, `C(${n},2) = ${n}×${n - 1}/2 = ${n * (n - 1) / 2}.`, "Choose 2 from n.", 0); }
   if (kind === 2) { const w = ri(r, 3, 12), l = ri(r, 3, 12); return num(2 * (w + l), `[Geometry] A rectangle is ${w} by ${l}. What is its perimeter?`, `2(${w} + ${l}) = ${2 * (w + l)}.`, undefined, 0); }
   const a = ri(r, 2, 15), b = ri(r, 2, 15); return num(a * b, `[Algebra] Compute ${a} × ${b}.`, `${a} × ${b} = ${a * b}.`, undefined, 0);
-}};
+}
+SUITES["mathcounts"] = { title: "MATHCOUNTS Drills", category: "Suites", desc: "Sprint/Target/Team/Countdown-style problems.", gen: (r) => makeMathcountsProblem(r, "Any Kind") };
 // ---- Youngsters ----
 SUITES["fruit-addition"] = { title: "Fruit Addition for Youngsters", category: "Youngsters", desc: "Picture addition with fruit (fruitaddition.cgi).", gen: (r) => {
   const a = ri(r, 1, 9), b = ri(r, 1, 9), fruit = pick(r, ["🍎", "🍐", "🍊", "🍌"]);

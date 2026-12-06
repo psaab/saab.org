@@ -2,7 +2,7 @@
 // well-formed problems (finite answers, valid MC index, worked solutions).
 import test from "node:test";
 import assert from "node:assert";
-import { SUITES } from "../lib/generators.js";
+import { SUITES, CALC_KINDS, makeCalcProblem } from "../lib/generators.js";
 import { MOE_TESTS } from "../lib/moe.js";
 import { mulberry32, parseAnswer, fracStr } from "../lib/rng.js";
 import { readFileSync } from "node:fs";
@@ -30,6 +30,19 @@ test("maths-online tests produce valid problems", () => {
     if (p.choices) { assert.ok(p.answerIndex! >= 0 && p.answerIndex! < p.choices.length, m.id); assert.equal(new Set(p.choices).size, p.choices.length, `${m.id}: dup choices`); }
     else assert.ok(Number.isFinite(p.answer), `${m.id} seed ${seed}`);
   }
+});
+
+test("calculus: every one of the 13 kinds produces valid problems (incl. graphs)", () => {
+  assert.equal(CALC_KINDS.length, 13);
+  let graphed = 0;
+  for (let kind = 0; kind < 13; kind++) for (let seed = 1; seed <= 200; seed++) {
+    const p = makeCalcProblem(mulberry32(seed * 131 + kind), kind);
+    assert.ok(p.prompt.includes(CALC_KINDS[kind]), `kind ${kind} tag`);
+    if (p.graph) graphed++;
+    if (p.choices) { assert.ok(p.answerIndex! >= 0 && p.answerIndex! < p.choices.length); assert.equal(new Set(p.choices).size, p.choices.length, `kind ${kind} dup`); }
+    else assert.ok(Number.isFinite(p.answer), `kind ${kind} seed ${seed}`);
+  }
+  assert.ok(graphed > 200, `expected many graph problems, got ${graphed}`);
 });
 
 for (const [id, suite] of Object.entries(SUITES)) {
