@@ -1,0 +1,24 @@
+{
+  "name": "saab-org",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Modern replacement for saab.org — free online tests and math drills",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "tsc -p tsconfig.test.json && node --test .test-build/tests/generators.test.js",
+    "import-data": "python3 scripts/import-data.py"
+  },
+  "dependencies": {
+    "next": "^15.3.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.8.0"
+  }
+}

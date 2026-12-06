@@ -1,0 +1,10 @@
+// Local-only progress (no accounts, nothing leaves the browser).
+export interface Result { suite: string; title: string; total: number; correct: number; when: number; seed: number }
+const KEY = "saab-progress-v1";
+export function loadResults(): Result[] {
+  try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; }
+}
+export function saveResult(r: Result): boolean {
+  try { localStorage.setItem(KEY, JSON.stringify([r, ...loadResults()].slice(0, 200))); return true; }
+  catch { return false; } // storage full/blocked — caller shows a visible warning
+}

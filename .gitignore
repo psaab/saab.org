@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+# Legacy Perl tree (39 GB, stays on the server, never committed)
+saab/
+# Secrets — never commit
+github-saab.token
+*.token
+.env*
+# Raw mining output (regenerable, see TEST_MAP.md)
+saab_crawl.json
+.DS_Store
+.test-build/
+tsconfig.tsbuildinfo
+next-env.d.ts

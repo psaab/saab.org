@@ -1,0 +1,84 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { mulberry32, parseAnswer } from "@/lib/rng";
+import type { Problem } from "@/lib/generators";
+import { saveResult } from "@/lib/progress";
+
+type Gen = (seed: number, count: number) => Problem[];
+export default function Runner({ id, title, gen, timed }: { id: string; title: string; gen: Gen; timed?: number }) {
+  const [count, setCount] = useState(10);
+  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));
+  const [phase, setPhase] = useState<"setup" | "run" | "done">("setup");
+  const [problems, setProblems] = useState<Problem[]>([]);
+  const [idx, setIdx] = useState(0); const [input, setInput] = useState("");
+  const [picked, setPicked] = useState<number | null>(null);
+  const [feedback, setFeedback] = useState<null | { ok: boolean; text: string }>(null);
+  const [score, setScore] = useState(0); const [missed, setMissed] = useState<Problem[]>([]);
+  const [secsLeft, setSecsLeft] = useState(timed ?? 0); const [saveWarn, setSaveWarn] = useState(false);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const start = (ps: Problem[], s: number) => {
+    setProblems(ps); setIdx(0); setScore(0); setMissed([]); setFeedback(null); setInput(""); setPicked(null);
+    setSeed(s); setPhase("run"); if (timed) setSecsLeft(timed);
+  };
+  useEffect(() => {
+    if (phase !== "run" || !timed) return;
+    timer.current = setInterval(() => setSecsLeft((v) => { if (v <= 1) { finish(); return 0; } return v - 1; }), 1000);
+    return () => { if (timer.current) clearInterval(timer.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, timed, problems]);
+  const finish = (finalScore = score, finalMissed = missed) => {
+    if (timer.current) clearInterval(timer.current);
+    setPhase("done");
+    if (!saveResult({ suite: id, title, total: problems.length, correct: finalScore, when: Date.now(), seed })) setSaveWarn(true);
+  };
+  const p = problems[idx];
+  const check = () => {
+    if (!p || feedback) return;
+    let ok = false, text = "";
+    if (p.choices) { ok = picked === p.answerIndex; text = ok ? "Correct." : `Not quite — correct answer: ${p.choices[p.answerIndex ?? 0]}`; }
+    else { const v = parseAnswer(input); ok = v !== null && Math.abs(v - (p.answer ?? NaN)) <= (p.tolerance ?? 0.01); text = ok ? "Correct." : `Not quite — answer: ${p.answer}`; }
+    const ns = score + (ok ? 1 : 0), nm = ok ? missed : [...missed, p];
+    setScore(ns); if (!ok) setMissed(nm);
+    setFeedback({ ok, text: `${text} ${p.solution}` });
+    if (timed) next(ns, nm);
+  };
+  const next = (s = score, m = missed) => {
+    setFeedback(null); setInput(""); setPicked(null);
+    if (idx + 1 >= problems.length) finish(s, m); else setIdx(idx + 1);
+  };
+
+  if (phase === "setup") return (
+    <main className="wrap"><h1>{title}</h1>
+      <div className="card"><label>How many problems?
+        <select value={count} onChange={(e) => setCount(+e.target.value)}>{[5, 10, 15, 20, 30].map((n) => <option key={n}>{n}</option>)}</select></label>
+        {timed && <p className="muted">Timed: {timed} seconds, as many as you can — new problem after each answer.</p>}
+        <button className="primary" onClick={() => start(gen(seed, timed ? 200 : count), seed)}>Start test</button>
+        <p className="muted">Seed {seed} — same seed, same problems. <button className="link" onClick={() => setSeed(Math.floor(Math.random() * 1e9))}>New seed</button></p>
+      </div></main>);
+  if (phase === "done") return (
+    <main className="wrap"><h1>{title} — Results</h1>
+      <div className="card"><p className="bigscore">{score} / {problems.length} correct</p>
+        {saveWarn && <p role="alert" className="warn">Could not save this result to browser storage (it may be full or blocked).</p>}
+        <div className="row">
+          <button className="primary" onClick={() => start(gen(Math.floor(Math.random() * 1e9), timed ? 200 : count), Math.floor(Math.random() * 1e9))}>New test</button>
+          {missed.length > 0 && <button onClick={() => start(missed, seed)}>Redo {missed.length} missed</button>}
+          <a className="btn" href="/progress">View progress</a><a className="btn" href="/">All tests</a></div>
+        {missed.length > 0 && <><h2>Missed problems — worked solutions</h2>{missed.map((m, i) => <div key={i} className="missed"><p>{m.prompt}</p><p className="muted">{m.solution}</p></div>)}</>}
+      </div></main>);
+  return (
+    <main className="wrap"><h1>{title}</h1>
+      <div className="card">
+        <div className="meta"><span>Problem {idx + 1} of {problems.length}</span><span>Score {score}</span>{timed ? <span>{secsLeft}s left</span> : null}</div>
+        <div className="progress"><div style={{ width: `${(idx / problems.length) * 100}%` }} /></div>
+        <p className="prompt">{p?.prompt}</p>
+        {p?.choices ? <div className="choices">{p.choices.map((c, i) => (
+          <button key={i} disabled={!!feedback} className={picked === i ? "choice picked" : "choice"} onClick={() => setPicked(i)}>{String.fromCharCode(65 + i)}. {c}</button>))}</div>
+        : <form onSubmit={(e) => { e.preventDefault(); check(); }}><input aria-label="Your answer" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Your answer (e.g. 42, 3/4, 1 1/2)" autoFocus /></form>}
+        {p?.hint && !feedback && <details><summary>Hint</summary><p>{p.hint}</p></details>}
+        {feedback && <p role="status" className={feedback.ok ? "ok" : "bad"}>{feedback.text}</p>}
+        <div className="row">{!feedback ? <button className="primary" onClick={check}>Check answer</button>
+          : !timed && <button className="primary" onClick={() => next()}>Next problem</button>}
+          <button onClick={() => finish()}>Finish now</button></div>
+      </div></main>);
+}

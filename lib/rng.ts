@@ -1,0 +1,36 @@
+// Seeded RNG (mulberry32) so tests are reproducible and shareable by seed.
+export type Rng = () => number;
+export function mulberry32(seed: number): Rng {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export const ri = (r: Rng, lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1)); // inclusive int
+export const pick = <T,>(r: Rng, xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
+export function shuffle<T>(r: Rng, xs: T[]): T[] {
+  const a = [...xs];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+export const gcd = (a: number, b: number): number => (b === 0 ? Math.abs(a) : gcd(b, a % b));
+export const lcm = (a: number, b: number) => Math.abs(a * b) / gcd(a, b);
+export function fracStr(n: number, d: number): string { // reduced, mixed if improper
+  const g = gcd(n, d) || 1; n /= g; d /= g;
+  if (d < 0) { n = -n; d = -d; }
+  if (d === 1) return `${n}`;
+  const whole = Math.trunc(n / d), rem = Math.abs(n % d);
+  return whole !== 0 && rem !== 0 ? `${whole} ${rem}/${d}` : `${n}/${d}`;
+}
+export function parseAnswer(s: string): number | null { // "3", "3/4", "1 1/2", "2.5"
+  s = s.trim().replace(/,/g, "");
+  if (!s) return null;
+  const mixed = s.match(/^(-?\d+)\s+(\d+)\s*\/\s*(\d+)$/);
+  if (mixed) { const w = +mixed[1], n = +mixed[2], d = +mixed[3]; return d ? w + Math.sign(w || 1) * (n / d) : null; }
+  const fr = s.match(/^(-?\d+)\s*\/\s*(\d+)$/);
+  if (fr) return +fr[2] ? +fr[1] / +fr[2] : null;
+  const v = Number(s); return Number.isFinite(v) ? v : null;
+}
