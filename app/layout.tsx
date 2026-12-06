@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/jetbrains-mono";
 import NavLinks from "@/components/NavLinks";
 import ThemeToggle from "@/components/ThemeToggle";
 import "./globals.css";
@@ -24,22 +27,24 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="siteInner">
             <Link href="/" className="brand">
               <span className="brandMark" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M18 5H6l7 7-7 7h12" />
                 </svg>
               </span>
-              saab.org
+              <span className="brandName">saab.org</span>
             </Link>
-            <nav aria-label="Primary navigation">
+            <nav className="siteNav" aria-label="Primary navigation">
               <NavLinks />
-              <ThemeToggle initial={theme} />
             </nav>
+            <div className="headerRight">
+              <ThemeToggle initial={theme} />
+            </div>
           </div>
         </header>
         {children}
         <footer className="site">
           <div className="footerInner">
-            <span>Free math tests, drills and worked solutions — no account, no tracking.</span>
+            <span>Free math tests, drills &amp; worked solutions — no account, no tracking.</span>
             <div className="footerLinks">
               <Link href="/">Tests</Link>
               <Link href="/tools">Tools</Link>

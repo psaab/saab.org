@@ -1,5 +1,5 @@
 "use client";
-// One test run: setup → focus-mode run → results → redo missed.
+// One test run: setup → distraction-free focus-mode run → results → redo missed.
 // Answers live in a ref as well as state so the timer callback and
 // "Finish now" always see the latest values (no stale closures).
 import { useEffect, useRef, useState } from "react";
@@ -11,6 +11,7 @@ import type { OptionGroup } from "@/lib/tests/types";
 import MathText from "@/components/MathText";
 import FunctionGraph from "@/components/FunctionGraph";
 import PairBoard, { type Pairs } from "@/components/PairBoard";
+import Scratchpad from "@/components/Scratchpad";
 
 export type Gen = (seed: number, count: number, opts: number[]) => Problem[] | Promise<Problem[]>;
 interface Answer { p: Problem; given: Given; ok: boolean; tries: number; score: number }
@@ -37,6 +38,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
   const [fields, setFields] = useState<string[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
   const [checked, setChecked] = useState<number[]>([]);
+  const [struck, setStruck] = useState<number[]>([]);
   const [pairs, setPairs] = useState<Pairs>([]);
   const [attempt, setAttempt] = useState(0);
   const [retryMsg, setRetryMsg] = useState("");
@@ -45,6 +47,8 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
   const answersRef = useRef<Answer[]>([]);
   const [deadline, setDeadline] = useState(0);
   const [now, setNow] = useState(0);
+  const [hideTimer, setHideTimer] = useState(false);
+  const [showScratch, setShowScratch] = useState(false);
   const [err, setErr] = useState("");
   const [saveWarn, setSaveWarn] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -52,6 +56,16 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
   const runOpts = useRef<number[]>([]);
   const isRedo = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Enter distraction-free focus mode while actively taking a test.
+  useEffect(() => {
+    if (phase === "run") {
+      document.body.dataset.exam = "focus";
+    } else {
+      delete document.body.dataset.exam;
+    }
+    return () => { delete document.body.dataset.exam; };
+  }, [phase]);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -66,7 +80,10 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const resetQuestion = () => { setFeedback(null); setInput(""); setFields([]); setPicked(null); setChecked([]); setPairs([]); setAttempt(0); setRetryMsg(""); };
+  const resetQuestion = () => {
+    setFeedback(null); setInput(""); setFields([]); setPicked(null);
+    setChecked([]); setStruck([]); setPairs([]); setAttempt(0); setRetryMsg("");
+  };
 
   const begin = (ps: Problem[], s: number, redo: boolean) => {
     if (!ps.length) { setErr("No problems were generated."); setPhase("setup"); return; }
@@ -120,6 +137,26 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
   }, [phase, timed, deadline]);
 
   const p = problems[idx];
+  const toggleStrike = (i: number) => {
+    if (feedback) return;
+    setStruck((prev) => {
+      const next = prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i];
+      if (!prev.includes(i)) {
+        if (picked === i) setPicked(null);
+        setChecked((cs) => cs.filter((x) => x !== i));
+      }
+      return next;
+    });
+  };
+  const selectChoice = (i: number) => {
+    if (feedback || struck.includes(i)) return;
+    if (p?.answerIndices) {
+      setChecked((cs) => cs.includes(i) ? cs.filter((x) => x !== i) : [...cs, i]);
+    } else {
+      setPicked(i);
+    }
+  };
+
   const advance = () => {
     resetQuestion();
     if (idx + 1 >= problems.length) finish(); else setIdx(idx + 1);
@@ -152,8 +189,8 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
     if (e.target instanceof Element && e.target.closest(".board")) return;
     if (p?.choices && !feedback) {
       const i = e.key.toUpperCase().charCodeAt(0) - 65;
-      if (e.key.length === 1 && i >= 0 && i < p.choices.length) {
-        if (p.answerIndices) setChecked((c) => c.includes(i) ? c.filter((x) => x !== i) : [...c, i]); else setPicked(i);
+      if (e.key.length === 1 && i >= 0 && i < p.choices.length && !struck.includes(i)) {
+        selectChoice(i);
         return;
       }
     }
@@ -170,7 +207,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
     <main className="wrap wrapNarrow">
       <Link href="/" className="crumb">← All tests</Link>
       <h1>{title}</h1>
-      <p className="lede" style={{ marginBottom: "1.25rem" }}>
+      <p className="lede" style={{ marginBottom: "1.35rem" }}>
         {intro ?? "Fresh problems every time, with worked solutions and missed-problem review."}
       </p>
       <div className="card">
@@ -204,9 +241,9 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
             </div>
           </div>
         )}
-        {timed && <p className="optNote">Timed: {timed} seconds. The next problem appears immediately after each answer.</p>}
+        {timed && <p className="optNote">Timed drill: {timed} seconds. The next problem appears immediately after each answer. You can hide the timer while solving.</p>}
 
-        <div className="row" style={{ marginTop: "1rem" }}>
+        <div className="row" style={{ marginTop: "1.1rem" }}>
           <button className="primary" disabled={phase === "loading" || seed === null} onClick={() => seed !== null && start(seed)}>
             {phase === "loading" ? "Loading…" : "Start test"}
           </button>
@@ -216,7 +253,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
         <div className="seedLine">
           <span>Quiz <code>#{seed ?? "…"}</code> — same number gives the same problems</span>
           <span className="seedActions">
-            {seed !== null && <button className="link" type="button" onClick={() => copyLink(seed, opts, count)}>{copied ? "Copied" : "Copy link"}</button>}
+            {seed !== null && <button className="link" type="button" onClick={() => copyLink(seed, opts, count)}>{copied ? "Link copied" : "Copy link"}</button>}
             <button className="link" type="button" onClick={() => setSeed(newSeed())}>New number</button>
           </span>
         </div>
@@ -252,12 +289,12 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
                 {fmtScore(right)} of {answers.length} correct{timed ? ` in ${timed} seconds` : ""}.
                 {!timed && answers.length < problems.length ? ` Answered ${answers.length} of ${problems.length}.` : ""}
               </p>
-              <div className="row" style={{ marginTop: ".9rem" }}>
+              <div className="row" style={{ marginTop: ".95rem" }}>
                 <button className="primary" onClick={() => start(newSeed(), runOpts.current)}>New test</button>
                 {missed.length > 0 && <button onClick={() => begin(missed.map((m) => m.p), runSeed.current, true)}>Redo {missed.length} missed</button>}
                 <button onClick={() => start(runSeed.current, runOpts.current)}>Same test</button>
               </div>
-              <p className="muted small" style={{ margin: ".7rem 0 0" }}>
+              <p className="muted small" style={{ margin: ".75rem 0 0" }}>
                 <button className="link" onClick={() => setPhase("setup")}>Change options</button>
                 {" · "}
                 <button className="link" type="button" onClick={() => copyLink(runSeed.current, runOpts.current, problems.length)}>{copied ? "Link copied" : "Copy link"}</button>
@@ -288,8 +325,8 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
                   ) : (
                     <>
                       <div className="missedCompare">
-                        <span><span className="bad">Yours:</span> {m.p.choices ? <Content p={m.p} text={givenAnswer(m.p, m.given)} /> : <span className="typed">{givenAnswer(m.p, m.given)}</span>}</span>
-                        <span><span className="ok">Correct:</span> <Content p={m.p} text={rightAnswer(m.p)} /></span>
+                        <span className="missedPill"><span className="bad">Yours:</span> {m.p.choices ? <Content p={m.p} text={givenAnswer(m.p, m.given)} /> : <span className="typed">{givenAnswer(m.p, m.given)}</span>}</span>
+                        <span className="missedPill"><span className="ok">Correct:</span> <Content p={m.p} text={rightAnswer(m.p)} /></span>
                       </div>
                       <div className="solution"><Content p={m.p} text={m.p.solution} /></div>
                     </>
@@ -309,135 +346,184 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
   const fbTone = feedback ? (feedback.ok ? "isRight" : feedback.score > 0 ? "isPart" : "isWrong") : "";
 
   return (
-    <main className="wrap wrapNarrow">
-      <div className="runTop">
-        <div className="runTopLeft">
-          <Link href="/" style={{ color: "var(--muted)", textDecoration: "none", fontWeight: 550 }}>← Exit</Link>
-          <span aria-hidden="true">·</span>
-          <span className="runTitle">{title}</span>
-        </div>
-        <div className="runTopRight">
-          <span>{timed ? `#${answers.length + 1}` : `${idx + 1} / ${problems.length}`}</span>
-          <span>{fmtScore(right)} right</span>
-          {timed ? <span className={`runTimer${secsLeft <= 15 ? " urgent" : ""}`}>{secsLeft}s</span> : null}
-        </div>
-      </div>
-      <div className="progressTrack" aria-hidden="true">
-        <div style={{ width: `${Math.min(100, Math.max(0, pctProgress))}%` }} />
-      </div>
+    <main className="examShell">
+      <div className="examBar">
+        <div className="examBarInner">
+          <div className="examBarLeft">
+            <Link href="/" className="examExit">← Exit</Link>
+            <span className="runTitle">{title}</span>
+          </div>
 
-      <div className="runnerCard">
-        <div className="prompt">{p && <Content p={p} text={p.prompt} />}</div>
-        {p?.image && <div className="mediaStage"><img className="qimg" src={p.image} alt="Picture for this question" /></div>}
-        {p?.graph && <div className="mediaStage"><FunctionGraph spec={p.graph} /></div>}
-
-        {p?.board ? (
-          <PairBoard
-            key={idx}
-            board={p.board}
-            html={p.html}
-            pairs={feedback?.given.pairs ?? pairs}
-            onChange={feedback ? undefined : (v) => { setPairs(v); setRetryMsg(""); }}
-            marks={feedback ? boardMarks(p, feedback.given) : undefined}
-          />
-        ) : p?.choices ? (
-          <>
-            {p.answerIndices && <p className="muted small" style={{ marginTop: 0 }}>Select every correct answer.</p>}
-            <div className="choices">
-              {p.choices.map((c, i) => {
-                const on = p.answerIndices ? checked.includes(i) : picked === i;
-                const mark = feedback ? (p.answerIndices ? p.answerIndices.includes(i) : p.answerIndex === i) ? " right" : on ? " wrong" : "" : "";
-                return (
-                  <button
-                    key={i}
-                    disabled={!!feedback}
-                    aria-pressed={on}
-                    className={`choice${on ? " picked" : ""}${mark}`}
-                    onClick={() => p.answerIndices ? setChecked((cs) => cs.includes(i) ? cs.filter((x) => x !== i) : [...cs, i]) : setPicked(i)}
-                  >
-                    <span className="letter">{p.answerIndices ? (on ? "✓" : "○") : String.fromCharCode(65 + i)}</span>
-                    <span className="choiceBody"><Content p={p} text={c} /></span>
-                  </button>
-                );
-              })}
+          <div className="examBarCenter" aria-label={timed ? `Problem ${answers.length + 1}` : `Problem ${idx + 1} of ${problems.length}`}>
+            <div className="examBarProgress" aria-hidden="true">
+              <div style={{ width: `${Math.min(100, Math.max(0, pctProgress))}%` }} />
             </div>
-          </>
-        ) : p?.fields ? (
-          <form className="fields" onSubmit={(e) => { e.preventDefault(); if (feedback) advance(); else check(); }}>
-            {p.fields.map((f, i) => (
-              <label key={i}>
-                <MathText text={f.label} /> =
-                <input
-                  ref={i === 0 ? inputRef : undefined}
-                  aria-label={`Value of ${f.label}`}
-                  value={fields[i] ?? ""}
-                  disabled={!!feedback}
-                  autoFocus={i === 0}
-                  autoComplete="off"
-                  inputMode="decimal"
-                  onChange={(e) => { const v = [...fields]; v[i] = e.target.value; setFields(v); }}
-                />
-              </label>
-            ))}
-            <button type="submit" hidden />
-          </form>
-        ) : (
-          <form className="answerRow" onSubmit={(e) => { e.preventDefault(); if (feedback) advance(); else check(); }}>
-            <input
-              ref={inputRef}
-              aria-label="Your answer"
-              value={input}
-              disabled={!!feedback}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={p?.placeholder ?? (p?.check || (p?.accept && p.answer === undefined) ? "Your answer" : "e.g. 42, 3/4, 1 1/2, 2.5")}
-              autoFocus
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              inputMode={p?.check || p?.accept ? "text" : "decimal"}
-            />
-            {p?.unit && <span className="unit">{p.unit}</span>}
-          </form>
-        )}
-
-        {retryMsg && !feedback && <p role="status" className="bad" style={{ margin: ".65rem 0" }}><MathText text={retryMsg} /></p>}
-        {p?.hint && !feedback && (
-          <details className="hintBox">
-            <summary>Hint</summary>
-            <p><Content p={p} text={p.hint} /></p>
-          </details>
-        )}
-
-        {feedback && (
-          <div role="status" className={`feedback ${fbTone}`}>
-            <p className={`feedbackBanner ${feedback.ok ? "ok" : feedback.score > 0 ? "" : "bad"}`}>
-              {p.board
-                ? (feedback.ok ? "All pairs right." : `${Math.round(feedback.score * p.board.left.length)} of ${p.board.left.length} pairs right.`)
-                : (feedback.ok
-                  ? "Correct."
-                  : feedback.score > 0
-                    ? `Correct with ${attempt === 1 ? "1 factor" : `${attempt} factors`} given: ${fmtScore(feedback.score)} of 1.`
-                    : <>Not quite — the answer is <Content p={p} text={feedback.answer} />{/[.!?]\s*$/.test(feedback.answer.replace(/<[^>]*>/g, "")) ? "" : "."}</>)}
-            </p>
-            {!p.board && <div className="solution"><Content p={p} text={p.solution} /></div>}
+            <span>{timed ? `#${answers.length + 1}` : `${idx + 1} / ${problems.length}`}</span>
           </div>
-        )}
 
-        <div className="runnerActions">
-          <div className="runnerActionsLeft">
-            {!feedback ? (
-              <button className="primary" onClick={check}>Check answer</button>
-            ) : (
-              <button className="primary" onClick={advance} autoFocus>
-                {idx + 1 >= problems.length ? "See results" : "Next problem"}
+          <div className="examBarRight">
+            <span className="scorePill">{fmtScore(right)} right</span>
+            {timed ? (
+              <button
+                type="button"
+                className={`timerBtn${!hideTimer && secsLeft <= 15 ? " urgent" : ""}${hideTimer ? " isHidden" : ""}`}
+                onClick={() => setHideTimer((h) => !h)}
+                aria-label={hideTimer ? "Show countdown timer" : "Hide countdown timer"}
+                title={hideTimer ? "Show timer" : "Hide timer"}
+              >
+                {hideTimer ? "Timer hidden" : `${secsLeft}s`}
               </button>
-            )}
-            <button className="ghost" onClick={() => finish()}>Finish now</button>
+            ) : null}
+            <button
+              type="button"
+              className="toolBtn"
+              aria-pressed={showScratch}
+              onClick={() => setShowScratch((s) => !s)}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+              Scratchpad
+            </button>
           </div>
-          <p className="kbdHint">
-            {p?.board ? "Tab & Space to pair · " : p?.choices ? "A–E to choose · " : ""}Enter to {feedback ? "continue" : "check"}
-          </p>
         </div>
+      </div>
+
+      <div className={`examWorkspace${showScratch ? " withScratch" : ""}`}>
+        <div className="runnerCard">
+          <div className="prompt">{p && <Content p={p} text={p.prompt} />}</div>
+          {p?.image && <div className="mediaStage"><img className="qimg" src={p.image} alt="Picture for this question" /></div>}
+          {p?.graph && <div className="mediaStage"><FunctionGraph spec={p.graph} /></div>}
+
+          {p?.board ? (
+            <PairBoard
+              key={idx}
+              board={p.board}
+              html={p.html}
+              pairs={feedback?.given.pairs ?? pairs}
+              onChange={feedback ? undefined : (v) => { setPairs(v); setRetryMsg(""); }}
+              marks={feedback ? boardMarks(p, feedback.given) : undefined}
+            />
+          ) : p?.choices ? (
+            <>
+              {p.answerIndices && <p className="muted small" style={{ marginTop: 0 }}>Select every correct answer.</p>}
+              <div className="choices">
+                {p.choices.map((c, i) => {
+                  const on = p.answerIndices ? checked.includes(i) : picked === i;
+                  const isStruck = !feedback && struck.includes(i);
+                  const mark = feedback ? (p.answerIndices ? p.answerIndices.includes(i) : p.answerIndex === i) ? " right" : on ? " wrong" : "" : "";
+                  const label = String.fromCharCode(65 + i);
+                  return (
+                    <div key={i} className="choiceWrap">
+                      <button
+                        type="button"
+                        disabled={!!feedback}
+                        aria-pressed={on}
+                        className={`choice${on ? " picked" : ""}${isStruck ? " struck" : ""}${mark}`}
+                        onClick={() => selectChoice(i)}
+                        onContextMenu={(e) => {
+                          if (!feedback) { e.preventDefault(); toggleStrike(i); }
+                        }}
+                      >
+                        <span className="letter">{p.answerIndices ? (on ? "✓" : "○") : label}</span>
+                        <span className="choiceBody"><Content p={p} text={c} /></span>
+                      </button>
+                      {!feedback && (
+                        <button
+                          type="button"
+                          className="elimBtn"
+                          aria-pressed={isStruck}
+                          aria-label={isStruck ? `Restore choice ${label}` : `Cross out choice ${label}`}
+                          title={isStruck ? `Restore ${label}` : `Cross out ${label} (or right-click)`}
+                          onClick={() => toggleStrike(i)}
+                        >
+                          {isStruck ? "↺" : "✕"}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : p?.fields ? (
+            <form className="fields" onSubmit={(e) => { e.preventDefault(); if (feedback) advance(); else check(); }}>
+              {p.fields.map((f, i) => (
+                <label key={i}>
+                  <MathText text={f.label} /> =
+                  <input
+                    ref={i === 0 ? inputRef : undefined}
+                    aria-label={`Value of ${f.label}`}
+                    value={fields[i] ?? ""}
+                    disabled={!!feedback}
+                    autoFocus={i === 0}
+                    autoComplete="off"
+                    inputMode="decimal"
+                    onChange={(e) => { const v = [...fields]; v[i] = e.target.value; setFields(v); }}
+                  />
+                </label>
+              ))}
+              <button type="submit" hidden />
+            </form>
+          ) : (
+            <form className="answerRow" onSubmit={(e) => { e.preventDefault(); if (feedback) advance(); else check(); }}>
+              <input
+                ref={inputRef}
+                aria-label="Your answer"
+                value={input}
+                disabled={!!feedback}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={p?.placeholder ?? (p?.check || (p?.accept && p.answer === undefined) ? "Your answer" : "e.g. 42, 3/4, 1 1/2, 2.5")}
+                autoFocus
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                inputMode={p?.check || p?.accept ? "text" : "decimal"}
+              />
+              {p?.unit && <span className="unit">{p.unit}</span>}
+            </form>
+          )}
+
+          {retryMsg && !feedback && <p role="status" className="bad" style={{ margin: ".65rem 0" }}><MathText text={retryMsg} /></p>}
+          {p?.hint && !feedback && (
+            <details className="hintBox">
+              <summary>Show hint</summary>
+              <p><Content p={p} text={p.hint} /></p>
+            </details>
+          )}
+
+          {feedback && (
+            <div role="status" className={`feedback ${fbTone}`}>
+              <p className={`feedbackBanner ${feedback.ok ? "ok" : feedback.score > 0 ? "" : "bad"}`}>
+                {p.board
+                  ? (feedback.ok ? "All pairs right." : `${Math.round(feedback.score * p.board.left.length)} of ${p.board.left.length} pairs right.`)
+                  : (feedback.ok
+                    ? "Correct."
+                    : feedback.score > 0
+                      ? `Correct with ${attempt === 1 ? "1 factor" : `${attempt} factors`} given: ${fmtScore(feedback.score)} of 1.`
+                      : <>Not quite — the answer is <Content p={p} text={feedback.answer} />{/[.!?]\s*$/.test(feedback.answer.replace(/<[^>]*>/g, "")) ? "" : "."}</>)}
+              </p>
+              {!p.board && <div className="solution"><Content p={p} text={p.solution} /></div>}
+            </div>
+          )}
+
+          <div className="runnerActions">
+            <div className="runnerActionsLeft">
+              {!feedback ? (
+                <button className="primary" onClick={check}>Check answer</button>
+              ) : (
+                <button className="primary" onClick={advance} autoFocus>
+                  {idx + 1 >= problems.length ? "See results" : "Next problem"}
+                </button>
+              )}
+              <button className="ghost" onClick={() => finish()}>Finish now</button>
+            </div>
+            <p className="kbdHint">
+              {p?.board ? "Tab & Space to pair · " : p?.choices ? "A–E choose · Right-click cross out · " : ""}Enter to {feedback ? "continue" : "check"}
+            </p>
+          </div>
+        </div>
+
+        {showScratch && <Scratchpad resetKey={`${runSeed.current}-${idx}`} />}
       </div>
     </main>
   );
