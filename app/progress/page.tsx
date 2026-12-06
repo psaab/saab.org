@@ -3,18 +3,23 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { loadResults, clearResults, importResults, type Result } from "@/lib/progress";
 import { fmtScore } from "@/lib/grade";
+import { LEVELS, clearLearning, dueItems, loadLearning, mergeStores, parseStore, saveLearning, skillKey, type Store } from "@/lib/learning";
+
+const REVIEW_IDS = new Set(["review", "mixed-review"]);
 
 const pct = (c: number, t: number) => (t ? Math.round((c / t) * 100) : 0);
 
 export default function Progress() {
   const [rows, setRows] = useState<Result[] | null>(null);
+  const [learn, setLearn] = useState<Store | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  useEffect(() => setRows(loadResults()), []);
-  if (rows === null) return <main className="wrap"><h1>Progress</h1></main>;
+  useEffect(() => { setRows(loadResults()); setLearn(loadLearning()); }, []);
+  if (rows === null || learn === null) return <main className="wrap"><h1>Progress</h1></main>;
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
+    // A backup: test results plus the review queue and skill levels.
+    const blob = new Blob([JSON.stringify({ version: 2, results: rows, learning: learn }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = `saab-progress-${new Date().toISOString().slice(0, 10)}.json`;
@@ -22,9 +27,19 @@ export default function Progress() {
   };
   const onImport = async (f: File) => {
     if (f.size > 1024 * 1024) { setMsg({ ok: false, text: "File too large (1 MB max)." }); return; }
-    const res = importResults(await f.text());
-    if (res.ok) { setRows(res.rows); setMsg({ ok: true, text: `Imported ${res.added} new ${res.added === 1 ? "run" : "runs"}.` }); }
-    else setMsg({ ok: false, text: res.error });
+    const text = await f.text();
+    // Version 2 backups are {results, learning}; older ones are a list of results.
+    let data: unknown = null;
+    try { data = JSON.parse(text); } catch { /* importResults reports it */ }
+    const backup = data && typeof data === "object" && !Array.isArray(data) ? data as { results?: unknown; learning?: unknown } : null;
+    const res = importResults(backup ? JSON.stringify(backup.results ?? []) : text);
+    if (!res.ok) { setMsg({ ok: false, text: res.error }); return; }
+    let extra = "";
+    if (backup?.learning) {
+      const merged = mergeStores(loadLearning(), parseStore(backup.learning));
+      if (saveLearning(merged)) { setLearn(merged); extra = " and the review queue and skill levels"; }
+    }
+    setRows(res.rows); setMsg({ ok: true, text: `Restored ${res.added} new ${res.added === 1 ? "run" : "runs"}${extra}.` });
   };
 
   const totalQ = rows.reduce((s, r) => s + r.total, 0), totalC = rows.reduce((s, r) => s + r.correct, 0);
@@ -36,8 +51,12 @@ export default function Progress() {
     by.set(r.suite, g);
   }
   const groups = [...by.entries()].sort((a, b) => b[1].last - a[1].last);
-  const masteredCount = groups.filter(([, g]) => g.best >= 80).length;
-  const retakeHref = (r: Result) => r.suite === "worksheet"
+  const skills = [...learn.skills].sort((a, b) => a.title.localeCompare(b.title) || a.label.localeCompare(b.label));
+  const masteredCount = skills.filter((k) => k.level === 4).length;
+  const dueCount = dueItems(learn, Date.now()).length;
+  const skillsByTest = new Map<string, typeof skills>();
+  for (const k of skills) skillsByTest.set(k.t, [...(skillsByTest.get(k.t) ?? []), k]);
+  const retakeHref = (r: Result) => REVIEW_IDS.has(r.suite) ? "/review" : r.suite === "worksheet"
     ? `/worksheet?seed=${r.seed}${r.o ? `&${r.o}` : ""}${r.n ? `&n=${r.n}` : ""}&mode=online`
     : `/test/${r.suite}?seed=${r.seed}${r.o ? `&o=${r.o}` : ""}${r.n ? `&n=${r.n}` : ""}`;
 
@@ -54,7 +73,7 @@ export default function Progress() {
           <p style={{ marginTop: 0 }}>No tests taken yet.</p>
           <div className="row">
             <Link className="btn primary" href="/">Browse tests</Link>
-            <button type="button" onClick={() => fileRef.current?.click()}>Import backup</button>
+            <button type="button" onClick={() => fileRef.current?.click()}>Restore a backup</button>
           </div>
         </div>
       ) : (
@@ -62,9 +81,35 @@ export default function Progress() {
           <div className="kpiStrip">
             <div><strong>{overall}%</strong><span>Accuracy</span></div>
             <div><strong>{fmtScore(totalC)} / {totalQ}</strong><span>Solved</span></div>
-            <div><strong>{masteredCount} / {groups.length}</strong><span>Mastered (≥80%)</span></div>
+            <div><strong>{masteredCount} / {skills.length}</strong><span>Skills mastered</span></div>
+            <div><strong><Link href="/review">{dueCount}</Link></strong><span>Due for review</span></div>
             <div><strong>{rows.length}</strong><span>Sessions</span></div>
           </div>
+
+          {skills.length > 0 && (
+            <div className="card">
+              <h2 style={{ marginTop: 0 }}>Skills</h2>
+              <p className="muted small">
+                Each topic or lesson has a level. All right in a test of that skill: <strong>Proficient</strong> (70% or more: <strong>Familiar</strong>).
+                All of a Proficient skill right in a later <Link href="/review?mode=mixed">mixed review</Link>: <strong>Mastered</strong>.
+                Misses move a level down.
+              </p>
+              {[...skillsByTest].map(([t, ks]) => (
+                <div key={t} className="skillGroup">
+                  <h3><Link href={`/test/${t}`}>{ks[0].title}</Link></h3>
+                  <ul className="skillList">
+                    {ks.map((k) => (
+                      <li key={skillKey(k.t, k.label)}>
+                        <span className={`lvl lvl${k.level}`}>{LEVELS[k.level]}</span>
+                        <Link className="skillName" href={`/test/${k.t}${k.o ? `?o=${k.o}` : ""}`}>{k.label || "Whole test"}</Link>
+                        <span className="muted small">{fmtScore(k.right)}/{k.seen} right</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="card">
             <h2 style={{ marginTop: 0 }}>By test</h2>
@@ -77,7 +122,7 @@ export default function Progress() {
                     const color = avg >= 80 ? "var(--good)" : avg >= 60 ? "var(--amber)" : "var(--bad)";
                     return (
                       <tr key={id}>
-                        <td><Link href={id === "worksheet" ? "/worksheet" : `/test/${id}`}>{g.title}</Link></td>
+                        <td><Link href={id === "worksheet" ? "/worksheet" : REVIEW_IDS.has(id) ? "/review" : `/test/${id}`}>{g.title}</Link></td>
                         <td>{g.runs}</td>
                         <td>{fmtScore(g.correct)}/{g.total}</td>
                         <td>
@@ -115,9 +160,9 @@ export default function Progress() {
               </table>
             </div>
             <div className="row">
-              <button type="button" onClick={exportJson}>Export JSON</button>
-              <button type="button" onClick={() => fileRef.current?.click()}>Import JSON</button>
-              <button className="danger" onClick={() => { if (confirm("Delete all saved results from this browser?")) { clearResults(); setRows([]); setMsg(null); } }}>Clear progress</button>
+              <button type="button" onClick={exportJson}>Back up (download)</button>
+              <button type="button" onClick={() => fileRef.current?.click()}>Restore a backup</button>
+              <button className="danger" onClick={() => { if (confirm("Delete all saved results, skill levels and review problems from this browser?")) { clearResults(); clearLearning(); setRows([]); setLearn(loadLearning()); setMsg(null); } }}>Clear progress</button>
             </div>
           </div>
         </>

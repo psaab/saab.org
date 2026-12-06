@@ -22,7 +22,7 @@ import { loadBank, toProblem, type BankItem } from "./legacy";
 
 // ---------------------------------------------------------------- sources
 /** One problem source: `size` stored variants (or generator slots); make(r, k, mode) builds variant k. */
-export interface Source { size: number; make: (r: Rng, k: number, mode: AnswerMode) => Problem }
+export interface Source { size: number; make: (r: Rng, k: number, mode: AnswerMode) => Problem; skill?: string }
 /** "original": typed where the original template asked for a typed answer, else multiple choice. */
 export type AnswerMode = "original" | "mc" | "typed";
 
@@ -65,6 +65,19 @@ export function refs(index: string, key: string, prefix = ""): Sources {
     return list.flatMap(([b, id]) => { const it = banks.get(b)!.get(id); return it ? [itemSource(it)] : []; });
   };
 }
+/** Every source of several kinds, each tagged with its kind's label as the
+ *  problems' skill; a source in more than one kind counts for the first. */
+export function mixOf(kinds: Kind[]): Sources {
+  return async () => {
+    const seen = new Set<Source>(), out: Source[] = [];
+    for (const k of kinds) for (const s of await k.sources()) {
+      if (seen.has(s)) continue;
+      seen.add(s); out.push({ ...s, skill: s.skill ?? k.label });
+    }
+    return out;
+  };
+}
+const withSkill = (p: Problem, s: Source): Problem => (s.skill && !p.skill ? { ...p, skill: s.skill } : p);
 /** Several source lists, one after the other. */
 export const union = (...parts: Sources[]): Sources => async () => (await Promise.all(parts.map((p) => p()))).flat();
 export const fixed = (srcs: Source[]): Sources => async () => srcs;
@@ -78,21 +91,26 @@ export function serveRandom(r: Rng, n: number, mode: AnswerMode, srcs: Source[])
   const order: [number, number][] = [];
   for (let k = 0; k < Math.max(...srcs.map((s) => s.size)); k++)
     for (const i of shuffle(r, srcs.map((_, j) => j))) if (k < srcs[i].size) order.push([i, perms[i][k]]);
-  return Array.from({ length: n }, (_, j) => { const [i, k] = order[j % order.length]; return srcs[i].make(r, k, mode); });
+  return Array.from({ length: n }, (_, j) => { const [i, k] = order[j % order.length]; return withSkill(srcs[i].make(r, k, mode), srcs[i]); });
 }
 /** In order from `start` (0-based, wrapping), numbered "Problem i of N", each with a random parameter set. */
 export function serveInOrder(r: Rng, n: number, mode: AnswerMode, srcs: Source[], start: number): Problem[] {
   if (!srcs.length) throw new Error("No problems of this kind.");
   return Array.from({ length: n }, (_, j) => {
-    const i = (start + j) % srcs.length, s = srcs[i], p = s.make(r, Math.floor(r() * s.size), mode);
+    const i = (start + j) % srcs.length, s = srcs[i], p = withSkill(s.make(r, Math.floor(r() * s.size), mode), s);
     const tag = `Problem ${i + 1} of ${srcs.length}.`;
     return { ...p, prompt: p.html ? `<b>${tag}</b> ${p.prompt}` : `${tag} ${p.prompt}` };
   });
 }
 
 // ---------------------------------------------------------------- suites
-export interface Kind { label: string; sources: Sources; note?: string }
+/** `mixed`: the kind spans several skills (its sources carry them, see mixOf), so its label is not one. */
+export interface Kind { label: string; sources: Sources; note?: string; mixed?: boolean }
 export const kind = (label: string, sources: Sources, note?: string): Kind => (note ? { label, sources, note } : { label, sources });
+/** A kind made of other kinds, every problem tagged with the kind it came from. */
+export const mixedKind = (label: string, kinds: Kind[], note?: string): Kind => ({ ...kind(label, mixOf(kinds), note), mixed: true });
+/** The label of a suite's kind option group (lib/learning.ts finds a skill's kind by it). */
+export const KIND_GROUP = "What kind of problems?";
 
 const MODE_LABEL: Record<AnswerMode, string> = {
   original: "As in the original (typing or choosing)", mc: "Multiple choice (A–E)", typed: "Typing the answer",
@@ -115,7 +133,7 @@ export function suite(c: SuiteConfig): TestDef {
   if (c.kinds.length > 1) {
     slot.kind = options.length;
     const hasNotes = c.kinds.some((k) => k.note);
-    options.push({ label: "What kind of problems?", choices: c.kinds.map((k) => k.label), ...(hasNotes ? { notes: c.kinds.map((k) => k.note) } : {}) });
+    options.push({ label: KIND_GROUP, choices: c.kinds.map((k) => k.label), ...(hasNotes ? { notes: c.kinds.map((k) => k.note) } : {}) });
   }
   const block = c.inOrder?.block ?? 10;
   const starts = c.inOrder ? range(0, Math.ceil(c.inOrder.size / block) - 1).map((b) => b * block) : [];
@@ -136,7 +154,9 @@ export function suite(c: SuiteConfig): TestDef {
       const srcs = await k.sources(), r = mulberry32(seed);
       const w = slot.which !== undefined ? opts[slot.which] ?? 0 : 0;
       const ordered = c.inOrder && (c.inOrder.only || w > 0);
-      return ordered ? serveInOrder(r, n, mode, srcs, starts[c.inOrder!.only ? w : w - 1] % srcs.length) : serveRandom(r, n, mode, srcs);
+      const ps = ordered ? serveInOrder(r, n, mode, srcs, starts[c.inOrder!.only ? w : w - 1] % srcs.length) : serveRandom(r, n, mode, srcs);
+      // Each problem's skill: its source's kind (mixed kinds), else this kind.
+      return k.mixed || c.kinds.length < 2 ? ps : ps.map((p) => (p.skill ? p : { ...p, skill: k.label }));
     },
   };
 }

@@ -29,7 +29,8 @@ app/            Next.js App Router pages
   test/[id]/      page.tsx (server, static params from the catalog) → TestClient.tsx
   tools/          fraction calculator with steps, loan amortization (logic in lib/tools.ts)
   worksheet/      worksheet generator (online-scored or printable)
-  progress/       local progress (localStorage)
+  progress/       local progress (localStorage): results, skill levels, backup/restore
+  review/         spaced review queue and mixed review (lib/learning.ts, lib/review-gen.ts)
 components/
   Runner.tsx      setup → run → results → redo-missed; option groups, retries, timed mode
   FunctionGraph   SVG function plots / marked points
@@ -50,6 +51,9 @@ lib/
   grade.ts        grading for every answer style, score() for partial credit; poly.ts parses typed polynomials
   catalog.ts      home directory metadata (NO bank data — keep it light)
   rng.ts          mulberry32 seeded RNG, sampling without repeats, fraction helpers
+  learning.ts     review queue (1/3/7/16/35-day ladder) + per-skill mastery levels; pure, localStorage wrapper at the end
+  review-gen.ts   regenerates review problems from (test, seed, options, count, index) refs — needs the registry
+  keys.ts         on-screen symbol keys for typed answers (by answer TYPE, never value)
 data/
   banks/          original template output: <suite>/<kind>.json, mathcounts*.json, moe.json
   dmv.json, vocab-*.json
@@ -143,6 +147,20 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   cookie server-side; ThemeToggle writes it. Do not go back to a
   localStorage-only theme (React hydration strips script-set attributes
   from `<html>`; that bug is already fixed — keep it fixed).
+
+## Learning record (review queue, mastery)
+
+- A problem is remembered as a reference, `Problem.ref = {t, s, o, n, i}`: test, seed, options,
+  count, index. Review regenerates it with `TESTS[t].gen(s, n, o)[i]`. So **changing a generator
+  changes stored review problems**. That is acceptable, because the skill stays the same, but
+  never make `gen` depend on anything except `(seed, n, opts)`.
+- `Problem.skill` names what a problem practises. `suite()` sets it to the kind label.
+  `mixedKind()` (Grade 3 "All lessons mixed", calculus/HSM "Any kind (all topics mixed)")
+  tags each problem with the kind it came from. Problems without it count for the whole test.
+- The Runner records only untimed runs from the test page (`track="test"`) and the review
+  page (`"review"` / `"mixed"`). It never records redo runs or custom vocabulary.
+- If a new mixed kind is added to an existing suite, append it to the kind list, so older links
+  keep their meaning.
 
 ## Workspace skills (`.agents/skills/`)
 

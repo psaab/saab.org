@@ -42,6 +42,10 @@ npm run build && npm run start
 - **Youngsters** — fruit addition, fill-in addition & multiplication tables
 - **Tools** — fraction calculator with steps, loan amortization; worksheets
 - **Progress** — per-test scores and one-click retakes, stored only in `localStorage`
+- **Review** — missed problems come back after 1, 3, 7, 16 and 35 days; a mixed review interleaves the skills
+  you have practised; every topic or lesson has a mastery level (Attempted → Familiar → Proficient → Mastered)
+  that also goes down with misses. Backups (download/restore) include all of it. See [docs/UX_RESEARCH.md](docs/UX_RESEARCH.md)
+- **Phone keypads** — symbol keys (− / space : ^ …) under typed answers on touch screens
 
 Tests are reproducible: every run has a test number (seed) in the URL, so
 the same link gives the same problems; missed problems can be redone with

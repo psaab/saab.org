@@ -2,7 +2,7 @@
 // One test run: setup → distraction-free focus-mode run → results → redo missed.
 // Answers live in a ref as well as state so the timer callback and
 // "Finish now" always see the latest values (no stale closures).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Problem } from "@/lib/problem";
 import { grade, score, fmtScore, boardMarks, rightAnswer, givenAnswer, answered, type Given } from "@/lib/grade";
@@ -12,6 +12,10 @@ import MathText from "@/components/MathText";
 import FunctionGraph from "@/components/FunctionGraph";
 import PairBoard, { type Pairs } from "@/components/PairBoard";
 import Scratchpad from "@/components/Scratchpad";
+import SymbolBar, { useCoarsePointer } from "@/components/SymbolBar";
+import { answerKeys, numericAnswer } from "@/lib/keys";
+import { KIND_GROUP } from "@/lib/suite";
+import { LEVELS, loadLearning, recordRun, saveLearning, skillKey, type Change, type Outcome, type RunKind, type Skill, skillName } from "@/lib/learning";
 
 export type Gen = (seed: number, count: number, opts: number[]) => Problem[] | Promise<Problem[]>;
 interface Answer { p: Problem; given: Given; ok: boolean; tries: number; score: number }
@@ -23,8 +27,11 @@ export function Content({ p, text }: { p: Problem; text: string }) {
   return <MathText text={text} html={p.html} />;
 }
 
-export default function Runner({ id, title, gen, timed, options, counts, intro }: {
+/** track: record results in the learning store (review queue, skill levels) as this kind of run.
+ *  shareable: offer the quiz number and links (not for review sessions, whose problems are personal). */
+export default function Runner({ id, title, gen, timed, options, counts, intro, track, shareable = true, setupExtra }: {
   id: string; title: string; gen: Gen; timed?: number; options?: OptionGroup[]; counts?: number[]; intro?: string;
+  track?: RunKind; shareable?: boolean; setupExtra?: ReactNode;
 }) {
   const groups = options ?? [];
   const countList = counts ?? [5, 10, 15, 20, 30];
@@ -56,6 +63,12 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
   const runOpts = useRef<number[]>([]);
   const isRedo = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const keyTarget = useRef<HTMLInputElement | null>(null); // the answer box the symbol keys type into
+  const coarse = useCoarsePointer();
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const [learned, setLearned] = useState<null | { changes: Change[]; queued: number; retired: number }>(null);
+  const tracking = !!track && !timed;
+  useEffect(() => { if (tracking) setSkills(loadLearning().skills.filter((s) => s.t === id)); }, [tracking, id, phase]);
 
   // Enter distraction-free focus mode while actively taking a test.
   useEffect(() => {
@@ -112,7 +125,11 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
   const start = async (s: number, o = opts) => {
     setErr(""); setPhase("loading"); setSeed(s); runOpts.current = o;
     window.history.replaceState(null, "", shareUrl(s, o, count));
-    try { begin(await gen(s, timed ? TIMED_BATCH : count, o), s, false); }
+    try {
+      const n = timed ? TIMED_BATCH : count, ps = await gen(s, n, o);
+      // Where each problem came from, so a missed one can be brought back for review.
+      begin(ps.map((p, i) => (p.ref ? p : { ...p, ref: { t: id, s, o: o.join("."), n, i } })), s, false);
+    }
     catch (e) { setErr(`Could not load this test: ${(e as Error).message}`); setPhase("setup"); }
   };
 
@@ -125,6 +142,22 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
       const kind = groups.map((g, i) => g.choices[runOpts.current[i]]).filter(Boolean).join(" · ") || undefined;
       const ok = saveResult({ suite: id, title, total: done.length, correct: Math.round(total(done) * 1e4) / 1e4, when: Date.now(), seed: runSeed.current, kind, o: groups.length ? runOpts.current.join(".") : undefined, n: timed ? undefined : problems.length });
       if (!ok) setSaveWarn(true);
+    }
+    setLearned(null);
+    if (done.length && !isRedo.current && tracking) {
+      // The options that practise just a skill: this run's, with the kind set to that skill's kind.
+      const ki = groups.findIndex((g) => g.label === KIND_GROUP);
+      const skillOpts = (label: string) => {
+        const c = ki >= 0 ? groups[ki].choices.indexOf(label) : -1;
+        return (c >= 0 ? runOpts.current.map((v, j) => (j === ki ? c : v)) : runOpts.current).join(".");
+      };
+      const outcomes: Outcome[] = done.filter((a) => a.p.ref).map((a) => {
+        const label = a.p.skill ?? "", ref = a.p.ref!;
+        return { ref, label, title: track === "test" ? title : a.p.origin?.title ?? title, o: track === "test" ? skillOpts(label) : ref.o, score: a.score };
+      });
+      const res = recordRun(loadLearning(), outcomes, track!, Date.now());
+      if (!saveLearning(res.store)) setSaveWarn(true);
+      setLearned(res);
     }
     setPhase("done");
   };
@@ -203,6 +236,11 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
     return () => window.removeEventListener("keydown", onKey);
   }, [phase]);
 
+  const practise = (sk: Skill) => {
+    const o = sk.o ? sk.o.split(".").map(Number) : [];
+    if (o.length === groups.length && o.every((v, i) => v >= 0 && v < groups[i].choices.length)) setOpts(o);
+  };
+
   if (phase === "setup" || phase === "loading") return (
     <main className="wrap wrapNarrow">
       <Link href="/" className="crumb">← All tests</Link>
@@ -210,6 +248,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
       <p className="lede" style={{ marginBottom: "1.35rem" }}>
         {intro ?? "Fresh problems every time, with worked solutions and missed-problem review."}
       </p>
+      {setupExtra}
       <div className="card">
         {groups.map((g, gi) => {
           if (g.choices.length <= 1) return null;
@@ -250,14 +289,29 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
         </div>
         {err && <p role="alert" className="warn" style={{ marginTop: ".8rem" }}>{err}</p>}
 
-        <div className="seedLine">
+        {shareable && <div className="seedLine">
           <span>Quiz <code>#{seed ?? "…"}</code> — same number gives the same problems</span>
           <span className="seedActions">
             {seed !== null && <button className="link" type="button" onClick={() => copyLink(seed, opts, count)}>{copied ? "Link copied" : "Copy link"}</button>}
             <button className="link" type="button" onClick={() => setSeed(newSeed())}>New number</button>
           </span>
-        </div>
+        </div>}
       </div>
+      {tracking && track === "test" && skills.length > 0 && (
+        <div className="card skillCard">
+          <h3>Your levels</h3>
+          <ul className="skillList">
+            {[...skills].sort((a, b) => a.label.localeCompare(b.label)).map((sk) => (
+              <li key={skillKey(sk.t, sk.label)}>
+                <span className={`lvl lvl${sk.level}`}>{LEVELS[sk.level]}</span>
+                <span className="skillName">{sk.label || "This test"}</span>
+                {groups.length > 0 && sk.label && <button type="button" className="link" onClick={() => practise(sk)}>Practise</button>}
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">Levels go up with right answers and down with misses. <strong>Mastered</strong> takes a later mixed review: see <Link href="/review">Review</Link>.</p>
+        </div>
+      )}
     </main>
   );
 
@@ -280,7 +334,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
               </svg>
               <div className="scoreRingText">
                 <strong>{pct}%</strong>
-                <span>{pct >= 80 ? "Mastered" : "Score"}</span>
+                <span>Score</span>
               </div>
             </div>
             <div className="resultsMeta">
@@ -292,12 +346,13 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
               <div className="row" style={{ marginTop: ".95rem" }}>
                 <button className="primary" onClick={() => start(newSeed(), runOpts.current)}>New test</button>
                 {missed.length > 0 && <button onClick={() => begin(missed.map((m) => m.p), runSeed.current, true)}>Redo {missed.length} missed</button>}
-                <button onClick={() => start(runSeed.current, runOpts.current)}>Same test</button>
+                {shareable && <button onClick={() => start(runSeed.current, runOpts.current)}>Same test</button>}
               </div>
               <p className="muted small" style={{ margin: ".75rem 0 0" }}>
                 <button className="link" onClick={() => setPhase("setup")}>Change options</button>
                 {" · "}
-                <button className="link" type="button" onClick={() => copyLink(runSeed.current, runOpts.current, problems.length)}>{copied ? "Link copied" : "Copy link"}</button>
+                {shareable && <><button className="link" type="button" onClick={() => copyLink(runSeed.current, runOpts.current, problems.length)}>{copied ? "Link copied" : "Copy link"}</button>{" · "}</>}
+                <Link href="/review">Review</Link>
                 {" · "}
                 <Link href="/progress">Progress</Link>
               </p>
@@ -308,6 +363,18 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
             <p className="muted small">Partly right problems count their share{answers.some((a) => a.p.board) ? " (the fraction of pairs right)" : " (factors found yourself)"} and are listed below.</p>
           )}
           {saveWarn && <p role="alert" className="warn">Could not save this result to browser storage.</p>}
+          {learned && (learned.changes.length > 0 || learned.queued > 0 || learned.retired > 0) && (
+            <div className="learnedBox" role="status">
+              {learned.changes.map((c) => (
+                <p key={skillKey(c.t, c.label)}>
+                  <span className={c.to > c.from ? "ok" : "bad"}>{c.to > c.from ? "↑" : "↓"}</span>{" "}
+                  {c.label || c.title}: <span className={`lvl lvl${c.to}`}>{LEVELS[c.to]}</span>
+                </p>
+              ))}
+              {learned.queued > 0 && <p className="muted small">{learned.queued === 1 ? "1 missed problem comes" : `${learned.queued} missed problems come`} back for <Link href="/review">review</Link> tomorrow, then after 3, 7, 16 and 35 days while you get it right.</p>}
+              {learned.retired > 0 && <p className="muted small">{learned.retired === 1 ? "1 problem" : `${learned.retired} problems`} passed every review step and left the queue.</p>}
+            </div>
+          )}
 
           {missed.length > 0 && (
             <>
@@ -391,6 +458,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
 
       <div className={`examWorkspace${showScratch ? " withScratch" : ""}`}>
         <div className="runnerCard">
+          {p?.origin && <p className="origin">{skillName(p.origin)}</p>}
           <div className="prompt">{p && <Content p={p} text={p.prompt} />}</div>
           {p?.image && <div className="mediaStage"><img className="qimg" src={p.image} alt="Picture for this question" /></div>}
           {p?.graph && <div className="mediaStage"><FunctionGraph spec={p.graph} /></div>}
@@ -458,6 +526,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
                     autoFocus={i === 0}
                     autoComplete="off"
                     inputMode="decimal"
+                    onFocus={(e) => { keyTarget.current = e.currentTarget; }}
                     onChange={(e) => { const v = [...fields]; v[i] = e.target.value; setFields(v); }}
                   />
                 </label>
@@ -477,11 +546,13 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}
-                inputMode={p?.check || p?.accept ? "text" : "decimal"}
+                inputMode={p && numericAnswer(p) ? "decimal" : "text"}
+                onFocus={(e) => { keyTarget.current = e.currentTarget; }}
               />
               {p?.unit && <span className="unit">{p.unit}</span>}
             </form>
           )}
+          {coarse && p && !feedback && !p.choices && !p.board && <SymbolBar keys={answerKeys(p)} target={() => (keyTarget.current?.isConnected ? keyTarget.current : inputRef.current)} />}
 
           {retryMsg && !feedback && <p role="status" className="bad" style={{ margin: ".65rem 0" }}><MathText text={retryMsg} /></p>}
           {p?.hint && !feedback && (

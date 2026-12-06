@@ -29,4 +29,15 @@ export interface Problem {
   // right tile. match[i] is the index in `right` of left i's partner. Scored
   // as the fraction of pairs right; tiles whose text is identical are interchangeable.
   board?: { left: string[]; right: string[]; match: number[] };
+  // Learning record (lib/learning.ts). `skill` names what the problem
+  // practises (a suite kind or a Grade 3 lesson; absent = the whole test).
+  // `ref` and `origin` are set by the Runner / review page, never by tests.
+  skill?: string;
+  ref?: ItemRef;
+  origin?: { title: string; label: string }; // the test and skill, shown above review problems
+  // On-screen symbol keys for typed answers (see components/SymbolBar.tsx);
+  // default: inferred from the problem's answer type and placeholder.
+  keys?: string[];
 }
+/** Where a problem came from: TESTS[t].gen(s, n, o.split(".")) [i]. */
+export interface ItemRef { t: string; s: number; o: string; n: number; i: number }

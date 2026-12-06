@@ -2,7 +2,7 @@
 // (lib/suite.ts) with a topic test (all lessons mixed) and single-lesson
 // practice. See docs/GRADE3_PLAN.md.
 import type { TestDef } from "../types";
-import { suite, kind, fixed } from "../../suite";
+import { suite, kind, mixedKind, fixed } from "../../suite";
 import type { Chapter } from "./types";
 import { BOOK_A_2020 } from "./book2020a";
 import { A8 } from "./booka-a8";
@@ -42,17 +42,15 @@ const GRADE3_TOPICS: Topic[] = [
   { id: "grade3-shapes", title: "Congruent Figures and Symmetry", chapter: EX_SHAPES },
 ];
 
-const all = (ch: Chapter) => [...new Set(ch.lessons.flatMap((l) => l.sources))];
 const ANSWERS = ["original", "mc", "typed"] as const;
 
 export const GRADE3_TESTS: TestDef[] = GRADE3_TOPICS.map(({ id, title, chapter }) => suite({
   id,
   title: `Grade 3 · ${title}`,
   intro: `${chapter.question} Practise all lessons mixed together, or focus on one lesson at a time. Every problem has fresh numbers, a hint, and a worked solution.`,
-  kinds: [
-    kind("All lessons mixed", fixed(all(chapter))),
-    ...chapter.lessons.map((l) => kind(l.title, fixed(l.sources), `Objective: ${l.objective}`)),
-  ],
+  // Every problem knows its lesson (the skill whose level it counts for), also in the mixed kind.
+  kinds: ((lessons) => [mixedKind("All lessons mixed", lessons), ...lessons])(
+    chapter.lessons.map((l) => kind(l.title, fixed(l.sources), `Objective: ${l.objective}`))),
   answers: [...ANSWERS],
   counts: [5, 10, 15, 20, 25],
 }));

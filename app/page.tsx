@@ -3,6 +3,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CATALOG, type Entry } from "@/lib/catalog";
 import { loadResults, type Result } from "@/lib/progress";
+import { dueItems, dueLabel, loadLearning, nextDue, LEVELS, type Skill } from "@/lib/learning";
+
+/** A test's skill levels as a row of segments (one per skill practised). */
+function LevelDots({ skills }: { skills: Skill[] }) {
+  const counts = [4, 3, 2, 1].map((l) => [l, skills.filter((s) => s.level === l).length] as const).filter(([, n]) => n);
+  const label = counts.map(([l, n]) => `${n} ${LEVELS[l].toLowerCase()}`).join(", ");
+  const shown = [...skills].sort((a, b) => b.level - a.level).slice(0, 12);
+  return (
+    <span className="levelDots" role="img" aria-label={`Skills: ${label}`} title={`Skills: ${label}`}>
+      {shown.map((s, i) => <i key={i} className={`lvl${s.level}`} />)}
+    </span>
+  );
+}
 
 const CAT_META: Record<string, { tone: string; icon: string }> = {
   "Grade 3": { tone: "tone-cobalt", icon: "M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" },
@@ -29,7 +42,9 @@ function SectionIcon({ category }: { category: string }) {
 export default function Home() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("All");
-  const [bestBy, setBestBy] = useState<Record<string, number>>({});
+  const [lastBy, setLastBy] = useState<Record<string, number>>({});
+  const [skillsBy, setSkillsBy] = useState<Record<string, Skill[]>>({});
+  const [review, setReview] = useState<{ due: number; queued: number; next?: number; practised: number } | null>(null);
   const [recent, setRecent] = useState<Result[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -40,14 +55,19 @@ export default function Home() {
     const rec: Result[] = [];
     for (const r of rows) {
       const p = r.total ? Math.round((r.correct / r.total) * 100) : 0;
-      if (m[r.suite] === undefined || p > m[r.suite]) m[r.suite] = p;
-      if (!seen.has(r.suite) && rec.length < 3 && r.suite !== "worksheet") {
+      if (m[r.suite] === undefined) m[r.suite] = p; // newest first: the last score
+      if (!seen.has(r.suite) && rec.length < 3 && r.suite !== "worksheet" && r.suite !== "review" && r.suite !== "mixed-review") {
         seen.add(r.suite);
         rec.push(r);
       }
     }
-    setBestBy(m);
+    setLastBy(m);
     setRecent(rec);
+    const ls = loadLearning(), sb: Record<string, Skill[]> = {};
+    for (const sk of ls.skills) (sb[sk.t] ??= []).push(sk);
+    setSkillsBy(sb);
+    if (ls.items.length || ls.skills.length)
+      setReview({ due: dueItems(ls, Date.now()).length, queued: ls.items.length, next: nextDue(ls), practised: ls.skills.filter((s) => s.level > 0).length });
   }, []);
 
   useEffect(() => {
@@ -75,16 +95,14 @@ export default function Home() {
   const renderDir = (items: Entry[]) => (
     <div className="dir">
       {items.map((e) => {
-        const best = bestBy[e.id];
+        const last = lastBy[e.id], sk = skillsBy[e.id];
         return (
           <Link key={e.id} href={`/test/${e.id}`}>
             <div className="dirTop">
               <strong>{e.title}</strong>
               <span className="dirRight">
-                {best !== undefined && (
-                  <span className={`scoreMark${best >= 80 ? " mastered" : ""}`}>
-                    {best >= 80 ? `✓ ${best}%` : `${best}%`}
-                  </span>
+                {sk?.length ? <LevelDots skills={sk} /> : last !== undefined && (
+                  <span className="scoreMark" title="Last score">{last}%</span>
                 )}
                 <span className="dirArrow" aria-hidden="true">→</span>
               </span>
@@ -135,6 +153,22 @@ export default function Home() {
           </button>
         ))}
       </div>
+
+      {review && !q && cat === "All" && (
+        <div className="reviewStrip">
+          <div>
+            <strong>{review.due ? `${review.due} ${review.due === 1 ? "problem" : "problems"} due for review` : "Review"}</strong>
+            <span className="muted small">
+              {review.due ? " Missed problems, back to check they stuck."
+                : review.next ? ` ${review.queued} waiting; the next comes back ${dueLabel(review.next)}.` : " Nothing waiting."}
+            </span>
+          </div>
+          <div className="row">
+            {review.due > 0 && <Link className="btn primary" href="/review">Review now</Link>}
+            {review.practised >= 2 && <Link className="btn" href="/review?mode=mixed">Mixed review</Link>}
+          </div>
+        </div>
+      )}
 
       {recent.length > 0 && !q && cat === "All" && (
         <div className="recentRow" aria-label="Recent tests">

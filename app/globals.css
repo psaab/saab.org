@@ -878,3 +878,38 @@ button.ptile.empty{cursor:pointer}
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}
 }
+
+/* ---------------------------------------------------------------- learning: review queue, skill levels, symbol keys */
+.lvl{display:inline-block;min-width:5.9rem;text-align:center;font-size:.74rem;font-weight:600;letter-spacing:.01em;
+  padding:.14rem .5rem;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--muted)}
+.lvl1{color:var(--ink-soft);border-color:var(--line-strong)}
+.lvl2{color:var(--amber);background:var(--amber-bg);border-color:var(--amber-border)}
+.lvl3{color:var(--primary);background:var(--primary-soft);border-color:var(--primary-border)}
+.lvl4{color:var(--good);background:var(--good-bg);border-color:var(--good-border)}
+.skillList{list-style:none;margin:.4rem 0 .6rem;padding:0;display:grid;gap:.35rem}
+.skillList li{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.skillList .skillName{flex:1 1 12rem;min-width:0}
+.skillCard h3,.skillGroup h3{margin:.2rem 0 .3rem;font-size:.95rem}
+.skillGroup+.skillGroup{margin-top:.9rem;padding-top:.8rem;border-top:1px solid var(--line)}
+.levelDots{display:inline-flex;gap:3px;align-items:center}
+.levelDots i{display:block;width:7px;height:14px;border-radius:2px;background:var(--surface3);border:1px solid var(--line-strong)}
+.levelDots i.lvl1{background:var(--line-strong)}
+.levelDots i.lvl2{background:var(--amber);border-color:var(--amber)}
+.levelDots i.lvl3{background:var(--primary);border-color:var(--primary)}
+.levelDots i.lvl4{background:var(--good);border-color:var(--good)}
+.learnedBox{margin:.9rem 0;padding:.7rem .9rem;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface2)}
+.learnedBox p{margin:.25rem 0}
+.origin{margin:0 0 .5rem;color:var(--muted);font-size:.8rem;font-weight:550;letter-spacing:.01em}
+.reviewStrip{display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap;
+  margin:0 0 1.1rem;padding:.8rem 1rem;border:1px solid var(--primary-border);border-radius:var(--radius);background:var(--primary-soft)}
+.reviewStrip .row{margin:0}
+.reviewTabs{margin:0 0 1rem}
+.dueList ul{list-style:none;margin:.3rem 0 0;padding:0}
+.dueList li{display:flex;justify-content:space-between;gap:1rem;padding:.3rem 0;border-bottom:1px solid var(--line)}
+.dueList li:last-child{border-bottom:0}
+.navBadge{display:inline-block;margin-left:.3rem;min-width:1.2rem;padding:0 .35rem;border-radius:999px;
+  background:var(--primary-solid);color:#fff;font-size:.7rem;line-height:1.2rem;text-align:center;font-weight:650}
+/* Symbol keys for typed answers (touch screens): 44px targets (Apple HIG; WCAG 2.5.8 asks 24px). */
+.symbolBar{display:flex;flex-wrap:wrap;gap:.45rem;margin:.6rem 0 .2rem}
+.symbolBar button{min-width:44px;min-height:44px;padding:0 .8rem;font-size:1.15rem;font-family:var(--font-mono);
+  touch-action:manipulation;user-select:none;-webkit-user-select:none}

@@ -1,7 +1,7 @@
 // Batch suites: problems from the original saab.org template banks.
 import type { TestDef } from "./types";
 import type { BankItem } from "../legacy";
-import { suite, kind, bank, refs } from "../suite";
+import { suite, kind, mixedKind, bank, refs, type Kind } from "../suite";
 
 // mc.cgi kinds: topic (from the template header) or competition round.
 const MC_KINDS: [string, keyof BankItem | "", string][] = [
@@ -26,12 +26,15 @@ const ELEMENTARY: [string, string][] = [
 ];
 // Each suite is configuration for the generic framework (lib/suite.ts).
 const banks = (suite: string, kinds: [string, string][]) => kinds.map(([k, label]) => kind(label, bank(`${suite}/${k}`)));
+// Every topic mixed (interleaved practice), each problem tagged with its topic.
+// Last in the list, so older links keep their kind.
+const withMixed = (ks: Kind[]) => [...ks, mixedKind("Any kind (all topics mixed)", ks)];
 const sizeOf = (n: number) => ({ size: n });
 
 export const SUITE_TESTS: TestDef[] = [
-  suite({ id: "calculus", title: "Calculus", kinds: banks("calculus", CALCULUS), inOrder: sizeOf(220),
+  suite({ id: "calculus", title: "Calculus", kinds: withMixed(banks("calculus", CALCULUS)), inOrder: sizeOf(220),
     intro: "The original saab.org calculus bank: about 1,170 problem templates in 13 topics, from functions and limits to vector calculus, with graphs and worked solutions." }),
-  suite({ id: "hsm", title: "High School & Middle School Math", kinds: banks("hsm", HSM), inOrder: sizeOf(923),
+  suite({ id: "hsm", title: "High School & Middle School Math", kinds: withMixed(banks("hsm", HSM)), inOrder: sizeOf(923),
     intro: "The original saab.org bank: algebra, geometry, trigonometry and calculus prep — about 1,800 templates with diagrams and worked solutions." }),
   // forab.cgi (2021–23): the engine's elementary edition. Same kinds as the
   // original (Decimals, Any Kind and Test1 last so older links keep their

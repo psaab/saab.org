@@ -26,7 +26,11 @@ export function fracStr(n: number, d: number): string { // reduced, mixed if imp
   return whole !== 0 && rem !== 0 ? `${whole} ${rem}/${d}` : `${n}/${d}`;
 }
 export function parseAnswer(s: string): number | null { // "3", "3/4", "1 1/2", "2.5", "x = 5", "$12", "25%"
-  s = s.trim().replace(/,/g, "").replace(/^[a-z]\s*=\s*/i, "").replace(/^\$/, "").replace(/%$/, "").replace(/\u2212/g, "-").trim();
+  // A lone comma not followed by exactly 3 digits is a decimal comma ("2,5",
+  // which some phone keypads type); otherwise commas group thousands.
+  s = s.trim();
+  if (/^-?\d+,(\d{1,2}|\d{4,})$/.test(s)) s = s.replace(",", ".");
+  s = s.replace(/,/g, "").replace(/^[a-z]\s*=\s*/i, "").replace(/^\$/, "").replace(/%$/, "").replace(/\u2212/g, "-").trim();
   if (!s) return null;
   const mixed = s.match(/^(-?\d+)\s+(\d+)\s*\/\s*(\d+)$/);
   if (mixed) { const w = +mixed[1], n = +mixed[2], d = +mixed[3]; return d ? w + Math.sign(w || 1) * (n / d) : null; }
