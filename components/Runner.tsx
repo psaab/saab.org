@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { mulberry32, parseAnswer } from "@/lib/rng";
 import type { Problem } from "@/lib/generators";
 import { saveResult } from "@/lib/progress";
+import MathText from "@/components/MathText";
 
 type Gen = (seed: number, count: number) => Problem[];
 export default function Runner({ id, title, gen, timed }: { id: string; title: string; gen: Gen; timed?: number }) {
@@ -67,17 +68,17 @@ export default function Runner({ id, title, gen, timed }: { id: string; title: s
           <button className="primary" onClick={() => start(gen(Math.floor(Math.random() * 1e9), timed ? 200 : count), Math.floor(Math.random() * 1e9))}>New test</button>
           {missed.length > 0 && <button onClick={() => start(missed, seed)}>Redo {missed.length} missed</button>}
           <a className="btn" href="/progress">View progress</a><a className="btn" href="/">All tests</a></div>
-        {missed.length > 0 && <><h2>Missed problems — worked solutions</h2>{missed.map((m, i) => <div key={i} className="missed"><p>{m.prompt}</p><p className="muted">{m.solution}</p></div>)}</>}
+        {missed.length > 0 && <><h2>Missed problems — worked solutions</h2>{missed.map((m, i) => <div key={i} className="missed"><p><MathText text={m.prompt} /></p><p className="muted"><MathText text={m.solution} /></p></div>)}</>}
       </div></main>);
   return (
     <main className="wrap"><h1>{title}</h1>
       <div className="card runnerCard"><div className="runnerMain">
-        <p className="prompt">{p?.prompt}</p>
+        <p className="prompt">{p && <MathText text={p.prompt} />}</p>
         {p?.choices ? <div className="choices">{p.choices.map((c, i) => (
-          <button key={i} disabled={!!feedback} className={picked === i ? "choice picked" : "choice"} onClick={() => setPicked(i)}>{String.fromCharCode(65 + i)}. {c}</button>))}</div>
+          <button key={i} disabled={!!feedback} className={picked === i ? "choice picked" : "choice"} onClick={() => setPicked(i)}>{String.fromCharCode(65 + i)}. <MathText text={c} /></button>))}</div>
         : <form onSubmit={(e) => { e.preventDefault(); check(); }}><input aria-label="Your answer" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Your answer (e.g. 42, 3/4, 1 1/2)" autoFocus /></form>}
-        {p?.hint && !feedback && <details><summary>Hint</summary><p>{p.hint}</p></details>}
-        {feedback && <p role="status" className={feedback.ok ? "ok" : "bad"}>{feedback.text}</p>}
+        {p?.hint && !feedback && <details><summary>Hint</summary><p><MathText text={p.hint} /></p></details>}
+        {feedback && <p role="status" className={feedback.ok ? "ok" : "bad"}><MathText text={feedback.text} /></p>}
         <div className="row">{!feedback ? <button className="primary" onClick={check}>Check answer</button>
           : !timed && <button className="primary" onClick={() => next()}>Next problem</button>}
           <button onClick={() => finish()}>Finish now</button></div>

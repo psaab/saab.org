@@ -88,3 +88,7 @@ table{border-collapse:collapse;background:var(--surface)}td,th{border:1px solid 
 }
 @media print{header.site,footer.site,.noprint{display:none}body{background:#fff}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* KaTeX math (MathJax-style rendering like the original tests) */
+.katex{font-size:1.08em}
+.prompt .katex{font-size:1.12em}

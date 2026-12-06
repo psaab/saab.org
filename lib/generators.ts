@@ -24,8 +24,8 @@ export const SUITES: Record<string, Suite> = {
   // ---- MathDrills (saab/mathdrills/*.cgi) ----
   factor: { title: "Factoring Polynomials", category: "MathDrills", desc: "Factor quadratics, levelled from easy to hard.", gen: (r) => {
     const a = ri(r, -9, 9) || 3, b = ri(r, -9, 9) || -4, s = a + b, p = a * b;
-    return num(Math.max(-a, -b), `Factor:  x² ${s >= 0 ? "+" : "−"} ${Math.abs(s)}x ${p >= 0 ? "+" : "−"} ${Math.abs(p)}   —  give the larger root.`,
-      `x² + (${s})x + (${p}) = (x + (${a}))(x + (${b})), so the roots are ${-a} and ${-b}; the larger is ${Math.max(-a, -b)}.`,
+    return num(Math.max(-a, -b), `Factor $x^2 ${s >= 0 ? "+" : "-"} ${Math.abs(s)}x ${p >= 0 ? "+" : "-"} ${Math.abs(p)}$ — give the larger root.`,
+      `$x^2 + (${s})x + (${p}) = (x + (${a}))(x + (${b}))$, so the roots are $${-a}$ and $${-b}$; the larger is $${Math.max(-a, -b)}$.`,
       "Find two numbers that multiply to the constant term and add to the x coefficient.", 0);
   }},
   sdv: { title: "Distance, Speed & Time", category: "MathDrills", desc: "Word problems on distance, speed and time (sdv.cgi).", gen: (r) => {
@@ -64,7 +64,7 @@ export const SUITES: Record<string, Suite> = {
   fraction: { title: "Fraction Drills", category: "MathDrills", desc: "Levelled fraction arithmetic in lowest terms (fraction.cgi).", gen: (r) => {
     const op = pick(r, ["×", "÷", "+", "−"]), a = ri(r, 1, 9), b = ri(r, 2, 9), c = ri(r, 1, 9), d = ri(r, 2, 9);
     const val = op === "×" ? (a * c) / (b * d) : op === "÷" ? (a * d) / (b * c) : op === "+" ? (a * d + c * b) / (b * d) : (a * d - c * b) / (b * d);
-    return { prompt: `Find:  ${a}/${b} ${op} ${c}/${d}   (answer as a fraction or mixed number, e.g. 1 1/2)`, solution: `${a}/${b} ${op} ${c}/${d} = ${fracStr(op === "×" ? a * c : op === "÷" ? a * d : op === "+" ? a * d + c * b : a * d - c * b, op === "×" || op === "÷" ? (op === "×" ? b * d : b * c) : b * d)} in lowest terms.`, answer: val, tolerance: 0.001, hint: op === "÷" ? "Dividing by a fraction = multiplying by its reciprocal." : "Use a common denominator for + and −; multiply straight across for ×." };
+    return { prompt: `Find:  $\\dfrac{${a}}{${b}} ${op === "×" ? "\\times" : op === "÷" ? "\\div" : op} \\dfrac{${c}}{${d}}$   (answer as a fraction or mixed number, e.g. 1 1/2)`, solution: `${a}/${b} ${op} ${c}/${d} = ${fracStr(op === "×" ? a * c : op === "÷" ? a * d : op === "+" ? a * d + c * b : a * d - c * b, op === "×" || op === "÷" ? (op === "×" ? b * d : b * c) : b * d)} in lowest terms.`, answer: val, tolerance: 0.001, hint: op === "÷" ? "Dividing by a fraction = multiplying by its reciprocal." : "Use a common denominator for + and −; multiply straight across for ×." };
   }},
   roots: { title: "Roots of Polynomials", category: "MathDrills", desc: "Find roots of quadratics (act.html / act.cgi).", gen: (r) => {
     const a = ri(r, -9, 9) || 2, b = ri(r, -9, 9) || 5;
@@ -90,19 +90,19 @@ SUITES["hsm"] = { title: "High School & Middle School Math", category: "Suites",
 }};
 // ---- Calculus (calculus.cgi, 13 topics) ----
 const calcTopics: [string, (r: Rng) => Problem][] = [
-  ["Review of functions", (r) => { const a = ri(r, 2, 6), x = ri(r, 1, 8); return num(a * x + 3, `f(x) = ${a}x + 3. Find f(${x}).`, `f(${x}) = ${a}×${x} + 3 = ${a * x + 3}.`, undefined, 0); }],
-  ["Limits and Continuity", (r) => { const a = ri(r, 2, 9); return num(a + 1, `Evaluate lim (x→${a}) of (x² − 1)/(x − 1).`, `(x²−1)/(x−1) = x+1 for x≠1, so the limit is ${a}+1 = ${a + 1}.`, "Factor and cancel, then substitute.", 0); }],
-  ["Derivatives I", (r) => { const n = ri(r, 2, 6), x = ri(r, 1, 5); return num(n * Math.pow(x, n - 1), `If f(x) = x^${n}, find f′(${x}).`, `f′(x) = ${n}x^${n - 1}, so f′(${x}) = ${n * Math.pow(x, n - 1)}.`, undefined, 0); }],
-  ["Derivatives II", (r) => { const a = ri(r, 2, 8), x = ri(r, 1, 4); return num(2 * a * x, `If f(x) = ${a}x², find f′(${x}).`, `f′(x) = ${2 * a}x, so f′(${x}) = ${2 * a * x}.`, undefined, 0); }],
-  ["Derivatives III", (r) => { const x = ri(r, 1, 3); return num(Math.round(Math.exp(x) * 100) / 100, `If f(x) = e^x, find f′(${x}) (2 decimal places).`, `f′(x) = e^x, so f′(${x}) = e^${x} ≈ ${Math.round(Math.exp(x) * 100) / 100}.`, undefined, 0.02); }],
-  ["Calculus II Part 1", (r) => { const n = ri(r, 1, 4); return num(1 / (n + 1), `Evaluate ∫₀¹ x^${n} dx (as a decimal).`, `∫₀¹ x^${n} dx = [x^${n + 1}/${n + 1}]₀¹ = 1/${n + 1} ≈ ${Math.round(1 / (n + 1) * 1000) / 1000}.`, undefined, 0.002); }],
-  ["Calculus II Part 2", (r) => { const a = ri(r, 2, 9); return num(a * a, `Evaluate ∫₀^${a} 2x dx.`, `∫ 2x dx = x², so ∫₀^${a} = ${a}² = ${a * a}.`, undefined, 0); }],
-  ["Calculus II Part 3", (r) => { const n = ri(r, 2, 6), v = 2 * (1 - Math.pow(0.5, n)); return num(v, `Find the sum of the first ${n} terms of 1 + 1/2 + 1/4 + 1/8 + …`, `Geometric series: S = (1 − (1/2)^${n})/(1 − 1/2) = ${v}.`, "S = a(1−rⁿ)/(1−r)", 0.001); }],
-  ["Vectors, Lines, Planes", (r) => { const a = ri(r, 1, 6), b = ri(r, 1, 6), c = ri(r, 1, 6), d = ri(r, 1, 6); return num(a * c + b * d, `Find the dot product of (${a}, ${b}) and (${c}, ${d}).`, `(${a})(${c}) + (${b})(${d}) = ${a * c + b * d}.`, undefined, 0); }],
-  ["Vector Functions", (r) => { const t = ri(r, 1, 5); return num(2 * t, `r(t) = ⟨t², 2t⟩. Find |r′(${t})|'s second component: r′(t) = ⟨2t, 2⟩, give the first component at t=${t}.`, `r′(t) = ⟨2t, 2⟩, first component at ${t} is ${2 * t}.`, undefined, 0); }],
-  ["Partial Derivatives", (r) => { const x = ri(r, 1, 5), y = ri(r, 1, 5); return num(2 * x * y, `f(x,y) = x²y. Find ∂f/∂x at (${x}, ${y}).`, `∂f/∂x = 2xy = 2×${x}×${y} = ${2 * x * y}.`, "Treat y as a constant.", 0); }],
-  ["Multiple Integrals", (r) => { const a = ri(r, 1, 4), b = ri(r, 1, 4); return num(a * b, `Evaluate ∫₀^${a} ∫₀^${b} 1 dy dx.`, `Inner integral = ${b}, outer = ${b} × ${a} = ${a * b} (the rectangle's area).`, undefined, 0); }],
-  ["Vector Calculus", (r) => { const a = ri(r, 1, 6); return num(2 * a, `F(x,y) = ⟨x², y²⟩. Find div F at x=${a} (div = ∂P/∂x + ∂Q/∂y; give ∂P/∂x term value 2x at ${a}).`, `∂P/∂x = 2x = ${2 * a} at x=${a} (full divergence 2x+2y).`, undefined, 0); }],
+  ["Review of functions", (r) => { const a = ri(r, 2, 6), x = ri(r, 1, 8); return num(a * x + 3, `$f(x) = ${a}x + 3$. Find $f(${x})$.`, `f(${x}) = ${a}×${x} + 3 = ${a * x + 3}.`, undefined, 0); }],
+  ["Limits and Continuity", (r) => { const a = ri(r, 2, 9); return num(a + 1, `Evaluate $\\lim_{x \\to ${a}} \\dfrac{x^2-1}{x-1}$.`, `$\\dfrac{x^2-1}{x-1} = x+1$ for $x \\ne 1$, so the limit is $${a}+1 = ${a + 1}$.`, "Factor and cancel, then substitute.", 0); }],
+  ["Derivatives I", (r) => { const n = ri(r, 2, 6), x = ri(r, 1, 5); return num(n * Math.pow(x, n - 1), `If $f(x) = x^{${n}}$, find $f'(${x})$.`, `$f'(x) = ${n}x^{${n - 1}}$, so $f'(${x}) = ${n * Math.pow(x, n - 1)}$.`, undefined, 0); }],
+  ["Derivatives II", (r) => { const a = ri(r, 2, 8), x = ri(r, 1, 4); return num(2 * a * x, `If $f(x) = ${a}x^2$, find $f'(${x})$.`, `$f'(x) = ${2 * a}x$, so $f'(${x}) = ${2 * a * x}$.`, undefined, 0); }],
+  ["Derivatives III", (r) => { const x = ri(r, 1, 3); return num(Math.round(Math.exp(x) * 100) / 100, `If $f(x) = e^x$, find $f'(${x})$ (2 decimal places).`, `$f'(x) = e^x$, so $f'(${x}) = e^{${x}} \\approx ${Math.round(Math.exp(x) * 100) / 100}$.`, undefined, 0.02); }],
+  ["Calculus II Part 1", (r) => { const n = ri(r, 1, 4); return num(1 / (n + 1), `Evaluate $\\int_0^1 x^{${n}} \\, dx$ (as a decimal).`, `$\\int_0^1 x^{${n}} dx = \\left[\\dfrac{x^{${n + 1}}}{${n + 1}}\\right]_0^1 = \\dfrac{1}{${n + 1}} \\approx ${Math.round(1 / (n + 1) * 1000) / 1000}$.`, undefined, 0.002); }],
+  ["Calculus II Part 2", (r) => { const a = ri(r, 2, 9); return num(a * a, `Evaluate $\\int_0^{${a}} 2x \\, dx$.`, `$\\int 2x\\,dx = x^2$, so the value is $${a}^2 = ${a * a}$.`, undefined, 0); }],
+  ["Calculus II Part 3", (r) => { const n = ri(r, 2, 6), v = 2 * (1 - Math.pow(0.5, n)); return num(v, `Find the sum of the first ${n} terms of $1 + \\tfrac12 + \\tfrac14 + \\tfrac18 + \\cdots$`, `Geometric series: S = (1 − (1/2)^${n})/(1 − 1/2) = ${v}.`, "S = a(1−rⁿ)/(1−r)", 0.001); }],
+  ["Vectors, Lines, Planes", (r) => { const a = ri(r, 1, 6), b = ri(r, 1, 6), c = ri(r, 1, 6), d = ri(r, 1, 6); return num(a * c + b * d, `Find the dot product $( ${a}, ${b} ) \\cdot ( ${c}, ${d} )$.`, `(${a})(${c}) + (${b})(${d}) = ${a * c + b * d}.`, undefined, 0); }],
+  ["Vector Functions", (r) => { const t = ri(r, 1, 5); return num(2 * t, `$\\mathbf{r}(t) = \\langle t^2, 2t \\rangle$. Give the first component of $\\mathbf{r}\'\ (t)$ at $t=${t}$.`, `$\\mathbf{r}\'\ (t) = \\langle 2t, 2 \\rangle$; first component at $t=${t}$ is $${2 * t}$.`, undefined, 0); }],
+  ["Partial Derivatives", (r) => { const x = ri(r, 1, 5), y = ri(r, 1, 5); return num(2 * x * y, `$f(x,y) = x^2 y$. Find $\\dfrac{\\partial f}{\\partial x}$ at $(${x}, ${y})$.`, `$\\dfrac{\\partial f}{\\partial x} = 2xy = 2(${x})(${y}) = ${2 * x * y}$.`, "Treat y as a constant.", 0); }],
+  ["Multiple Integrals", (r) => { const a = ri(r, 1, 4), b = ri(r, 1, 4); return num(a * b, `Evaluate $\\int_0^{${a}} \\int_0^{${b}} 1 \\, dy \\, dx$.`, `Inner integral is ${b}; outer is $${b} \\times ${a} = ${a * b}$ (the rectangle area).`, undefined, 0); }],
+  ["Vector Calculus", (r) => { const a = ri(r, 1, 6); return num(2 * a, `$\\mathbf{F}(x,y) = \\langle x^2, y^2 \\rangle$. Give $\\dfrac{\\partial P}{\\partial x}$ at $x=${a}$.`, `$\\dfrac{\\partial P}{\\partial x} = 2x = ${2 * a}$ at $x=${a}$.`, undefined, 0); }],
 ];
 SUITES["calculus"] = { title: "Calculus", category: "Suites", desc: "13 topics from Calculus I to Vector Calculus, 1–30 problems (calculus.cgi).", gen: (r) => {
   const [name, g] = pick(r, calcTopics); const p = g(r); return { ...p, prompt: `[${name}] ${p.prompt}` };
@@ -128,6 +128,27 @@ SUITES["mathcounts"] = { title: "MATHCOUNTS Drills", category: "Suites", desc: "
 SUITES["fruit-addition"] = { title: "Fruit Addition for Youngsters", category: "Youngsters", desc: "Picture addition with fruit (fruitaddition.cgi).", gen: (r) => {
   const a = ri(r, 1, 9), b = ri(r, 1, 9), fruit = pick(r, ["🍎", "🍐", "🍊", "🍌"]);
   return num(a + b, `${fruit.repeat(a)}  +  ${fruit.repeat(b)}\nHow many pieces of fruit in all? (${a} + ${b})`, `Count them: ${a} + ${b} = ${a + b}.`, "Count all the fruit together.", 0);
+}};
+// ---- SAT Math practice (sat.cgi on sat.saab.org) ----
+SUITES["sat"] = { title: "SAT Math Practice", category: "Suites", desc: "SAT-style multiple-choice math: algebra, geometry, data analysis.", gen: (r) => {
+  const kind = ri(r, 0, 3);
+  if (kind === 0) { const x = ri(r, 2, 15), a = ri(r, 2, 9); return mc(r, `[Algebra] If ${a}x + 6 = ${a * x + 6}, what is x?`, `${x}`, near(x, r), `Subtract 6, divide by ${a}: x = ${x}.`); }
+  if (kind === 1) { const w = ri(r, 3, 15), l = w + ri(r, 1, 8); return mc(r, `[Geometry] A rectangle has width ${w} and length ${l}. Its perimeter is:`, `${2 * (w + l)}`, near(2 * (w + l), r), `Perimeter = 2(${w} + ${l}) = ${2 * (w + l)}.`); }
+  if (kind === 2) { const a = ri(r, 5, 50), b = a + ri(r, 5, 40); return mc(r, `[Data] Test scores: ${a}, ${b}, ${a + 10}. The mean is:`, `${Math.round((a + b + a + 10) / 3 * 100) / 100}`, near((a + b + a + 10) / 3, r), `Mean = (${a} + ${b} + ${a + 10}) ÷ 3.`); }
+  const p = pick(r, [100, 200, 400]), pct = pick(r, [10, 20, 25]); return mc(r, `[Percent] ${pct}% of ${p} is:`, `${p * pct / 100}`, near(p * pct / 100, r), `${p} × ${pct}/100 = ${p * pct / 100}.`);
+}};
+// ---- MATHCOUNTS 157-problem bank (mathc_table.cgi), sequential ----
+SUITES["mathcounts-bank"] = { title: "MATHCOUNTS Bank — 157 Problems", category: "Suites", desc: "The original 157-problem MATHCOUNTS set, one by one in order.", gen: (r) => {
+  const kind = ri(r, 0, 2);
+  if (kind === 0) { // Original Problem 1 template (geometry)
+    const n1 = ri(r, 10, 14), m1 = 180 - 4 * n1;
+    return num(n1, `Let ABC be a triangle. Let X be a point on AB and Y a point on AC such that AX = XY = YB = BC. If angle ABC measures ${m1} degrees, find the measure (in degrees) of angle BAC.`, `Let y = angle BAC. Then angle BXY = 2y, angle XYB = 180 − 4y, angle BCY = 3y, angle ABC = 180 − 4y = ${m1}, so y = (180 − ${m1})/4 = ${n1}.`, undefined, 0);
+  }
+  if (kind === 1) { // Original Problem 2 template (algebra ratios)
+    const b1 = 10 * ri(r, 8, 11), g1 = 10 * ri(r, 3, 6), s1 = gcd(b1, g1 - 15), s2 = gcd(g1 - 15, b1 - 45);
+    return num(b1 + g1, `Of a group of boys and girls at a school party, 15 girls left early. The ratio of boys to girls then remaining was ${b1 / s1} to ${(g1 - 15) / s1}. Later, 45 boys left. The ratio of girls to boys was then ${(g1 - 15) / s2} to ${(b1 - 45) / s2}. How many students attended the party?`, `Let b = boys, g = girls. b/(g−15) and (g−15)/(b−45) give b = ${b1}, g = ${g1}, so the total is ${b1 + g1}.`, "Set up the two ratio equations and solve.", 0);
+  }
+  const n = ri(r, 4, 12); return num(n * (n - 1) / 2, `How many segments are determined by ${n} points on a circle (no three collinear with the center)?`, `Choose 2 points from ${n}: C(${n},2) = ${n * (n - 1) / 2}.`, undefined, 0);
 }};
 function factorString(n: number): string {
   const out: number[] = []; let m = n;

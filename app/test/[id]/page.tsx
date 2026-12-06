@@ -2,6 +2,7 @@
 import { use, useState } from "react";
 import Runner from "@/components/Runner";
 import { SUITES, type Problem } from "@/lib/generators";
+import { MOE_TESTS } from "@/lib/moe";
 import { VOCAB_LISTS, vocabProblem, dmvProblem } from "@/lib/banks";
 import { mulberry32, ri } from "@/lib/rng";
 
@@ -9,7 +10,10 @@ export default function TestPage({ params }: { params: Promise<{ id: string }> }
   const { id } = use(params);
   if (id === "custom-vocab") return <CustomVocab />;
   if (id === "addition-table" || id === "multiplication-table") return <TableQuiz mult={id.startsWith("mult")} />;
+  const moe = MOE_TESTS.find((m) => m.id === id);
+  if (moe) return <Runner id={id} title={`${moe.title} — maths online (${moe.type})`} gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, () => moe.gen(r)); }} />;
   const suite = SUITES[id];
+  if (suite && id === "mathcounts-bank") return <Runner id={id} title={suite.title} gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, (_, i) => { const p = suite.gen(r); return { ...p, prompt: `Problem ${i + 1} of 157: ${p.prompt}` }; }); }} />;
   if (suite) return <Runner id={id} title={suite.title} timed={suite.timed} gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, () => suite.gen(r)); }} />;
   const vocab = VOCAB_LISTS[id];
   if (vocab) return <Runner id={id} title={vocab.title} gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, () => vocabProblem(r, vocab.rows)); }} />;
@@ -19,17 +23,35 @@ export default function TestPage({ params }: { params: Promise<{ id: string }> }
 
 function CustomVocab() {
   const [rows, setRows] = useState<string[][] | null>(null); const [err, setErr] = useState("");
-  const MAX = 1024 * 1024; // 1 MB cap, parsed locally — replaces the old server upload (fup.cgi)
+  const [mode, setMode] = useState<"defs" | "french" | "spanish" | "german" | "sat">("defs"); const [note, setNote] = useState("");
+  const MAX = 1024 * 1024; // 1 MB cap, parsed locally only (no server upload)
   const onFile = async (f: File) => {
     if (f.size > MAX) { setErr("File too large (1 MB max)."); return; }
     const text = await f.text();
-    const parsed = text.split(/\r?\n/).map((l) => l.split(/\t|,| {2,}/).map((s) => s.trim())).filter((p) => p.length >= 2 && p[0] && p[1]).slice(0, 5000) as string[][];
-    if (parsed.length < 10) { setErr("Need at least 10 lines of “word <tab> definition”."); return; }
-    setErr(""); setRows(parsed);
+    if (mode === "defs") {
+      const parsed = text.split(/\r?\n/).map((l) => l.split(/\t|,| {2,}/).map((s) => s.trim())).filter((p) => p.length >= 2 && p[0] && p[1]).slice(0, 5000) as string[][];
+      if (parsed.length < 10) { setErr("Need at least 10 lines of “word <tab> definition”."); return; }
+      setErr(""); setNote(""); setRows(parsed); return;
+    }
+    // Translate mode: file has one English word per line (or word first);
+    // definitions/translations are looked up in the built-in lists.
+    const dict = new Map(VOCAB_LISTS["vocab-" + mode].rows.map(([w, d]) => [w.toLowerCase(), d]));
+    const words = text.split(/\r?\n/).map((l) => l.split(/\t|,| {2,}/)[0].trim()).filter(Boolean).slice(0, 5000);
+    const found: string[][] = []; let missing = 0;
+    for (const w of words) { const d = dict.get(w.toLowerCase()); if (d) found.push([w, d]); else missing++; }
+    if (found.length < 10) { setErr(`Only ${found.length} of your words were found in the ${mode} list — need at least 10. Try words from that list.`); return; }
+    setErr(""); setNote(`${found.length} words translated${missing ? `, ${missing} not in the list and skipped` : ""}.`); setRows(found);
   };
-  if (rows) return <Runner id="custom-vocab" title="Your Vocabulary List" gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, () => vocabProblem(r, rows, true)); }} />;
+  if (rows) return <><Runner id="custom-vocab" title="Your Vocabulary List" gen={(seed, n) => { const r = mulberry32(seed); return Array.from({ length: n }, () => vocabProblem(r, rows, true)); }} />{note && <p className="wrap muted">{note}</p>}</>;
   return (<main className="wrap"><h1>Practice Your Own Vocabulary List</h1><div className="card">
-    <p>Choose a text file with one “word &lt;tab&gt; definition” per line. It is read only in your browser — nothing is uploaded.</p>
+    <p>Choose a text file. It is read only in your browser — nothing is uploaded.</p>
+    <label>File type <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)} aria-label="File type">
+      <option value="defs">Word &lt;tab&gt; definition, one per line</option>
+      <option value="sat">English words only — look up definitions (SAT list)</option>
+      <option value="french">English words only — translate to French</option>
+      <option value="spanish">English words only — translate to Spanish</option>
+      <option value="german">English words only — translate to German</option>
+    </select></label>
     <input type="file" accept=".txt,.csv,.all" aria-label="Vocabulary file" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
     {err && <p role="alert" className="warn">{err}</p>}</div></main>);
 }

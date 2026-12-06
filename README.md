@@ -57,6 +57,6 @@ prefer `chmod 600`).
 ## Verify
 
 ```bash
-npm test         # 17 generator tests, 300 seeds per suite
+npm test         # 21 generator tests, 300 seeds per suite
 npm run build    # production build + typecheck
 ```
