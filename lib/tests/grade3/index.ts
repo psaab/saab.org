@@ -1,19 +1,11 @@
-// Grade 3: one test per chapter — the whole chapter or any single lesson —
-// and a year review. Book A (chapters 1–9), Book B (chapters 7–12) and the
-// Workbook's extra topics; each test is a suite of the generic framework
-// (lib/suite.ts) over the chapters' generators. See docs/GRADE3_PLAN.md.
+// Grade 3: 18 third-grade math topics — each a suite of the generic framework
+// (lib/suite.ts) with a topic test (all lessons mixed) and single-lesson
+// practice. See docs/GRADE3_PLAN.md.
 import type { TestDef } from "../types";
 import { suite, kind, fixed } from "../../suite";
 import type { Chapter } from "./types";
-import { A1 } from "./booka-a1";
-import { A2 } from "./booka-a2";
-import { A3 } from "./booka-a3";
-import { A4 } from "./booka-a4";
-import { A5 } from "./booka-a5";
-import { A6 } from "./booka-a6";
-import { A7 } from "./booka-a7";
+import { BOOK_A_2020 } from "./book2020a";
 import { A8 } from "./booka-a8";
-import { A9 } from "./booka-a9";
 import { CH07 } from "./ch07";
 import { CH08 } from "./ch08";
 import { CH09 } from "./ch09";
@@ -25,53 +17,42 @@ import { EX_LENGTH } from "./extra-length";
 import { EX_CUSTOMARY } from "./extra-customary";
 import { EX_TIMETEMP } from "./extra-timetemp";
 import { EX_SHAPES } from "./extra-shapes";
-import { BOOK_A_2020 } from "./book2020a";
 
-export interface Part { name: string; chapters: Chapter[]; id: (ch: Chapter) => string; label: (ch: Chapter) => string }
-/** Book A, 2020 edition (chapters 1–6), mostly the question types below regrouped. */
-export const BOOK_A: Part = {
-  name: "Book A", chapters: BOOK_A_2020,
-  id: (ch) => `grade3-${ch.key}`, label: (ch) => `Book A, Chapter ${ch.n}`,
-};
-/** Book A of the 2015/2018 editions (chapters 1–9, incl. long division). Ids kept from before. */
-export const BOOK_A_OLD: Part = {
-  name: "Book A, 2015/2018 edition", chapters: [A1, A2, A3, A4, A5, A6, A7, A8, A9],
-  id: (ch) => `grade3-${ch.key}`, label: (ch) => `Book A (2015/2018 ed.), Chapter ${ch.key!.slice(1)}`,
-};
-export const BOOK_B: Part = {
-  name: "Book B", chapters: [CH07, CH08, CH09, CH10, CH11, CH12],
-  id: (ch) => `grade3-ch${ch.n}`, label: (ch) => `Book B, Chapter ${ch.n}`,
-};
-export const WORKBOOK: Part = {
-  name: "More topics", chapters: [EX_MONEY, EX_LENGTH, EX_CUSTOMARY, EX_TIMETEMP, EX_SHAPES],
-  id: (ch) => `grade3-${ch.key}`, label: () => "Topic",
-};
-export const GRADE3_PARTS = [BOOK_A, BOOK_B, WORKBOOK, BOOK_A_OLD];
+const [CH1, CH2, CH3, CH4, CH5, CH6] = BOOK_A_2020;
+
+interface Topic { id: string; title: string; chapter: Chapter }
+const GRADE3_TOPICS: Topic[] = [
+  { id: "grade3-2020a-1", title: "Numbers to 10,000", chapter: CH1 },
+  { id: "grade3-2020a-2", title: "Addition Within 10,000", chapter: CH2 },
+  { id: "grade3-2020a-3", title: "Subtraction Within 10,000", chapter: CH3 },
+  { id: "grade3-2020a-4", title: "Multiplication Tables (6–9, 11, and 12)", chapter: CH4 },
+  { id: "grade3-2020a-5", title: "Multiplication", chapter: CH5 },
+  { id: "grade3-a8", title: "Division", chapter: A8 },
+  { id: "grade3-2020a-6", title: "Word Problems and Bar Models", chapter: CH6 },
+  { id: "grade3-ch7", title: "Fractions", chapter: CH07 },
+  { id: "grade3-money", title: "Money", chapter: EX_MONEY },
+  { id: "grade3-ch10", title: "Time", chapter: CH10 },
+  { id: "grade3-time-temp", title: "Adding and Subtracting Time; Temperature", chapter: EX_TIMETEMP },
+  { id: "grade3-ch8", title: "Mass and Liquid Volume", chapter: CH08 },
+  { id: "grade3-length", title: "Metric Length and Measurement", chapter: EX_LENGTH },
+  { id: "grade3-customary", title: "Customary Length, Weight, and Capacity", chapter: EX_CUSTOMARY },
+  { id: "grade3-ch9", title: "Area and Perimeter", chapter: CH09 },
+  { id: "grade3-ch11", title: "Graphs and Line Plots", chapter: CH11 },
+  { id: "grade3-ch12", title: "Angles, Lines, and Shapes", chapter: CH12 },
+  { id: "grade3-shapes", title: "Congruent Figures and Symmetry", chapter: EX_SHAPES },
+];
 
 const all = (ch: Chapter) => [...new Set(ch.lessons.flatMap((l) => l.sources))];
-// Editions share question types: count each once in reviews.
-const allOf = (chs: Chapter[]) => [...new Set(chs.flatMap(all))];
 const ANSWERS = ["original", "mc", "typed"] as const;
 
-const chapterTest = (part: Part, ch: Chapter): TestDef => suite({
-  id: part.id(ch), title: `Grade 3 · ${part.label(ch)}: ${ch.title}`,
-  intro: `${ch.question} Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.`,
-  kinds: [kind("Chapter test — all lessons", fixed(all(ch))),
-    ...ch.lessons.map((l) => kind(`Lesson ${l.id}: ${l.title}`, fixed(l.sources), `Objective: ${l.objective}`))],
-  answers: [...ANSWERS], counts: [5, 10, 15, 20, 25],
-});
-
-export const GRADE3_TESTS: TestDef[] = [
-  ...GRADE3_PARTS.flatMap((p) => p.chapters.map((ch) => chapterTest(p, ch))),
-  suite({
-    id: "grade3-review", title: "Grade 3 · Year Review",
-    intro: "A cumulative review of third grade: the whole year, one book, or any chapter. Every kind of question comes up once before any repeats.",
-    kinds: [
-      kind("The whole year", fixed(allOf(GRADE3_PARTS.flatMap((p) => p.chapters)))),
-      ...GRADE3_PARTS.map((p) => kind(p === WORKBOOK ? "More topics (money, length, customary units, time and temperature, symmetry)"
-        : `${p.name} (chapters ${p === BOOK_A ? "1–6" : p === BOOK_B ? "7–12" : "1–9"})`, fixed(allOf(p.chapters)))),
-      ...GRADE3_PARTS.flatMap((p) => p.chapters.map((ch) => kind(`${p === WORKBOOK ? ch.title : `${p.label(ch)}: ${ch.title}`}`, fixed(all(ch))))),
-    ],
-    answers: [...ANSWERS], counts: [10, 20, 30, 40],
-  }),
-];
+export const GRADE3_TESTS: TestDef[] = GRADE3_TOPICS.map(({ id, title, chapter }) => suite({
+  id,
+  title: `Grade 3 · ${title}`,
+  intro: `${chapter.question} Practise all lessons mixed together, or focus on one lesson at a time. Every problem has fresh numbers, a hint, and a worked solution.`,
+  kinds: [
+    kind("All lessons mixed", fixed(all(chapter))),
+    ...chapter.lessons.map((l) => kind(l.title, fixed(l.sources), `Objective: ${l.objective}`)),
+  ],
+  answers: [...ANSWERS],
+  counts: [5, 10, 15, 20, 25],
+}));

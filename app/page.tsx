@@ -4,8 +4,6 @@ import Link from "next/link";
 import { CATALOG, type Entry } from "@/lib/catalog";
 import { loadResults, type Result } from "@/lib/progress";
 
-const COLLAPSED_GROUPS = new Set(["Book A (2015/2018 edition)"]);
-
 export default function Home() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("All");
@@ -44,7 +42,7 @@ export default function Home() {
   const cats = useMemo(() => ["All", ...new Set(CATALOG.map((c) => c.category))], []);
   const shown = useMemo(() => CATALOG.filter((e) =>
     (cat === "All" || e.category === cat) &&
-    (e.title + " " + e.desc + " " + (e.group ?? "")).toLowerCase().includes(q.toLowerCase())), [q, cat]);
+    (e.title + " " + e.desc).toLowerCase().includes(q.toLowerCase())), [q, cat]);
 
   const renderDir = (items: Entry[]) => (
     <div className="dir">
@@ -124,43 +122,13 @@ export default function Home() {
       {cats.filter((c) => c !== "All").map((c) => {
         const items = shown.filter((e) => e.category === c);
         if (!items.length) return null;
-        const hasGroups = items.some((e) => e.group);
-        if (!hasGroups) {
-          return (
-            <section key={c}>
-              <div className="catHeader">
-                <h2>{c}</h2>
-                <span>{items.length}</span>
-              </div>
-              {renderDir(items)}
-            </section>
-          );
-        }
-        const groups = [...new Set(items.map((e) => e.group ?? ""))];
         return (
           <section key={c}>
             <div className="catHeader">
               <h2>{c}</h2>
               <span>{items.length}</span>
             </div>
-            {groups.map((g) => {
-              const sub = items.filter((e) => (e.group ?? "") === g);
-              if (!g) return <div key="_top" className="dirGroup">{renderDir(sub)}</div>;
-              if (COLLAPSED_GROUPS.has(g) && !q) {
-                return (
-                  <details key={g} className="dirFold">
-                    <summary>{g} ({sub.length} chapters)</summary>
-                    {renderDir(sub)}
-                  </details>
-                );
-              }
-              return (
-                <div key={g} className="dirGroup">
-                  <h3 className="dirSub">{g}</h3>
-                  {renderDir(sub)}
-                </div>
-              );
-            })}
+            {renderDir(items)}
           </section>
         );
       })}

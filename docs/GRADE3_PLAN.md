@@ -19,14 +19,13 @@ fresh each time; pictures are drawn as SVG.
 
 Category **Grade 3** on the home page (listed first):
 
-- **One test per chapter**: Book A chapters 1–6 of the 2020 edition (`/test/grade3-2020a-1` … `grade3-2020a-6`), Book B chapters 7–12 (`/test/grade3-ch7` … `grade3-ch12`), five extra topics (`grade3-money`, `grade3-length`, `grade3-customary`, `grade3-time-temp`, `grade3-shapes`), and Book A of the 2015/2018 editions, chapters 1–9 (`grade3-a1` … `grade3-a9`; it also has long division, which the 2020 edition leaves to grade 4). The 2020 Book A reuses the older Book A's question types, regrouped into its six chapters, plus addition and subtraction patterns and the 11 and 12 tables. Each offers:
-  - **Chapter test**: every lesson mixed; each kind of question appears once before any repeats (`serveRandom` in lib/suite.ts).
-  - **Lesson practice**: one lesson only.
-- **Year Review** (`/test/grade3-review`): the whole year, Book A, Book B, the extra topics, or any single chapter.
+- **18 topic tests**: Numbers to 10,000 (`grade3-2020a-1`), Addition (`grade3-2020a-2`), Subtraction (`grade3-2020a-3`), Multiplication Tables (`grade3-2020a-4`), Multiplication (`grade3-2020a-5`), Division (`grade3-a8`), Word Problems & Bar Models (`grade3-2020a-6`), Fractions (`grade3-ch7`), Money (`grade3-money`), Time (`grade3-ch10`), Adding & Subtracting Time; Temperature (`grade3-time-temp`), Mass & Liquid Volume (`grade3-ch8`), Metric Length (`grade3-length`), Customary Units (`grade3-customary`), Area & Perimeter (`grade3-ch9`), Graphs & Line Plots (`grade3-ch11`), Angles, Lines & Shapes (`grade3-ch12`), and Congruent Figures & Symmetry (`grade3-shapes`). Each offers:
+  - **All lessons mixed**: every lesson mixed; each kind of question appears once before any repeats (`serveRandom` in lib/suite.ts).
+  - **Lesson practice**: one lesson only, with its objective shown on setup.
 - **Answer modes**: *As in the original* (typed where a typed answer is natural, otherwise multiple choice), *Multiple choice*, or *Typing the answer*.
-- **Lengths**: 5–25 problems per chapter test, 10–40 for the review.
+- **Lengths**: 5–25 problems per topic test.
 
-In numbers: 26 chapter tests, 117 lessons, 347 distinct question types.
+In numbers: 18 topics, 79 lessons, 347 distinct question types.
 
 ## How a class or family can use it
 

@@ -294,23 +294,6 @@ select{cursor:pointer}
 }
 .dir .scoreMark.mastered{color:var(--good)}
 
-.dirGroup{margin-bottom:1.25rem}
-.dirSub{
-  font-size:.78rem;font-weight:650;color:var(--muted);
-  margin:1.1rem 0 .5rem;letter-spacing:.02em;
-}
-.dirFold{margin-top:1rem}
-.dirFold>summary{
-  cursor:pointer;font-size:.88rem;font-weight:600;color:var(--muted);
-  padding:.45rem 0;user-select:none;list-style:none;
-  display:inline-flex;align-items:center;gap:.4rem;
-}
-.dirFold>summary::-webkit-details-marker{display:none}
-.dirFold>summary::before{content:"▸";font-size:.85rem;transition:transform .15s ease}
-.dirFold[open]>summary::before{transform:rotate(90deg)}
-.dirFold>summary:hover{color:var(--ink)}
-.dirFold .dir{margin-top:.5rem}
-
 /* ---- Test Setup (Clean, Minimal) ---- */
 .optBlock{margin-bottom:1.15rem}
 .optBlock label.optLabel,.optBlock h3{
