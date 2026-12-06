@@ -68,9 +68,9 @@ export default function Runner({ id, title, gen, timed }: { id: string; title: s
       </div></main>);
   return (
     <main className="wrap"><h1>{title}</h1>
+      <div className="runnerBar"><div className="meta"><span>Problem {idx + 1} of {problems.length}</span><span>Score {score}</span>{timed ? <span>{secsLeft}s left</span> : null}</div>
+        <div className="progress"><div style={{ width: `${(idx / problems.length) * 100}%` }} /></div></div>
       <div className="card">
-        <div className="meta"><span>Problem {idx + 1} of {problems.length}</span><span>Score {score}</span>{timed ? <span>{secsLeft}s left</span> : null}</div>
-        <div className="progress"><div style={{ width: `${(idx / problems.length) * 100}%` }} /></div>
         <p className="prompt">{p?.prompt}</p>
         {p?.choices ? <div className="choices">{p.choices.map((c, i) => (
           <button key={i} disabled={!!feedback} className={picked === i ? "choice picked" : "choice"} onClick={() => setPicked(i)}>{String.fromCharCode(65 + i)}. {c}</button>))}</div>

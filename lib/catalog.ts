@@ -1,0 +1,30 @@
+// Catalog metadata only (no bank data) so the home page stays light.
+// Counts match data/*.json imported by scripts/import-data.py.
+export interface Entry { id: string; title: string; category: string; desc: string }
+export const CATALOG: Entry[] = [
+  { id: "dmv", title: "California Written Driving Test", category: "Suites", desc: "607 real questions collected for the California written test." },
+  { id: "hsm", title: "High School & Middle School Math", category: "Suites", desc: "Algebra, Geometry, Trigonometry, Calculus Prep — 1–30 problems." },
+  { id: "calculus", title: "Calculus", category: "Suites", desc: "13 topics from Calculus I to Vector Calculus, 1–30 problems." },
+  { id: "actuarial", title: "Actuarial — Exam P / FM / MFE / MLC / C", category: "Suites", desc: "SOA-style 5-choice problems with randomised parameters." },
+  { id: "mathcounts", title: "MATHCOUNTS Drills", category: "Suites", desc: "Sprint/Target/Team/Countdown-style problems." },
+  { id: "factor", title: "Factoring Polynomials", category: "MathDrills", desc: "Factor quadratics, levelled." },
+  { id: "sdv", title: "Distance, Speed & Time", category: "MathDrills", desc: "Word problems on distance, speed and time." },
+  { id: "percent", title: "Percentage Word Problems", category: "MathDrills", desc: "Sale price, discounts and percent change." },
+  { id: "primef", title: "Prime Factorization", category: "MathDrills", desc: "Break numbers into primes." },
+  { id: "lcmgcd", title: "LCM and GCD", category: "MathDrills", desc: "Lowest common multiple and greatest common divisor." },
+  { id: "work", title: "Work Completion", category: "MathDrills", desc: "Combined-work problems." },
+  { id: "lineq", title: "Linear Equations", category: "MathDrills", desc: "Solve systems of two linear equations." },
+  { id: "fraction", title: "Fraction Drills", category: "MathDrills", desc: "Levelled fraction arithmetic in lowest terms." },
+  { id: "roots", title: "Roots of Polynomials", category: "MathDrills", desc: "Find roots of quadratics." },
+  { id: "fraction-attack", title: "Fraction Attack", category: "Timed", desc: "How many fraction problems in 2 minutes?" },
+  { id: "arithmattack", title: "ArithmAttack", category: "Timed", desc: "How many arithmetic problems in 2 minutes?" },
+  { id: "vocab-sat", title: "SAT Vocabulary", category: "Vocabulary", desc: "3,457 words — multiple-choice definitions." },
+  { id: "vocab-toefl", title: "TOEFL Vocabulary", category: "Vocabulary", desc: "872 words — multiple-choice definitions." },
+  { id: "vocab-french", title: "English → French Vocabulary", category: "Vocabulary", desc: "2,256 words." },
+  { id: "vocab-spanish", title: "English → Spanish Vocabulary", category: "Vocabulary", desc: "2,256 words." },
+  { id: "vocab-german", title: "English → German Vocabulary", category: "Vocabulary", desc: "2,256 words." },
+  { id: "custom-vocab", title: "Practice Your Own Vocabulary List", category: "Vocabulary", desc: "Load a word list in your browser (never sent to a server)." },
+  { id: "fruit-addition", title: "Fruit Addition for Youngsters", category: "Youngsters", desc: "Picture addition with fruit." },
+  { id: "addition-table", title: "Addition Table for Youngsters", category: "Youngsters", desc: "Interactive addition table quiz." },
+  { id: "multiplication-table", title: "Multiplication Table for Youngsters", category: "Youngsters", desc: "Interactive multiplication table quiz." },
+];
