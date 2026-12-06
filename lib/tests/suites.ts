@@ -1,9 +1,8 @@
 // Batch suites: problems from the original saab.org template banks.
 import type { TestDef } from "./types";
-import { mulberry32 } from "../rng";
-import { loadBank, fromBank, toProblem, type BankItem } from "../legacy";
+import type { BankItem } from "../legacy";
+import { suite, kind, bank, refs } from "../suite";
 
-const ANSWER_MODE = { label: "Answer by", choices: ["Multiple choice (A–E)", "Typing the answer"] };
 // mc.cgi kinds: topic (from the template header) or competition round.
 const MC_KINDS: [string, keyof BankItem | "", string][] = [
   ["Any kind", "", ""], ["Probability", "topic", "Probability"], ["Geometry", "topic", "Geometry"], ["Algebra", "topic", "Algebra"],
@@ -25,32 +24,32 @@ const ELEMENTARY: [string, string][] = [
   ["measurement", "Measurement"], ["time", "Time"], ["placevalue", "Place value"], ["multfact", "Multiples & factors"],
   ["modelling", "Word problems"], ["money", "Money"], ["graphs", "Graphs"],
 ];
-const COUNTS = [5, 10, 15, 20, 25, 30];
-const engine = (id: string, suite: string, title: string, intro: string, kinds: [string, string][]): TestDef => ({
-  id, title, intro, counts: COUNTS,
-  options: [{ label: "What kind of problems?", choices: kinds.map((k) => k[1]) }, ANSWER_MODE],
-  gen: async (seed, n, [k, m]) => fromBank(mulberry32(seed), await loadBank(`${suite}/${kinds[k][0]}`), n, m === 0 ? "mc" : "typed"),
-});
+// Each suite is configuration for the generic framework (lib/suite.ts).
+const banks = (suite: string, kinds: [string, string][]) => kinds.map(([k, label]) => kind(label, bank(`${suite}/${k}`)));
+const sizeOf = (n: number) => ({ size: n });
 
 export const SUITE_TESTS: TestDef[] = [
-  engine("calculus", "calculus", "Calculus", "The original saab.org calculus bank: about 1,160 problem templates in 13 topics, from functions and limits to vector calculus, with graphs and worked solutions.", CALCULUS),
-  engine("hsm", "hsm", "High School & Middle School Math", "The original saab.org bank: algebra, geometry, trigonometry and calculus prep — about 1,800 templates with diagrams and worked solutions.", HSM),
-  engine("elementary", "elementary", "Elementary School Math", "The newest saab.org series (2021–23), written for a grandchild: multiplication, division, fractions, time, money, measurement and shapes — about 380 templates with pictures and worked solutions.", ELEMENTARY),
-  engine("actuarial", "actuarial", "Actuarial Exams — P, FM, MFE, MLC, C", "SOA-style problems from the original saab.org actuarial bank: about 1,600 templates with fresh numbers and worked solutions.", ACTUARIAL),
-  { id: "mathcounts", title: "MATHCOUNTS", counts: [5, 10, 15, 20, 25, 30],
+  suite({ id: "calculus", title: "Calculus", kinds: banks("calculus", CALCULUS), inOrder: sizeOf(220),
+    intro: "The original saab.org calculus bank: about 1,170 problem templates in 13 topics, from functions and limits to vector calculus, with graphs and worked solutions." }),
+  suite({ id: "hsm", title: "High School & Middle School Math", kinds: banks("hsm", HSM), inOrder: sizeOf(923),
+    intro: "The original saab.org bank: algebra, geometry, trigonometry and calculus prep — about 1,800 templates with diagrams and worked solutions." }),
+  // forab.cgi (2021–23): the engine's elementary edition. Same kinds as the
+  // original (Decimals, Any Kind and Test1 last so older links keep their
+  // meaning); "Any Kind" and "Test1" are the original's ordered copies of the
+  // topic templates (data/banks/elementary/forabindex.json); it offered a
+  // typed "single answer" test and problems by number ("Problems 1 to 10").
+  suite({ id: "elementary", title: "Elementary School Math", inOrder: sizeOf(386),
+    answers: ["mc", "typed", "original"],
+    kinds: [...banks("elementary", ELEMENTARY), kind("Decimals", bank("elementary/decimals")),
+      kind("Any kind (all topics, the original's numbering)", refs("elementary/forabindex", "anykind", "elementary/")),
+      kind("Test1 (the original's practice test)", refs("elementary/forabindex", "test1", "elementary/"))],
+    intro: "The newest saab.org series (forab.cgi, 2021–23), written for a grandchild: multiplication, division, fractions, decimals, time, money, measurement and shapes — about 380 templates with pictures and worked solutions. Pick a topic, or work through the whole collection in the original's order." }),
+  suite({ id: "actuarial", title: "Actuarial Exams — P, FM, MFE, MLC, C", kinds: banks("actuarial", ACTUARIAL), inOrder: sizeOf(433),
+    intro: "SOA-style problems from the original saab.org actuarial bank: about 1,600 templates with fresh numbers and worked solutions." }),
+  suite({ id: "mathcounts", title: "MATHCOUNTS", inOrder: sizeOf(551),
     intro: "The original saab.org MATHCOUNTS bank: 551 problems in the style of the Sprint, Target, Team and Countdown rounds, each with fresh numbers and a worked solution.",
-    options: [{ label: "What kind of problems?", choices: MC_KINDS.map((k) => k[0]) }, ANSWER_MODE],
-    gen: async (seed, n, [k, m]) => {
-      const [, field, value] = MC_KINDS[k];
-      const items = (await loadBank("mathcounts")).filter((i) => !field || i[field] === value);
-      return fromBank(mulberry32(seed), items, n, m === 0 ? "mc" : "typed");
-    } },
-  { id: "mathcounts-bank", title: "MATHCOUNTS — 157 Problems in Order", counts: [5, 10, 20, 40],
+    kinds: MC_KINDS.map(([label, field, value]) => kind(label, bank("mathcounts", { filter: (i) => !field || i[field] === value }))) }),
+  suite({ id: "mathcounts-bank", title: "MATHCOUNTS — 157 Problems in Order", counts: [5, 10, 20, 40],
     intro: "The original one-by-one set of 157 MATHCOUNTS problems, worked through in order. Type each answer (fractions in lowest terms); every problem has fresh numbers.",
-    options: [{ label: "Start at problem", choices: Array.from({ length: 157 }, (_, i) => `Problem ${i + 1}`) }, { label: "Answer by", choices: ["Typing the answer", "Multiple choice"] }],
-    gen: async (seed, n, [start, m]) => {
-      const items = await loadBank("mathcounts157"), r = mulberry32(seed);
-      return Array.from({ length: n }, (_, j) => { const i = (start + j) % items.length;
-        return toProblem(r, items[i], m === 0 ? "typed" : "mc", `<b>Problem ${i + 1} of ${items.length}.</b> `); });
-    } },
+    kinds: [kind("All", bank("mathcounts157"))], answers: ["typed", "mc"], inOrder: { size: 157, block: 1, only: true } }),
 ];

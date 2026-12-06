@@ -50,8 +50,10 @@ h2{font-size:1.15rem;margin:1.8rem 0 .6rem;letter-spacing:-.01em;font-weight:750
 .dir .tag{grid-column:2;grid-row:1/span 2;align-self:center;font-size:.75rem;font-weight:700;color:var(--muted);border:1px solid var(--line);padding:.2rem .55rem;border-radius:999px;white-space:nowrap}
 /* runner */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.3rem;margin:1rem 0}
-.runnerCard{display:grid;grid-template-columns:1fr 230px;gap:0;padding:0;overflow:hidden}
-.runnerMain{padding:1.4rem}
+.runnerCard{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:0;padding:0;overflow:hidden}
+.runnerMain{padding:1.4rem;min-width:0}
+/* A formula wider than the column scrolls inside its own box instead of widening the page. */
+.prompt,.solution,.choice,.feedback{max-width:100%;overflow-x:auto;overflow-y:hidden}
 .runnerSide{border-left:1px solid var(--line);background:var(--surface2);padding:1.4rem 1.1rem}
 .runnerSide h3{margin:0 0 .8rem;font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .runnerSide .stat{margin-bottom:1rem}
@@ -82,16 +84,21 @@ table{border-collapse:collapse;background:var(--surface)}td,th{border:1px solid 
   .homeGrid{grid-template-columns:1fr}
   .rail{position:static;display:flex;flex-wrap:wrap;gap:.3rem}.rail h3{width:100%}
   .rail button{width:auto;border:1px solid var(--line);border-radius:999px}
-  .runnerCard{grid-template-columns:1fr}
+  .runnerCard{grid-template-columns:minmax(0,1fr)}
   .runnerSide{border-left:none;border-top:1px solid var(--line);display:flex;gap:1.5rem;flex-wrap:wrap}
   h1{font-size:1.6rem}
 }
 @media print{header.site,footer.site,.noprint{display:none}body{background:#fff}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
-/* KaTeX math (MathJax-style rendering like the original tests) */
-.katex{font-size:1.08em}
-.prompt .katex{font-size:1.12em}
+/* MathJax math (components/MathText.tsx). The raw TeX stays hidden until it
+   is typeset; if MathJax cannot load, the TeX is shown instead. */
+.mj:not([data-done]){visibility:hidden}
+.mj-failed .mj{visibility:visible;font-family:ui-monospace,monospace;font-size:.9em}
+.mj[data-display="1"]{display:block;margin:.5rem 0;text-align:center;overflow-x:auto;overflow-y:hidden}
+.mj-error{color:var(--bad);font-family:ui-monospace,monospace;font-size:.9em}
+mjx-container[jax="SVG"]{font-size:1.06em}
+.prompt mjx-container[jax="SVG"]{font-size:1.1em}
 /* runner details */
 .small{font-size:.85rem}
 .kbd{margin-top:.8rem}
@@ -102,7 +109,6 @@ table{border-collapse:collapse;background:var(--surface)}td,th{border:1px solid 
 .feedback{border-top:1px solid var(--line);margin-top:1rem;padding-top:.6rem}
 .solution{white-space:pre-wrap}
 .promptSmall{white-space:pre-wrap;font-weight:550;margin:.4rem 0}
-.prompt .katex-display,.solution .katex-display{overflow-x:auto;overflow-y:hidden;padding:.2rem 0}
 button:disabled{opacity:.6;cursor:progress}
 .qimg{display:block;max-width:min(100%,260px);height:auto;margin:.4rem 0 1rem;background:#fff;border-radius:6px}
 .answerRow{display:flex;align-items:center;gap:.6rem}.answerRow input{flex:1}
@@ -119,6 +125,7 @@ table.bordered td,table.bordered th{border:1px solid var(--line)}
 
 /* ---- timed/youngsters/worksheet/tools port (TableQuiz, worksheet, tools, fruit pictures) ---- */
 .qimg[src*="fruitrows"]{max-width:min(100%,560px)}
+.qimg[src*="widepic"]{max-width:min(100%,560px)}
 .tqScroll{overflow-x:auto;margin:.4rem 0}
 table.tq th{background:var(--surface2);text-align:center;min-width:2.4rem}
 table.tq .tqCorner{font-size:1.2rem}
@@ -169,3 +176,34 @@ table.wide{width:100%}table.wide td:first-child,table.wide th:first-child{text-a
   .runnerMain{padding:1rem}
   .stats{flex-wrap:wrap}.stats div{flex:1 1 45%}
 }
+
+/* ---- match-pairs boards (maths online puzzles, components/PairBoard) ---- */
+.board{margin:.2rem 0 .6rem}
+.boardRows{display:grid;gap:.55rem}
+.boardRow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 1.4rem;gap:.6rem;align-items:center;padding:.45rem;border:1px solid var(--line);border-radius:8px;background:var(--surface2)}
+.boardRow.right{border-color:var(--good);box-shadow:inset 4px 0 0 var(--good)}
+.boardRow.wrong{border-color:var(--bad);box-shadow:inset 4px 0 0 var(--bad)}
+.boardArrow{color:var(--muted);font-weight:700}
+.boardMark{font-size:1.2rem;text-align:center}
+.slot{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;min-width:0}
+.slot>.ptile{flex:1}
+.ptile{display:flex;align-items:center;justify-content:center;min-height:3.2rem;min-width:0;padding:.5rem .75rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font-weight:500;text-align:center;overflow-wrap:anywhere}
+button.ptile{cursor:grab;border-color:var(--ink)}
+button.ptile:active{cursor:grabbing}
+button.ptile:hover{background:var(--surface2)}
+.ptile.sel{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent);background:var(--surface2)}
+.ptile.paired{border-style:solid;box-shadow:inset 4px 0 0 var(--accent)}
+.ptile.placed{border-color:var(--accent)}
+.ptile.placed.right{border-color:var(--good)}.ptile.placed.wrong{border-color:var(--bad)}
+.ptile.empty{border-style:dashed;border-color:var(--line);color:var(--muted);font-size:.85rem;background:transparent}
+button.ptile.empty{cursor:pointer}
+.ptile.empty.target{border-color:var(--accent);color:var(--ink)}
+.ptile img{max-width:100%;height:auto;background:#fff;border-radius:4px;pointer-events:none}
+.unpair{padding:.2rem .5rem;font-size:.85rem;line-height:1.2}
+.partner{flex-basis:100%;font-size:.9rem;display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}
+.partner img{max-width:120px;height:auto;background:#fff;border-radius:4px}
+.tray{margin-top:.9rem;padding:.6rem;border:1px dashed var(--line);border-radius:8px}
+.tray h3{margin:0 0 .45rem;font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.trayTiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5rem}
+.missed .board{margin-top:.4rem}
+@media (max-width:520px){.boardRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 1.2rem;gap:.4rem}.boardArrow{display:none}.ptile{padding:.4rem}}

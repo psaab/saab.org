@@ -32,27 +32,33 @@ app/            Next.js App Router pages
 components/
   Runner.tsx      setup → run → results → redo-missed; option groups, retries, timed mode
   FunctionGraph   SVG function plots / marked points
-  MathText        KaTeX rendering (lib/mathrender.ts): $…$, \(…\), \[…\]; \$ = literal dollar
-  special/        CustomVocab (in-browser upload), TableQuiz (fill-in tables)
+  MathText        LaTeX via MathJax 4 → SVG (lib/mathrender.ts): $…$, \(…\), \[…\]; \$ = literal dollar
+  PairBoard       maths-online puzzle board (drag or click-to-pair, scored per pair)
+  special/        CustomVocab (in-browser upload, dictionary lookup), TableQuiz (fill-in tables)
   ThemeToggle     dark-mode toggle (writes the saab-theme cookie)
 lib/
   problem.ts      the Problem type every test returns
   registry.ts     id → TestDef, collected from lib/tests/*
   tests/          TestDefs by area: drills/ (MathDrills ports), timed, youngsters,
-                  suites (original banks), banks (vocab, DMV), moe (maths online)
+                  suites (original banks), banks (vocab, DMV), moe (maths online),
+                  elementary/ (the one-topic elementary drills)
+  suite.ts        the generic bank-test framework: kinds of sources, random or in-order serving, answer modes
   legacy.ts       Problems from data/banks/* (original templates, pre-run offline)
   banks.ts        vocabulary / DMV problem builders over data/*.json (lazy-loaded)
-  grade.ts        grading for every answer style; poly.ts parses typed polynomials
+  grade.ts        grading for every answer style, score() for partial credit; poly.ts parses typed polynomials
   catalog.ts      home directory metadata (NO bank data — keep it light)
   rng.ts          mulberry32 seeded RNG, sampling without repeats, fraction helpers
 data/
   banks/          original template output: <suite>/<kind>.json, mathcounts*.json, moe.json
   dmv.json, vocab-*.json
 public/banks/     pictures referenced by bank problems (copied from the legacy tree)
+public/dict/      the original's lookup dictionary (Webster 1913) by first letter
+public/mathjax/   MathJax, copied from node_modules at build time (git-ignored)
 scripts/
   import-banks.py runs the original Perl templates (scripts/legacy/*-harness.pl) and the
-                  maths-online data scripts (moe-extract.js); sanitizes; KaTeX-checks
+                  maths-online data scripts (moe-extract.js); sanitizes; MathJax-checks
   import-data.py  vocabulary and DMV
+  copy-mathjax.mjs  self-hosts MathJax into public/mathjax (runs before dev/build/start)
 docs/AUDIT.md     audit of every original CGI (details in docs/audit/)
 tests/            node --test (compiled via tsconfig.test.json)
 saab/             LEGACY Perl tree (39 GB) — git-ignored, read-only reference
@@ -68,7 +74,8 @@ npx tsc --noEmit       # typecheck — must be clean
 npm run build          # production build — must pass
 npm run start -- -p 3100
 python3 scripts/import-banks.py [bank]   # regenerate data/banks from ./saab (bank: calculus, hsm, …)
-python3 scripts/import-data.py           # regenerate vocabulary + DMV
+python3 scripts/import-data.py           # regenerate vocabulary, DMV, dictionary
+                                         # (needs wfrench/wspanish/wngerman word lists: DICT_DIR)
 ```
 
 Verify browser behavior with the headless Chrome container on this box
@@ -76,7 +83,8 @@ Verify browser behavior with the headless Chrome container on this box
 docker gateway `http://172.18.0.1:3100/...` (the app's host port), drive
 setup → start → answer → check, and assert grading feedback:
 `node scripts/browser-sweep.mjs http://172.18.0.1:3100 <ids,comma> <outdir>`
-reports KaTeX errors, broken images and console errors per test, and saves
+reports MathJax errors (or math left untypeset), broken images, failed
+requests and console errors per test, and saves
 screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
 
 ## Rules that matter here
@@ -95,18 +103,35 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   (needs ./saab and /usr/bin/perl) and rewrites `data/banks/` and
   `public/banks/`. Fix content problems in the importer (sanitizer, markup
   conversion, drop lists), not by editing the JSON. It prints templates it
-  dropped (broken in the original, or math KaTeX can't parse).
+  dropped (broken in the original, or math MathJax can't parse).
 - **Everything is seeded.** Every test's `gen(seed, n, opts)` must be
   deterministic (same link = same problems) and must not repeat a question
   within a test while the bank has others (`sampleIdx`). New tests return
   `Problem` (see lib/problem.ts) and are covered by `npm test`, which grades
   the right answer for every option combination and many seeds.
-- **Math is KaTeX.** Hand-written problems use `$…$` (write currency as
-  `\\$`); imported banks are sanitized HTML with `\(…\)` math
-  (`Problem.html`). New graphs are SVG (FunctionGraph); the original
-  pre-rendered pictures are only used for imported problems.
+- **Math is LaTeX, rendered by MathJax 4** (TeX → SVG, like the original's
+  MathJax 2). Write real LaTeX for math — `\frac`, `\int`, `\sqrt`,
+  exponents (doubled backslashes inside TS strings) — never `3/4` or `x^2`
+  as plain text in prompts or solutions (typed-answer formats like "7/4"
+  are the exception). Hand-written problems
+  use `$…$` (write currency as `\\$`); imported banks are sanitized HTML
+  with `\(…\)` math (`Problem.html`). MathJax is self-hosted:
+  `scripts/copy-mathjax.mjs` copies it from node_modules into
+  `public/mathjax/` (git-ignored) before dev/build/start — no CDN, the CSP
+  stays `'self'`. `npm test` parses every test's formulas with MathJax.
+  New graphs are SVG (FunctionGraph); the original pre-rendered pictures
+  are only used for imported problems.
+- **Bank-backed tests are configuration.** A test over imported templates
+  is `suite({ id, title, kinds: [kind(label, bank(...))], answers, inOrder })`
+  from lib/suite.ts — the original's one engine (mc.cgi and its clones
+  calculus/hsm/actuarial/forab.cgi). Sources: `bank(name, {ids, hints,
+  filter})`, `refs(index, key)` for ordered reference lists, `union`, and
+  `generator(size, make)` for ported generators. Don't hand-roll serving:
+  `serveRandom` never repeats a template until the kind is used up, and
+  `serveInOrder` gives "Problems 11–20". New option groups go at the end
+  (the Runner fills missing values of older links with defaults).
 - **Kind selectors are parity, not decoration.** The original suites have
-  exact kind lists (calculus 13, HSM 4, actuarial 5 exams, MATHCOUNTS 9,
+  exact kind lists (calculus 13, HSM 4, actuarial 5 exams, MATHCOUNTS 9, forab 14,
   vocab blocks-of-30, DMV 10/20/30/40). They are `options` on the TestDefs.
 - **No accounts/server state.** Tests run fully client-side; custom vocab
   files are parsed in the browser (1 MB cap, never uploaded); progress is

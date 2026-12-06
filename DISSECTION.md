@@ -56,8 +56,8 @@ hints that reveal part of the answer, and sequential template cycling.
 - **Modern replacement:** problems imported from the original banks keep
   their pre-rendered pictures (only the ~1,100 referenced files, copied to
   `public/banks/`); new graphs are client-side SVG
-  ([FunctionGraph](components/FunctionGraph.tsx)); math is KaTeX (the
-  original used MathJax 2.7.2). Measured image use: 17% of calculus
+  ([FunctionGraph](components/FunctionGraph.tsx)); math is LaTeX rendered by MathJax 4
+  (the original used MathJax 2.7.2). Measured image use: 17% of calculus
   prompts (not 7%), 39% of HSM slots, ~0% of actuarial.
 
 ## How the replacement uses this

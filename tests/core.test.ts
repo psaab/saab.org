@@ -10,6 +10,7 @@ import { renderMath, renderHtmlMath } from "../lib/mathrender.js";
 import { vocabTest, dmvTest, VOCAB_META, DMV_SOURCE, type DmvQ } from "../lib/banks.js";
 import { toProblem, fromBank, plainText, registerBank, type BankItem } from "../lib/legacy.js";
 import type { Problem } from "../lib/problem.js";
+import { rightInput } from "./helpers.js";
 
 const json = (f: string) => JSON.parse(readFileSync(f, "utf8"));
 const fsLoad = (f: string) => async () => ({ default: json(f) });
@@ -20,16 +21,6 @@ DMV_SOURCE.load = fsLoad("data/dmv.json");
 for (const b of ["mathcounts", "mathcounts157", "moe"]) registerBank(b, fsLoad(`data/banks/${b}.json`), true);
 const ENGINE_BANKS = ["calculus", "actuarial", "hsm", "elementary"].flatMap((s) => readdirSync(`data/banks/${s}`).map((f) => `${s}/${f.replace(/\.json$/, "")}`));
 for (const b of ENGINE_BANKS) registerBank(b, fsLoad(`data/banks/${b}.json`), true);
-
-// The input that a student who knows the answer would give.
-export function rightInput(p: Problem) {
-  if (p.answerIndices) return { checked: p.answerIndices };
-  if (p.choices) return { picked: p.answerIndex };
-  if (p.fields) return { fields: p.fields.map((f) => String(f.answer)) };
-  if (p.accept?.length) return { input: p.accept[0] };
-  const label = plainText(rightAnswer(p));
-  return { input: p.answer !== undefined && !p.check ? String(p.answer) : label };
-}
 
 test("parseAnswer", () => {
   assert.equal(parseAnswer("1 1/2"), 1.5); assert.equal(parseAnswer("-1 1/2"), -1.5);
@@ -60,14 +51,16 @@ test("grading", () => {
   assert.ok(grade(f, { fields: ["2", "-1"] })); assert.ok(!grade(f, { fields: ["2", "1"] }));
 });
 
-test("math rendering: currency stays text, math renders, HTML is escaped", () => {
+test("math rendering: currency stays text, math becomes MathJax placeholders, HTML is escaped", () => {
   const a = renderMath("A price rises from \\$50 to \\$60.");
-  assert.ok(a.includes("$50 to $60") && !a.includes("katex"), a);
-  assert.ok(renderMath("$x^2$").includes("katex"));
-  assert.ok(renderMath("\\(x^2\\) and \\[y\\]").includes("katex-display"));
+  assert.ok(a.includes("$50 to $60") && !a.includes("class=\"mj\""), a);
+  assert.equal(renderMath("$x^2$"), '<span class="mj" data-display="0">x^2</span>');
+  assert.equal(renderMath("\\(\\frac{1}{2}\\) and \\[\\int_0^1 x\\,dx\\]"),
+    '<span class="mj" data-display="0">\\frac{1}{2}</span> and <span class="mj" data-display="1">\\int_0^1 x\\,dx</span>');
+  assert.equal(renderMath("$a<b$"), '<span class="mj" data-display="0">a&lt;b</span>');
   assert.ok(!renderMath("<img src=x onerror=alert(1)>").includes("<img"));
   const h = renderHtmlMath("<b>Find</b> \\(x &lt; 3\\)");
-  assert.ok(h.startsWith("<b>Find</b>") && h.includes("katex") && !h.includes("&amp;lt;"));
+  assert.equal(h, '<b>Find</b> <span class="mj" data-display="0">x &lt; 3</span>');
 });
 
 test("sampleIdx never repeats until the bank is used up", () => {
@@ -103,9 +96,10 @@ test("DMV: no repeats in a 40-question test, 3 choices, sign pictures exist", ()
 
 test("legacy banks: every stored variant is a valid problem in both modes", () => {
   assert.ok(ENGINE_BANKS.length >= 30);
-  for (const b of ["mathcounts", "mathcounts157", ...ENGINE_BANKS]) {
+  // forabindex is a list of references (tests/suite.test.ts checks it); decimals has one template.
+  for (const b of ["mathcounts", "mathcounts157", ...ENGINE_BANKS.filter((x) => !x.endsWith("/forabindex"))]) {
     const items = json(`data/banks/${b}.json`) as BankItem[];
-    assert.ok(items.length >= 4, b);
+    assert.ok(items.length >= (b === "elementary/decimals" ? 1 : 4), b);
     for (const it of items) for (let k = 0; k < it.v.length; k++) {
       const one = { ...it, v: [it.v[k]] };
       for (const mode of ["mc", "typed"] as const) {
@@ -116,7 +110,7 @@ test("legacy banks: every stored variant is a valid problem in both modes", () =
       }
       for (const m of it.v[k].q.matchAll(/src="([^"]+)"/g)) readFileSync("public" + m[1]);
     }
-    assert.equal(fromBank(mulberry32(1), items, 10, "mc").length, 10);
+    assert.equal(fromBank(mulberry32(1), items, 10, "mc").length, 10);  // repeats when the bank is smaller
   }
 });
 
@@ -150,4 +144,41 @@ test("every home-page entry has a runnable test, and vice versa", async () => {
   assert.equal(new Set(ids).size, ids.length, "duplicate catalog id");
   for (const id of ids) assert.ok(TESTS[id] || special.has(id), `catalog entry ${id} has no test`);
   for (const id of Object.keys(TESTS)) assert.ok(ids.includes(id), `test ${id} is not on the home page`);
+});
+
+// Every formula a test shows goes through the same path as the page
+// (renderMath / renderHtmlMath -> <span class="mj">) and must parse in
+// MathJax 4. Undefined macros are errors here (the page would draw them red).
+test("every test's math is valid LaTeX for MathJax", async () => {
+  const MathJax = await require("mathjax").init({
+    loader: { load: ["input/tex", "output/svg"] },
+    tex: { packages: { "[-]": ["noundefined"] }, formatError: (_: unknown, err: Error) => { throw err; } },
+  });
+  const { TESTS } = await import("../lib/registry.js");
+  const SPAN = /<span class="mj" data-display="([01])">([\s\S]*?)<\/span>/g;
+  const unesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  const seen = new Map<string, string | null>(), bad: string[] = [];
+  let formulas = 0;
+  for (const t of Object.values(TESTS)) {
+    const combos: number[][] = [[]];
+    for (const g of t.options ?? []) combos.splice(0, combos.length, ...combos.flatMap((c) => g.choices.slice(0, 12).map((_, i) => [...c, i])));
+    for (const o of combos.slice(0, 40)) for (const seed of [1, 2]) {
+      for (const p of await t.gen(seed, Math.max(...(t.counts ?? [10])), o)) {
+        const texts = [p.prompt, p.solution, p.hint, p.answerLabel, ...(p.choices ?? []), ...(p.fields ?? []).map((f) => f.label)];
+        for (const s of texts) {
+          if (!s) continue;
+          for (const m of (p.html ? renderHtmlMath(s) : renderMath(s)).matchAll(SPAN)) {
+            const key = m[1] + unesc(m[2]);
+            if (!seen.has(key)) {
+              formulas++;
+              try { await MathJax.tex2svgPromise(unesc(m[2]), { display: m[1] === "1" }); seen.set(key, null); }
+              catch (e) { seen.set(key, (e as Error).message); bad.push(`${t.id}: ${(e as Error).message} in ${unesc(m[2]).slice(0, 100)}`); }
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.ok(formulas > 1000, `only ${formulas} formulas checked`);
+  assert.deepEqual([...new Set(bad)].slice(0, 20), []);
 });

@@ -4,7 +4,7 @@
 
 Free online tests and math drills, rebuilt from the original Perl/CGI site
 (1999–2026, Elias Saab) as a modern Next.js + TypeScript app. The problems
-*are* the originals: about 5,600 of the site's Perl problem templates are
+*are* the originals: about 5,700 of the site's Perl problem templates are
 run offline and shipped as banks, and the MathDrills are faithful ports —
 with none of the legacy risks: no server code at all, no answers in hidden
 fields/cookies, no shell calls, no uploads.

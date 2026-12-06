@@ -160,9 +160,28 @@ fill-in tables, step-by-step fraction calculator). The Runner gained option
 groups, multi-answer and multi-field questions, retries with hints, typed
 answers, shareable `?seed=&o=&n=` links and keyboard control.
 
+Math rendering went back to MathJax (version 4, self-hosted, TeX → SVG)
+after a period on KaTeX: the original pages were written for MathJax 2, so
+`eqnarray`, `align` and the other environments render natively again, and
+ten actuarial templates that KaTeX rejected are back. Every formula a test
+can show is parsed by MathJax in `npm test`.
+
+A cleanup pass then took on what remained. The importer repairs the
+templates' own markup — function names and English typed straight into
+math (`sin x`, `x = 3 and y = 4`, now `\sin x` and `\text{ and }`), `->`
+for arrows, TeX left outside math, `tabular` layout tables, reversed
+delimiters and typos — with general rules and a commented per-template
+patch table, so every template is served except 8 empty placeholders, and
+imports are reproducible (Perl's hash order is pinned). The vocabulary
+lists got their accents back from the Debian word lists, uploaded word
+lists are looked up in the original's Webster dictionary again, the
+maths-online puzzles became real drag-or-click boards scored per pair
+(partial credit also restores the factor drill's per-factor scoring), and
+the sixteen orphaned elementary one-topic drills became tests of their own.
+
 ## Where things stand
 
-The site now serves the original problems: about 5,600 templates across
+The site now serves the original problems: about 5,700 templates across
 the suites plus every maths-online item, with the original drills ported
 faithfully. Remaining gaps are listed at the end of
 [docs/AUDIT.md](docs/AUDIT.md).

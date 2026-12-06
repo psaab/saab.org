@@ -3,7 +3,8 @@
 import type { Problem } from "./problem";
 import { parseAnswer } from "./rng";
 
-export type Given = { input?: string; picked?: number | null; checked?: number[]; fields?: string[] };
+// pairs[i]: the right tile the student put with left tile i (boards).
+export type Given = { input?: string; picked?: number | null; checked?: number[]; fields?: string[]; pairs?: (number | null)[] };
 
 // Canonical form for text answers: case, spaces, unicode minus, "*" and
 // redundant leading "+" don't matter: "(X + 2)(x−3)" == "(x+2)(x-3)".
@@ -15,7 +16,30 @@ const near = (input: string, answer: number, tol = 0.01) => {
   return v !== null && Math.abs(v - answer) <= tol + 1e-9;
 };
 
+// Which board pairs are right (by tile content, so identical tiles are interchangeable).
+export function boardMarks(p: Problem, g: Given): boolean[] {
+  const b = p.board!;
+  return b.left.map((_, i) => {
+    const j = g.pairs?.[i];
+    return j != null && j >= 0 && j < b.right.length && b.right[j].trim() === b.right[b.match[i]].trim();
+  });
+}
+
+// Score in [0, 1]: fraction of board pairs right; for creditByTries, a right
+// answer after `tries - 1` wrong tries scores (p.tries - wrong) / p.tries;
+// otherwise 1 or 0. `tries` counts attempts including the graded one.
+export function score(p: Problem, g: Given, tries = 1): number {
+  if (p.board) { const m = boardMarks(p, g); return m.length ? m.filter(Boolean).length / m.length : 0; }
+  if (!grade(p, g)) return 0;
+  if (p.creditByTries && p.tries && p.tries > 1) return Math.max(0, p.tries - (tries - 1)) / p.tries;
+  return 1;
+}
+
+// Scores as people read them: 7.5, 2.67, 10.
+export const fmtScore = (x: number) => String(Math.round(x * 100) / 100);
+
 export function grade(p: Problem, g: Given): boolean {
+  if (p.board) return boardMarks(p, g).every(Boolean);
   if (p.answerIndices) {
     const a = [...(g.checked ?? [])].sort((x, y) => x - y), b = [...p.answerIndices].sort((x, y) => x - y);
     return a.length === b.length && a.every((v, i) => v === b[i]);
@@ -28,7 +52,11 @@ export function grade(p: Problem, g: Given): boolean {
   return p.answer !== undefined && near(input, p.answer, p.tolerance ?? 0.01);
 }
 
+const boardList = (b: NonNullable<Problem["board"]>, pairs: (number | null | undefined)[]) =>
+  b.left.map((l, i) => `${l} ↔ ${pairs[i] == null ? "?" : b.right[pairs[i]!]}`).join("<br>");
+
 export function rightAnswer(p: Problem): string {
+  if (p.board) return boardList(p.board, p.board.match);
   if (p.answerIndices) return p.answerIndices.map((i) => p.choices![i]).join("; ");
   if (p.choices) return p.choices[p.answerIndex ?? 0];
   if (p.answerLabel) return p.answerLabel;
@@ -37,6 +65,7 @@ export function rightAnswer(p: Problem): string {
 }
 
 export function givenAnswer(p: Problem, g: Given): string {
+  if (p.board) return boardList(p.board, p.board.left.map((_, i) => g.pairs?.[i]));
   if (p.answerIndices) return (g.checked ?? []).map((i) => p.choices![i]).join("; ") || "(nothing)";
   if (p.choices) return g.picked == null ? "(nothing)" : p.choices[g.picked];
   if (p.fields) return p.fields.map((f, i) => `${f.label} = ${g.fields?.[i]?.trim() || "?"}`).join(", ");
@@ -45,6 +74,7 @@ export function givenAnswer(p: Problem, g: Given): string {
 
 // Has the student entered enough to be graded?
 export function answered(p: Problem, g: Given): boolean {
+  if (p.board) return p.board.left.every((_, i) => g.pairs?.[i] != null);
   if (p.answerIndices) return (g.checked ?? []).length > 0;
   if (p.choices) return g.picked != null;
   if (p.fields) return p.fields.every((_, i) => (g.fields?.[i] ?? "").trim() !== "");

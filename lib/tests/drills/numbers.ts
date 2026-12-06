@@ -40,7 +40,7 @@ export const PRIMEF_TEST = def({
       check: primeFactorCheck(n),
       answerLabel: pfText(m),
       placeholder: "e.g. 2^2 3 5^2",
-      hint: `Part of your answer is: ${top[1] > 1 ? `${top[0]}^${top[1]}` : top[0]}`,
+      hint: `Part of your answer is $${top[1] > 1 ? `${top[0]}^{${top[1]}}` : top[0]}$ (typed ${top[1] > 1 ? `${top[0]}^${top[1]}` : top[0]}).`,
       solution: `Divide by primes, smallest first: $${divisionSteps(n)}$. So $${n} = ${pfTex(m)}$, entered as ${pfText(m)}.`,
     };
   }),
@@ -56,7 +56,7 @@ function lcmgcdProblem(r: Rng, lev: number, isLcm: boolean): Problem {
   return {
     prompt: isLcm ? `Find the lowest common multiple of ${a} and ${b}.` : `Find the greatest common divisor of ${a} and ${b}.`,
     answer: ans, tolerance: 0,
-    hint: `The prime factorization of ${a} is ${pfText(fa)}. The prime factorization of ${b} is ${pfText(fb)}.`,
+    hint: `The prime factorizations are $${a} = ${pfTex(fa)}$ and $${b} = ${pfTex(fb)}$.`,
     solution: `$${a} = ${pfTex(fa)}$ and $${b} = ${pfTex(fb)}$. The ${isLcm ? "LCM takes every prime with its highest" : "GCD takes the common primes with their lowest"} exponent: $${res} = ${ans}$.`,
   };
 }

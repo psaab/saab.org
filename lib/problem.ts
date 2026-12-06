@@ -22,4 +22,11 @@ export interface Problem {
   answerLabel?: string;    // how to show the right answer (default: the number / first accepted)
   tries?: number;          // attempts allowed before the answer is revealed (default 1)
   onWrong?: (attempt: number) => { hint?: string; prefill?: string }; // help after the n-th wrong try
+  // Partial credit for retries: a right answer after k wrong tries scores
+  // (tries - k) / tries (the factor drill: one factor is handed over per wrong try).
+  creditByTries?: boolean;
+  // A match-pairs board (maths online puzzles): pair every left tile with a
+  // right tile. match[i] is the index in `right` of left i's partner. Scored
+  // as the fraction of pairs right; tiles whose text is identical are interchangeable.
+  board?: { left: string[]; right: string[]; match: number[] };
 }

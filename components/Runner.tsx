@@ -5,15 +5,18 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Problem } from "@/lib/problem";
-import { grade, rightAnswer, givenAnswer, answered, type Given } from "@/lib/grade";
+import { grade, score, fmtScore, boardMarks, rightAnswer, givenAnswer, answered, type Given } from "@/lib/grade";
 import { saveResult } from "@/lib/progress";
 import type { OptionGroup } from "@/lib/tests/types";
 import MathText from "@/components/MathText";
 import FunctionGraph from "@/components/FunctionGraph";
+import PairBoard, { type Pairs } from "@/components/PairBoard";
 
 // opts[i] is the chosen index in options[i].choices.
 export type Gen = (seed: number, count: number, opts: number[]) => Problem[] | Promise<Problem[]>;
-interface Answer { p: Problem; given: Given; ok: boolean; tries: number }
+// score: 0…1 (partial credit for boards and the factor drill); ok = full marks.
+interface Answer { p: Problem; given: Given; ok: boolean; tries: number; score: number }
+const total = (as: Answer[]) => as.reduce((s, a) => s + a.score, 0);
 const newSeed = () => Math.floor(Math.random() * 1e9);
 const TIMED_BATCH = 300; // problems pre-generated for a timed run (more than anyone answers)
 
@@ -36,9 +39,10 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
   const [fields, setFields] = useState<string[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
   const [checked, setChecked] = useState<number[]>([]);
+  const [pairs, setPairs] = useState<Pairs>([]);
   const [attempt, setAttempt] = useState(0);
   const [retryMsg, setRetryMsg] = useState("");
-  const [feedback, setFeedback] = useState<null | { ok: boolean; answer: string }>(null);
+  const [feedback, setFeedback] = useState<null | { ok: boolean; answer: string; score: number; given: Given }>(null);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const answersRef = useRef<Answer[]>([]);
   const [deadline, setDeadline] = useState(0);
@@ -56,12 +60,16 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
     const s = Number(q.get("seed")), n = Number(q.get("n"));
     setSeed(Number.isInteger(s) && s > 0 ? s : newSeed());
     const o = (q.get("o") ?? q.get("kind") ?? "").split(".").map(Number);
-    if (o.length === groups.length && o.every((v, i) => Number.isInteger(v) && v >= 0 && v < groups[i].choices.length)) setOpts(o);
+    // A link from before an option group was added has fewer values: the rest keep their defaults.
+    if (q.get("o") || q.get("kind")) {
+      if (o.length <= groups.length && o.every((v, i) => Number.isInteger(v) && v >= 0 && v < groups[i].choices.length))
+        setOpts(groups.map((g, i) => i < o.length ? o[i] : g.default ?? 0));
+    }
     if (countList.includes(n)) setCount(n);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const resetQuestion = () => { setFeedback(null); setInput(""); setFields([]); setPicked(null); setChecked([]); setAttempt(0); setRetryMsg(""); };
+  const resetQuestion = () => { setFeedback(null); setInput(""); setFields([]); setPicked(null); setChecked([]); setPairs([]); setAttempt(0); setRetryMsg(""); };
 
   const begin = (ps: Problem[], s: number, redo: boolean) => {
     if (!ps.length) { setErr("No problems were generated."); setPhase("setup"); return; }
@@ -90,7 +98,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
     const done = answersRef.current;
     if (done.length && !isRedo.current) {
       const kind = groups.map((g, i) => g.choices[runOpts.current[i]]).filter(Boolean).join(" · ") || undefined;
-      const ok = saveResult({ suite: id, title, total: done.length, correct: done.filter((a) => a.ok).length, when: Date.now(), seed: runSeed.current, kind, o: groups.length ? runOpts.current.join(".") : undefined, n: timed ? undefined : problems.length });
+      const ok = saveResult({ suite: id, title, total: done.length, correct: Math.round(total(done) * 1e4) / 1e4, when: Date.now(), seed: runSeed.current, kind, o: groups.length ? runOpts.current.join(".") : undefined, n: timed ? undefined : problems.length });
       if (!ok) setSaveWarn(true);
     }
     setPhase("done");
@@ -112,8 +120,8 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
   };
   const check = () => {
     if (!p || feedback || phase !== "run") return;
-    const given: Given = { input, picked, checked, fields };
-    if (!answered(p, given)) return;
+    const given: Given = { input, picked, checked, fields, pairs };
+    if (!answered(p, given)) { if (p.board) setRetryMsg("Pair every tile first."); return; }
     const ok = grade(p, given);
     const tries = attempt + 1;
     if (!ok && tries < (p.tries ?? 1) && !timed) { // another go, with more help
@@ -124,9 +132,11 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
       setTimeout(() => inputRef.current?.focus(), 0);
       return;
     }
-    answersRef.current = [...answersRef.current, { p, given, ok, tries }]; setAnswers(answersRef.current);
+    const sc = score(p, given, tries);
+    answersRef.current = [...answersRef.current, { p, given, ok: ok && sc >= 1, tries, score: sc }]; setAnswers(answersRef.current);
     if (timed) { advance(); return; } // timed: no pause, straight to the next one
-    setFeedback({ ok, answer: rightAnswer(p) });
+    setRetryMsg("");
+    setFeedback({ ok: ok && sc >= 1, answer: rightAnswer(p), score: sc, given });
   };
 
   // Keyboard: A–E picks a choice, Enter checks / goes to the next problem.
@@ -134,6 +144,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
     if (phase !== "run") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof Element && e.target.closest(".board")) return; // Enter/Space on a board tile picks it
       if (p?.choices && !feedback) {
         const i = e.key.toUpperCase().charCodeAt(0) - 65;
         if (e.key.length === 1 && i >= 0 && i < p.choices.length) {
@@ -166,12 +177,13 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
       </div></main>);
 
   if (phase === "done") {
-    const right = answers.filter((a) => a.ok).length, missed = answers.filter((a) => !a.ok);
+    const right = total(answers), missed = answers.filter((a) => !a.ok); // partly right counts as missed
     return (
       <main className="wrap"><h1>{title} — Results</h1>
         <div className="card">
           <p className="scoreBig">{answers.length ? Math.round(right / answers.length * 100) : 0}%</p>
-          <p className="bigscore">{right} / {answers.length} correct{timed ? ` in ${timed} seconds` : ""}</p>
+          <p className="bigscore">{fmtScore(right)} / {answers.length} correct{timed ? ` in ${timed} seconds` : ""}</p>
+          {answers.some((a) => a.score > 0 && a.score < 1) && <p className="muted">Partly right problems count their share{answers.some((a) => a.p.board) ? " (the fraction of pairs right)" : " (factors you found yourself)"}; they are listed below and can be redone.</p>}
           {!timed && answers.length < problems.length && <p className="muted">You answered {answers.length} of {problems.length} problems; only answered problems are scored.</p>}
           {saveWarn && <p role="alert" className="warn">Could not save this result to browser storage (it may be full or blocked).</p>}
           <div className="row">
@@ -185,20 +197,25 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
               <div className="promptSmall"><Content p={m.p} text={m.p.prompt} /></div>
               {m.p.image && <img className="qimg" src={m.p.image} alt="Picture for this question" />}
               {m.p.graph && <FunctionGraph spec={m.p.graph} />}
-              <p><span className="bad">Your answer:</span> {m.p.choices ? <Content p={m.p} text={givenAnswer(m.p, m.given)} /> : <span className="typed">{givenAnswer(m.p, m.given)}</span>} · <span className="ok">Correct:</span> <Content p={m.p} text={rightAnswer(m.p)} /></p>
-              <div className="muted solution"><Content p={m.p} text={m.p.solution} /></div></div>))}</>}
+              {m.score > 0 && <p className="muted small">Score for this problem: {fmtScore(m.score)} of 1{m.p.creditByTries ? ` (${m.tries === 2 ? "1 factor was given as a hint" : `${m.tries - 1} factors were given as hints`})` : ""}.</p>}
+              {m.p.board
+                ? <PairBoard board={m.p.board} html={m.p.html} pairs={m.given.pairs ?? []} marks={boardMarks(m.p, m.given)} />
+                : <><p><span className="bad">Your answer:</span> {m.p.choices ? <Content p={m.p} text={givenAnswer(m.p, m.given)} /> : <span className="typed">{givenAnswer(m.p, m.given)}</span>} · <span className="ok">Correct:</span> <Content p={m.p} text={rightAnswer(m.p)} /></p>
+                  <div className="muted solution"><Content p={m.p} text={m.p.solution} /></div></>}</div>))}</>}
         </div></main>);
   }
 
   const secsLeft = timed ? Math.max(0, Math.ceil((deadline - now) / 1000)) : 0;
-  const right = answers.filter((a) => a.ok).length;
+  const right = total(answers);
   return (
     <main className="wrap"><h1>{title}</h1>
       <div className="card runnerCard"><div className="runnerMain">
         <div className="prompt">{p && <Content p={p} text={p.prompt} />}</div>
         {p?.image && <img className="qimg" src={p.image} alt="Picture for this question" />}
         {p?.graph && <FunctionGraph spec={p.graph} />}
-        {p?.choices ? <>
+        {p?.board ? <PairBoard key={idx} board={p.board} html={p.html} pairs={feedback?.given.pairs ?? pairs}
+            onChange={feedback ? undefined : (v) => { setPairs(v); setRetryMsg(""); }} marks={feedback ? boardMarks(p, feedback.given) : undefined} />
+        : p?.choices ? <>
           {p.answerIndices && <p className="muted">Select every correct answer.</p>}
           <div className="choices">{p.choices.map((c, i) => {
             const on = p.answerIndices ? checked.includes(i) : picked === i;
@@ -221,16 +238,18 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
         {retryMsg && !feedback && <p role="status" className="bad"><MathText text={retryMsg} /></p>}
         {p?.hint && !feedback && <details><summary>Hint</summary><p><Content p={p} text={p.hint} /></p></details>}
         {feedback && <div role="status" className="feedback">
-          <p className={feedback.ok ? "ok" : "bad"}>{feedback.ok ? "Correct." : <>Not quite — the answer is <Content p={p} text={feedback.answer} />.</>}</p>
-          <div className="solution"><Content p={p} text={p.solution} /></div></div>}
+          {p.board
+            ? <p className={feedback.ok ? "ok" : "bad"}>{feedback.ok ? "All pairs right." : `${Math.round(feedback.score * p.board.left.length)} of ${p.board.left.length} pairs right — the right partner is shown under each wrong pair.`}</p>
+            : <p className={feedback.ok ? "ok" : "bad"}>{feedback.ok ? "Correct." : feedback.score > 0 ? `Correct, with ${attempt === 1 ? "1 factor" : `${attempt} factors`} given as ${attempt === 1 ? "a hint" : "hints"}: score ${fmtScore(feedback.score)} of 1.` : <>Not quite — the answer is <Content p={p} text={feedback.answer} />.</>}</p>}
+          {!p.board && <div className="solution"><Content p={p} text={p.solution} /></div>}</div>}
         <div className="row">{!feedback ? <button className="primary" onClick={check}>Check answer</button>
           : <button className="primary" onClick={advance} autoFocus>{idx + 1 >= problems.length ? "See results" : "Next problem"}</button>}
           <button onClick={() => finish()}>Finish now</button></div>
-        <p className="muted small kbd">Keys: {p?.choices ? "A–E to choose, " : ""}Enter to check / continue.</p>
+        <p className="muted small kbd">Keys: {p?.board ? "Tab to a tile, Enter or Space to pick it, then its partner; " : p?.choices ? "A–E to choose, " : ""}Enter to check / continue.</p>
       </div>
         <aside className="runnerSide"><h3>Session</h3>
           <div className="stat"><strong>{timed ? answers.length + 1 : `${idx + 1} / ${problems.length}`}</strong><span>problem</span></div>
-          <div className="stat"><strong>{right}</strong><span>correct so far</span></div>
+          <div className="stat"><strong>{fmtScore(right)}</strong><span>correct so far</span></div>
           {timed ? <div className="stat"><strong>{secsLeft}s</strong><span>time left</span></div> : null}
           <div className="progress"><div style={{ width: `${timed ? (1 - secsLeft / timed) * 100 : (idx / problems.length) * 100}%` }} /></div>
         </aside>

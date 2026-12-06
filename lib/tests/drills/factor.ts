@@ -49,6 +49,7 @@ export function makeFactorProblem(r: Rng, kindIdx: number, degIdx: number, levId
     answerLabel: grouped,
     placeholder: `e.g. (${v} + 2)(${v} - 3)`,
     tries: n,
+    creditByTries: true, // as the original: n factors offered, minus one per factor handed over as a hint
     onWrong: (attempt) => ({
       hint: `You are not right. Here is a hint: ${attempt === 1 ? "the first factor is" : `the first ${attempt} factors are`} filled in for you — find the rest.`,
       prefill: each.slice(0, attempt).join(""),
@@ -61,7 +62,7 @@ export function makeFactorProblem(r: Rng, kindIdx: number, degIdx: number, levId
 export const FACTOR_TEST = def({
   id: "factor",
   title: "Factoring Polynomials",
-  intro: "Factor the polynomial into linear factors. After a wrong try you get one more correct factor filled in.",
+  intro: "Factor the polynomial into linear factors. After a wrong try you get one more correct factor filled in. Scored per factor: each factor handed to you as a hint costs its share of the problem.",
   options: [
     { label: "Kind", choices: KINDS, default: 0 },
     { label: "Degree", choices: ["Degree 2", "Degree 3", "Degree 4", "Degree 5"], default: 0 },

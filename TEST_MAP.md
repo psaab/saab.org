@@ -33,6 +33,7 @@ Status key: `OK` = page rendered with test UI · `BROKEN` = server error ·
 | Actuarial (SOA/CAS) | [actuarial.cgi](http://www.saab.org/actuarial.cgi) via [actuarial.html](http://www.saab.org/actuarial.html) | Exam P, FM, MFE, MLC, C; 1–30 problems | OK |
 | MATHCOUNTS | [mc.cgi](http://mathcounts.saab.org/mc.cgi) | Any, Probability, Geometry, Algebra, Counting, Sprint, Target, Team, CountDown; Multiple-Choice or Single-Answer; 1–15 problems | OK |
 | MATHCOUNTS one-by-one | [mathc_table.cgi](http://www.saab.org/mathdrills/mathc_table.cgi) | 157 problems, selectable start | OK |
+| Elementary math (forab) | [forab.cgi](http://www.saab.org/forab.cgi) — not linked from the homepage | Decimals, Multiples/Factors/Primes, Place Value, Geometry, Time, Fractions, Multiplication, Division, Modelling, Money, Measurement, Graphs, Any Kind (386), Test1 (282); problems by number ("Problems 1 to 10") or random count; Single-Answer test | OK — rewrite: `elementary` |
 | SAT Math practice | [sat.cgi](http://sat.saab.org/sat.cgi) | — (subdomain) | BLOCKED (403) |
 
 ## 2. Calculus topics — [calculus.cgi](http://www.saab.org/calculus.cgi)

@@ -1,8 +1,9 @@
 // maths online (University of Vienna tests mirrored on saab.org): the 28
 // original tests with their real items, extracted from the pages' data
-// scripts by scripts/import-banks.py (data/banks/moe.json). Puzzles
-// (drag a tile onto its match) become "which tile matches?" questions over
-// the same set of tiles; associations become two-way choices.
+// scripts by scripts/import-banks.py (data/banks/moe.json). Puzzles are
+// boards (drag or click a tile onto its match; scored per pair);
+// associations become two-way choices. ablerkennen (f ↔ f′) stays the
+// original GIFs: its page has no formulas, only the 102 pictures.
 import { mulberry32, shuffle, sampleIdx, pick, type Rng } from "../rng";
 import type { Problem } from "../problem";
 import type { TestDef } from "./types";
@@ -37,7 +38,7 @@ const LIST: [string, string, MoeTest["format"], number][] = [
 const INTRO: Record<MoeTest["format"], string> = {
   "mc-single": "Multiple choice: one answer is right.",
   "mc-multi": "Multiple choice: tick every correct statement — there can be several.",
-  "match-pairs": "Puzzle: find the tile that matches each one.",
+  "match-pairs": "Puzzle: pair every tile with its partner — drag it, or click one tile and then the other — then check. Each right pair scores.",
   "categorize": "Association: put each item in the right group.",
   "coords": "Read the coordinates of the marked point (halves allowed, e.g. 2.5).",
 };
@@ -55,21 +56,27 @@ function mcProblems(r: Rng, t: MoeTest, n: number): Problem[] {
   });
 }
 
+// One Problem = one puzzle board, like the original page: t.n tiles drawn from
+// the pool for the random-pool puzzles (no pair repeats across the boards of
+// one test), all tiles for the fixed ones. Right tiles are shuffled.
 function pairProblems(r: Rng, t: MoeTest, n: number): Problem[] {
-  let pairs = t.pairs!;
-  const fixedSet = pairs.length <= (t.n ?? pairs.length);
-  if (t.id === "moe-termumformen") { const v = pick(r, VARS); pairs = pairs.map((p) => ({ l: p.l.replaceAll("<i>x</i>", `<i>${v}</i>`), r: p.r.replaceAll("<i>x</i>", `<i>${v}</i>`) })); }
-  // One puzzle board = t.n tiles drawn from the pool (all of them for fixed puzzles).
-  const out: Problem[] = [];
-  while (out.length < n) {
-    const board = sampleIdx(r, pairs.length, fixedSet ? pairs.length : t.n!).map((i) => pairs[i]);
-    for (const p of shuffle(r, board)) {
-      if (out.length >= n) break;
-      const opts = shuffle(r, [p, ...shuffle(r, board.filter((b) => b !== p)).slice(0, 5)]);
-      out.push({ prompt: `Which tile matches this one?<br>${p.l}`, html: true, choices: opts.map((o) => o.r), answerIndex: opts.indexOf(p), solution: `${p.l} ↔ ${p.r}` });
+  const pool = t.pairs!, size = Math.min(t.n ?? pool.length, pool.length);
+  const fixedSet = size === pool.length;
+  const picks = fixedSet ? [] : sampleIdx(r, pool.length, n * size);
+  return Array.from({ length: n }, (_, k) => {
+    let board = fixedSet ? shuffle(r, pool) : picks.slice(k * size, (k + 1) * size).map((i) => pool[i]);
+    if (t.id === "moe-termumformen") { // the original picks a fresh variable letter for every board
+      const v = pick(r, VARS), sub = (h: string) => h.replaceAll("<i>x</i>", `<i>${v}</i>`);
+      board = board.map((p) => ({ l: sub(p.l), r: sub(p.r) }));
     }
-  }
-  return out;
+    const order = shuffle(r, board.map((_, i) => i)); // order[j] = pair shown as right tile j
+    const match = board.map((_, i) => order.indexOf(i));
+    return {
+      prompt: "Pair each tile on the left with its partner: drag a tile onto its match, or click a tile and then its partner.",
+      html: true, board: { left: board.map((p) => p.l), right: order.map((i) => board[i].r), match },
+      solution: `The pairs:<br>${board.map((p) => `${p.l} ↔ ${p.r}`).join("<br>")}`,
+    };
+  });
 }
 
 function catProblems(r: Rng, t: MoeTest, n: number): Problem[] {
@@ -93,7 +100,9 @@ export const MOE_TESTS: TestDef[] = LIST.map(([key, title, format, size]): TestD
   const id = "moe-" + key;
   return {
     id, title: `${title} — maths online`, intro: INTRO[format],
-    counts: format === "coords" || key === "erkennen" || key === "termumformen" || key === "ablerkennen" ? [5, 10, 20] : [size],
+    // Puzzles: the count is the number of boards (several only for the random-pool ones).
+    counts: format === "coords" ? [5, 10, 20] : key === "erkennen" || key === "termumformen" || key === "ablerkennen" ? [1, 2, 3, 5]
+      : format === "match-pairs" ? [1] : [size],
     gen: async (seed, n) => {
       const r = mulberry32(seed);
       if (format === "coords") return coordProblems(r, n);
