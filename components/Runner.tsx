@@ -240,7 +240,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro }
         {feedback && <div role="status" className="feedback">
           {p.board
             ? <p className={feedback.ok ? "ok" : "bad"}>{feedback.ok ? "All pairs right." : `${Math.round(feedback.score * p.board.left.length)} of ${p.board.left.length} pairs right — the right partner is shown under each wrong pair.`}</p>
-            : <p className={feedback.ok ? "ok" : "bad"}>{feedback.ok ? "Correct." : feedback.score > 0 ? `Correct, with ${attempt === 1 ? "1 factor" : `${attempt} factors`} given as ${attempt === 1 ? "a hint" : "hints"}: score ${fmtScore(feedback.score)} of 1.` : <>Not quite — the answer is <Content p={p} text={feedback.answer} />.</>}</p>}
+            : <p className={feedback.ok ? "ok" : "bad"}>{feedback.ok ? "Correct." : feedback.score > 0 ? `Correct, with ${attempt === 1 ? "1 factor" : `${attempt} factors`} given as ${attempt === 1 ? "a hint" : "hints"}: score ${fmtScore(feedback.score)} of 1.` : <>Not quite — the answer is <Content p={p} text={feedback.answer} />{/[.!?]\s*$/.test(feedback.answer.replace(/<[^>]*>/g, "")) ? "" : "."}</>}</p>}
           {!p.board && <div className="solution"><Content p={p} text={p.solution} /></div>}</div>}
         <div className="row">{!feedback ? <button className="primary" onClick={check}>Check answer</button>
           : <button className="primary" onClick={advance} autoFocus>{idx + 1 >= problems.length ? "See results" : "Next problem"}</button>}

@@ -25,11 +25,18 @@ import { EX_LENGTH } from "./extra-length";
 import { EX_CUSTOMARY } from "./extra-customary";
 import { EX_TIMETEMP } from "./extra-timetemp";
 import { EX_SHAPES } from "./extra-shapes";
+import { BOOK_A_2020 } from "./book2020a";
 
 export interface Part { name: string; chapters: Chapter[]; id: (ch: Chapter) => string; label: (ch: Chapter) => string }
+/** Book A, 2020 edition (chapters 1–6), mostly the question types below regrouped. */
 export const BOOK_A: Part = {
-  name: "Book A", chapters: [A1, A2, A3, A4, A5, A6, A7, A8, A9],
-  id: (ch) => `grade3-${ch.key}`, label: (ch) => `Book A, Chapter ${ch.key!.slice(1)}`,
+  name: "Book A", chapters: BOOK_A_2020,
+  id: (ch) => `grade3-${ch.key}`, label: (ch) => `Book A, Chapter ${ch.n}`,
+};
+/** Book A of the 2015/2018 editions (chapters 1–9, incl. long division). Ids kept from before. */
+export const BOOK_A_OLD: Part = {
+  name: "Book A, 2015/2018 edition", chapters: [A1, A2, A3, A4, A5, A6, A7, A8, A9],
+  id: (ch) => `grade3-${ch.key}`, label: (ch) => `Book A (2015/2018 ed.), Chapter ${ch.key!.slice(1)}`,
 };
 export const BOOK_B: Part = {
   name: "Book B", chapters: [CH07, CH08, CH09, CH10, CH11, CH12],
@@ -39,9 +46,11 @@ export const WORKBOOK: Part = {
   name: "More topics", chapters: [EX_MONEY, EX_LENGTH, EX_CUSTOMARY, EX_TIMETEMP, EX_SHAPES],
   id: (ch) => `grade3-${ch.key}`, label: () => "Topic",
 };
-export const GRADE3_PARTS = [BOOK_A, BOOK_B, WORKBOOK];
+export const GRADE3_PARTS = [BOOK_A, BOOK_B, WORKBOOK, BOOK_A_OLD];
 
-const all = (ch: Chapter) => ch.lessons.flatMap((l) => l.sources);
+const all = (ch: Chapter) => [...new Set(ch.lessons.flatMap((l) => l.sources))];
+// Editions share question types: count each once in reviews.
+const allOf = (chs: Chapter[]) => [...new Set(chs.flatMap(all))];
 const ANSWERS = ["original", "mc", "typed"] as const;
 
 const chapterTest = (part: Part, ch: Chapter): TestDef => suite({
@@ -58,8 +67,9 @@ export const GRADE3_TESTS: TestDef[] = [
     id: "grade3-review", title: "Grade 3 · Year Review",
     intro: "A cumulative review of third grade: the whole year, one book, or any chapter. Every kind of question comes up once before any repeats.",
     kinds: [
-      kind("The whole year", fixed(GRADE3_PARTS.flatMap((p) => p.chapters.flatMap(all)))),
-      ...GRADE3_PARTS.map((p) => kind(p === WORKBOOK ? "More topics (money, length, customary units, time and temperature, symmetry)" : `${p.name} (chapters ${p === BOOK_A ? "1–9" : "7–12"})`, fixed(p.chapters.flatMap(all)))),
+      kind("The whole year", fixed(allOf(GRADE3_PARTS.flatMap((p) => p.chapters)))),
+      ...GRADE3_PARTS.map((p) => kind(p === WORKBOOK ? "More topics (money, length, customary units, time and temperature, symmetry)"
+        : `${p.name} (chapters ${p === BOOK_A ? "1–6" : p === BOOK_B ? "7–12" : "1–9"})`, fixed(allOf(p.chapters)))),
       ...GRADE3_PARTS.flatMap((p) => p.chapters.map((ch) => kind(`${p === WORKBOOK ? ch.title : `${p.label(ch)}: ${ch.title}`}`, fixed(all(ch))))),
     ],
     answers: [...ANSWERS], counts: [10, 20, 30, 40],

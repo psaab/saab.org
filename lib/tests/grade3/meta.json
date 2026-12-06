@@ -1,8 +1,8 @@
 [
  {
-  "id": "grade3-a1",
+  "id": "grade3-2020a-1",
   "title": "Grade 3 · Book A, Chapter 1: Numbers to 10,000",
-  "intro": "How do you count, read, write, compare and order numbers to 10,000? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "intro": "How can you read, write, compare and round numbers to 10,000? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
   "counts": [
    5,
    10,
@@ -15,11 +15,12 @@
     "label": "What kind of problems?",
     "choices": [
      "Chapter test — all lessons",
-     "Lesson A1.1: Counting",
-     "Lesson A1.2: Place Value",
-     "Lesson A1.3: Comparing and Ordering Numbers",
-     "Lesson A1.4: Number Patterns",
-     "Lesson A1.C: Challenge"
+     "Lesson 1.1: Counting",
+     "Lesson 1.2: Place Value",
+     "Lesson 1.3: Comparing and Ordering Numbers",
+     "Lesson 1.4: Number Patterns",
+     "Lesson 1.5: Rounding Numbers to the Nearest Ten and Hundred",
+     "Lesson 1.C: Challenge"
     ]
    },
    {
@@ -33,9 +34,9 @@
   ]
  },
  {
-  "id": "grade3-a2",
-  "title": "Grade 3 · Book A, Chapter 2: Mental Math and Estimation",
-  "intro": "How can you add and subtract in your head, and how do you estimate? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "id": "grade3-2020a-2",
+  "title": "Grade 3 · Book A, Chapter 2: Addition Within 10,000",
+  "intro": "How do you use patterns, mental math and place value to add? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
   "counts": [
    5,
    10,
@@ -48,11 +49,12 @@
     "label": "What kind of problems?",
     "choices": [
      "Chapter test — all lessons",
-     "Lesson A2.1: Mental Addition",
-     "Lesson A2.2: Mental Subtraction",
-     "Lesson A2.3: Rounding Numbers",
-     "Lesson A2.4: Estimating Sums and Differences",
-     "Lesson A2.C: Challenge"
+     "Lesson 2.1: Addition Patterns",
+     "Lesson 2.2: Mental Addition and Estimating Sums",
+     "Lesson 2.3: Adding Fluently Within 1,000",
+     "Lesson 2.4: Adding Within 10,000",
+     "Lesson 2.5: Real-World Problems: Addition",
+     "Lesson 2.C: Challenge"
     ]
    },
    {
@@ -66,9 +68,9 @@
   ]
  },
  {
-  "id": "grade3-a3",
-  "title": "Grade 3 · Book A, Chapter 3: Addition up to 10,000",
-  "intro": "How do you add numbers up to 10,000, with and without regrouping? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "id": "grade3-2020a-3",
+  "title": "Grade 3 · Book A, Chapter 3: Subtraction Within 10,000",
+  "intro": "How do you use patterns, mental math and place value to subtract? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
   "counts": [
    5,
    10,
@@ -81,12 +83,12 @@
     "label": "What kind of problems?",
     "choices": [
      "Chapter test — all lessons",
-     "Lesson A3.1: Addition Without Regrouping",
-     "Lesson A3.2: Regrouping Ones and Tens",
-     "Lesson A3.3: Regrouping Hundreds",
-     "Lesson A3.4: Missing Digits",
-     "Lesson A3.5: Real-World Problems: Addition",
-     "Lesson A3.C: Challenge"
+     "Lesson 3.1: Subtraction Patterns",
+     "Lesson 3.2: Subtracting Fluently Within 1,000",
+     "Lesson 3.3: Mental Subtraction and Estimating Differences",
+     "Lesson 3.4: Subtracting Within 10,000",
+     "Lesson 3.5: Real-World Problems: Subtraction",
+     "Lesson 3.C: Challenge"
     ]
    },
    {
@@ -100,9 +102,9 @@
   ]
  },
  {
-  "id": "grade3-a4",
-  "title": "Grade 3 · Book A, Chapter 4: Subtraction up to 10,000",
-  "intro": "How do you subtract numbers up to 10,000, and how do you check your answer? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "id": "grade3-2020a-4",
+  "title": "Grade 3 · Book A, Chapter 4: Multiplication Tables of 6, 7, 8, 9, 11, and 12",
+  "intro": "How can you use facts you know to find new multiplication and division facts? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
   "counts": [
    5,
    10,
@@ -115,12 +117,11 @@
     "label": "What kind of problems?",
     "choices": [
      "Chapter test — all lessons",
-     "Lesson A4.1: Subtraction Without Regrouping",
-     "Lesson A4.2: Subtraction With Regrouping",
-     "Lesson A4.3: Subtracting Across Zeros",
-     "Lesson A4.4: Checking and Missing Digits",
-     "Lesson A4.5: Real-World Problems: Subtraction",
-     "Lesson A4.C: Challenge"
+     "Lesson 4.1: Multiplying by 6 and 7",
+     "Lesson 4.2: Multiplying by 8 and 9",
+     "Lesson 4.3: Multiplying by 11 and 12",
+     "Lesson 4.4: Dividing Using Multiplication Facts",
+     "Lesson 4.C: Challenge"
     ]
    },
    {
@@ -134,73 +135,8 @@
   ]
  },
  {
-  "id": "grade3-a5",
-  "title": "Grade 3 · Book A, Chapter 5: Using Bar Models: Addition and Subtraction",
-  "intro": "How can bar models help you solve addition and subtraction problems? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
-  "counts": [
-   5,
-   10,
-   15,
-   20,
-   25
-  ],
-  "options": [
-   {
-    "label": "What kind of problems?",
-    "choices": [
-     "Chapter test — all lessons",
-     "Lesson A5.1: Part-Whole Bar Models",
-     "Lesson A5.2: Comparison Bar Models",
-     "Lesson A5.3: Two-Step Word Problems",
-     "Lesson A5.4: Reading Bar Models",
-     "Lesson A5.C: Challenge"
-    ]
-   },
-   {
-    "label": "Answer by",
-    "choices": [
-     "As in the original (typing or choosing)",
-     "Multiple choice (A–E)",
-     "Typing the answer"
-    ]
-   }
-  ]
- },
- {
-  "id": "grade3-a6",
-  "title": "Grade 3 · Book A, Chapter 6: Multiplication Tables of 6, 7, 8, and 9",
-  "intro": "How can you use facts you know to multiply and divide by 6, 7, 8 and 9? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
-  "counts": [
-   5,
-   10,
-   15,
-   20,
-   25
-  ],
-  "options": [
-   {
-    "label": "What kind of problems?",
-    "choices": [
-     "Chapter test — all lessons",
-     "Lesson A6.1: Multiplying by 6 and 7",
-     "Lesson A6.2: Multiplying by 8 and 9",
-     "Lesson A6.3: Division: Finding the Missing Number",
-     "Lesson A6.4: Challenge"
-    ]
-   },
-   {
-    "label": "Answer by",
-    "choices": [
-     "As in the original (typing or choosing)",
-     "Multiple choice (A–E)",
-     "Typing the answer"
-    ]
-   }
-  ]
- },
- {
-  "id": "grade3-a7",
-  "title": "Grade 3 · Book A, Chapter 7: Multiplication",
+  "id": "grade3-2020a-5",
+  "title": "Grade 3 · Book A, Chapter 5: Multiplication",
   "intro": "How do you multiply a 2- or 3-digit number by a 1-digit number? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
   "counts": [
    5,
@@ -214,10 +150,10 @@
     "label": "What kind of problems?",
     "choices": [
      "Chapter test — all lessons",
-     "Lesson A7.1: Multiplying Without Regrouping",
-     "Lesson A7.2: Multiplying With Regrouping in Ones and Tens",
-     "Lesson A7.3: Multiplying 3-Digit Numbers With Regrouping",
-     "Lesson A7.4: Challenge"
+     "Lesson 5.1: Multiplying Without Regrouping",
+     "Lesson 5.2: Multiplying With Regrouping",
+     "Lesson 5.3: Multiplying 3-Digit Numbers",
+     "Lesson 5.C: Challenge"
     ]
    },
    {
@@ -231,9 +167,9 @@
   ]
  },
  {
-  "id": "grade3-a8",
-  "title": "Grade 3 · Book A, Chapter 8: Division",
-  "intro": "How do you divide, and what do you do with a remainder? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "id": "grade3-2020a-6",
+  "title": "Grade 3 · Book A, Chapter 6: Using Bar Models: The Four Operations",
+  "intro": "How can bar models help you solve real-world problems? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
   "counts": [
    5,
    10,
@@ -246,43 +182,10 @@
     "label": "What kind of problems?",
     "choices": [
      "Chapter test — all lessons",
-     "Lesson A8.1: Odd and Even Numbers",
-     "Lesson A8.2: Division With Remainders",
-     "Lesson A8.3: Dividing 2- and 3-Digit Numbers",
-     "Lesson A8.4: Real-World Problems: Division",
-     "Lesson A8.5: Challenge"
-    ]
-   },
-   {
-    "label": "Answer by",
-    "choices": [
-     "As in the original (typing or choosing)",
-     "Multiple choice (A–E)",
-     "Typing the answer"
-    ]
-   }
-  ]
- },
- {
-  "id": "grade3-a9",
-  "title": "Grade 3 · Book A, Chapter 9: Using Bar Models: Multiplication and Division",
-  "intro": "How can bar models help you solve multiplication and division problems? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
-  "counts": [
-   5,
-   10,
-   15,
-   20,
-   25
-  ],
-  "options": [
-   {
-    "label": "What kind of problems?",
-    "choices": [
-     "Chapter test — all lessons",
-     "Lesson A9.1: Equal Units: Multiplying and Dividing",
-     "Lesson A9.2: Comparing: Times as Many",
-     "Lesson A9.3: Two-Step Word Problems",
-     "Lesson A9.4: Challenge"
+     "Lesson 6.1: Bar Models: Addition and Subtraction",
+     "Lesson 6.2: Bar Models: Multiplication and Division",
+     "Lesson 6.3: Real-World Problems: Four Operations",
+     "Lesson 6.C: Challenge"
     ]
    },
    {
@@ -646,6 +549,302 @@
   ]
  },
  {
+  "id": "grade3-a1",
+  "title": "Grade 3 · Book A (2015/2018 ed.), Chapter 1: Numbers to 10,000",
+  "intro": "How do you count, read, write, compare and order numbers to 10,000? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A1.1: Counting",
+     "Lesson A1.2: Place Value",
+     "Lesson A1.3: Comparing and Ordering Numbers",
+     "Lesson A1.4: Number Patterns",
+     "Lesson A1.C: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a2",
+  "title": "Grade 3 · Book A (2015/2018 ed.), Chapter 2: Mental Math and Estimation",
+  "intro": "How can you add and subtract in your head, and how do you estimate? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A2.1: Mental Addition",
+     "Lesson A2.2: Mental Subtraction",
+     "Lesson A2.3: Rounding Numbers",
+     "Lesson A2.4: Estimating Sums and Differences",
+     "Lesson A2.C: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a3",
+  "title": "Grade 3 · Book A (2015/2018 ed.), Chapter 3: Addition up to 10,000",
+  "intro": "How do you add numbers up to 10,000, with and without regrouping? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A3.1: Addition Without Regrouping",
+     "Lesson A3.2: Regrouping Ones and Tens",
+     "Lesson A3.3: Regrouping Hundreds",
+     "Lesson A3.4: Missing Digits",
+     "Lesson A3.5: Real-World Problems: Addition",
+     "Lesson A3.C: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a4",
+  "title": "Grade 3 · Book A (2015/2018 ed.), Chapter 4: Subtraction up to 10,000",
+  "intro": "How do you subtract numbers up to 10,000, and how do you check your answer? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A4.1: Subtraction Without Regrouping",
+     "Lesson A4.2: Subtraction With Regrouping",
+     "Lesson A4.3: Subtracting Across Zeros",
+     "Lesson A4.4: Checking and Missing Digits",
+     "Lesson A4.5: Real-World Problems: Subtraction",
+     "Lesson A4.C: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a5",
+  "title": "Grade 3 · Book A (2015/2018 ed.), Chapter 5: Using Bar Models: Addition and Subtraction",
+  "intro": "How can bar models help you solve addition and subtraction problems? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A5.1: Part-Whole Bar Models",
+     "Lesson A5.2: Comparison Bar Models",
+     "Lesson A5.3: Two-Step Word Problems",
+     "Lesson A5.4: Reading Bar Models",
+     "Lesson A5.C: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a6",
+  "title": "Grade 3 · Book A (2015/2018 ed.), Chapter 6: Multiplication Tables of 6, 7, 8, and 9",
+  "intro": "How can you use facts you know to multiply and divide by 6, 7, 8 and 9? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A6.1: Multiplying by 6 and 7",
+     "Lesson A6.2: Multiplying by 8 and 9",
+     "Lesson A6.3: Division: Finding the Missing Number",
+     "Lesson A6.4: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a7",
+  "title": "Grade 3 · Book A (2015/2018 ed.), Chapter 7: Multiplication",
+  "intro": "How do you multiply a 2- or 3-digit number by a 1-digit number? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A7.1: Multiplying Without Regrouping",
+     "Lesson A7.2: Multiplying With Regrouping in Ones and Tens",
+     "Lesson A7.3: Multiplying 3-Digit Numbers With Regrouping",
+     "Lesson A7.4: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a8",
+  "title": "Grade 3 · Book A (2015/2018 ed.), Chapter 8: Division",
+  "intro": "How do you divide, and what do you do with a remainder? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A8.1: Odd and Even Numbers",
+     "Lesson A8.2: Division With Remainders",
+     "Lesson A8.3: Dividing 2- and 3-Digit Numbers",
+     "Lesson A8.4: Real-World Problems: Division",
+     "Lesson A8.5: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "grade3-a9",
+  "title": "Grade 3 · Book A (2015/2018 ed.), Chapter 9: Using Bar Models: Multiplication and Division",
+  "intro": "How can bar models help you solve multiplication and division problems? Take the chapter test (every lesson mixed, each kind of question once before any repeats) or practise one lesson. Every problem has fresh numbers, a hint and a worked solution.",
+  "counts": [
+   5,
+   10,
+   15,
+   20,
+   25
+  ],
+  "options": [
+   {
+    "label": "What kind of problems?",
+    "choices": [
+     "Chapter test — all lessons",
+     "Lesson A9.1: Equal Units: Multiplying and Dividing",
+     "Lesson A9.2: Comparing: Times as Many",
+     "Lesson A9.3: Two-Step Word Problems",
+     "Lesson A9.4: Challenge"
+    ]
+   },
+   {
+    "label": "Answer by",
+    "choices": [
+     "As in the original (typing or choosing)",
+     "Multiple choice (A–E)",
+     "Typing the answer"
+    ]
+   }
+  ]
+ },
+ {
   "id": "grade3-review",
   "title": "Grade 3 · Year Review",
   "intro": "A cumulative review of third grade: the whole year, one book, or any chapter. Every kind of question comes up once before any repeats.",
@@ -660,18 +859,16 @@
     "label": "What kind of problems?",
     "choices": [
      "The whole year",
-     "Book A (chapters 1–9)",
+     "Book A (chapters 1–6)",
      "Book B (chapters 7–12)",
      "More topics (money, length, customary units, time and temperature, symmetry)",
+     "Book A, 2015/2018 edition (chapters 1–9)",
      "Book A, Chapter 1: Numbers to 10,000",
-     "Book A, Chapter 2: Mental Math and Estimation",
-     "Book A, Chapter 3: Addition up to 10,000",
-     "Book A, Chapter 4: Subtraction up to 10,000",
-     "Book A, Chapter 5: Using Bar Models: Addition and Subtraction",
-     "Book A, Chapter 6: Multiplication Tables of 6, 7, 8, and 9",
-     "Book A, Chapter 7: Multiplication",
-     "Book A, Chapter 8: Division",
-     "Book A, Chapter 9: Using Bar Models: Multiplication and Division",
+     "Book A, Chapter 2: Addition Within 10,000",
+     "Book A, Chapter 3: Subtraction Within 10,000",
+     "Book A, Chapter 4: Multiplication Tables of 6, 7, 8, 9, 11, and 12",
+     "Book A, Chapter 5: Multiplication",
+     "Book A, Chapter 6: Using Bar Models: The Four Operations",
      "Book B, Chapter 7: Fractions",
      "Book B, Chapter 8: Measurement",
      "Book B, Chapter 9: Area and Perimeter",
@@ -682,7 +879,16 @@
      "Metric Length and Measurement Problems",
      "Customary Length, Weight and Capacity",
      "Adding and Subtracting Time; Temperature",
-     "Congruent Figures and Symmetry"
+     "Congruent Figures and Symmetry",
+     "Book A (2015/2018 ed.), Chapter 1: Numbers to 10,000",
+     "Book A (2015/2018 ed.), Chapter 2: Mental Math and Estimation",
+     "Book A (2015/2018 ed.), Chapter 3: Addition up to 10,000",
+     "Book A (2015/2018 ed.), Chapter 4: Subtraction up to 10,000",
+     "Book A (2015/2018 ed.), Chapter 5: Using Bar Models: Addition and Subtraction",
+     "Book A (2015/2018 ed.), Chapter 6: Multiplication Tables of 6, 7, 8, and 9",
+     "Book A (2015/2018 ed.), Chapter 7: Multiplication",
+     "Book A (2015/2018 ed.), Chapter 8: Division",
+     "Book A (2015/2018 ed.), Chapter 9: Using Bar Models: Multiplication and Division"
     ]
    },
    {

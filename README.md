@@ -21,10 +21,10 @@ npm run build && npm run start
 ## What's here
 
 - **Grade 3** — a full third-grade track aligned to the Math in Focus sequence
-  (original problems, generated with pictures): Book A chapters 1–9 with
-  challenge lessons, Book B chapters 7–12, money / length / customary units /
-  time and temperature / symmetry, and a Year Review — 86 lessons, 340
-  question types. See [docs/GRADE3_PLAN.md](docs/GRADE3_PLAN.md).
+  (original problems, generated with pictures): Book A chapters 1–6 (2020
+  edition) and 1–9 (2015/2018, with challenge lessons), Book B chapters 7–12,
+  money / length / customary units / time and temperature / symmetry, and a
+  Year Review — 117 lessons, 347 question types. See [docs/GRADE3_PLAN.md](docs/GRADE3_PLAN.md).
 - **Suites** (from the original template banks, multiple choice or typed answers):
   Elementary School Math (11 topics, ~380 templates), High School (Algebra,
   Geometry, Trigonometry, Calculus Prep, ~1,800), Calculus (13 topics,
