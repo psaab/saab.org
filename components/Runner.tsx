@@ -50,15 +50,18 @@ export default function Runner({ id, title, gen, timed }: { id: string; title: s
 
   if (phase === "setup") return (
     <main className="wrap"><h1>{title}</h1>
-      <div className="card"><label>How many problems?
-        <select value={count} onChange={(e) => setCount(+e.target.value)}>{[5, 10, 15, 20, 30].map((n) => <option key={n}>{n}</option>)}</select></label>
+      <div className="card"><p className="muted" style={{ marginTop: 0 }}>Fresh problems, generated for you. Every answer comes with a worked solution, and missed problems can be redone at the end.</p>
+        <h3 style={{ margin: "0 0 .2rem" }}>How many problems?</h3>
+        <div className="segmented" role="group" aria-label="Number of problems">
+          {[5, 10, 15, 20, 30].map((n) => <button key={n} aria-pressed={count === n} onClick={() => setCount(n)}>{n}</button>)}
+        </div>
         {timed && <p className="muted">Timed: {timed} seconds, as many as you can — new problem after each answer.</p>}
         <button className="primary" onClick={() => start(gen(seed, timed ? 200 : count), seed)}>Start test</button>
         <p className="muted">Seed {seed} — same seed, same problems. <button className="link" onClick={() => setSeed(Math.floor(Math.random() * 1e9))}>New seed</button></p>
       </div></main>);
   if (phase === "done") return (
     <main className="wrap"><h1>{title} — Results</h1>
-      <div className="card"><p className="bigscore">{score} / {problems.length} correct</p>
+      <div className="card"><p className="scoreBig">{problems.length ? Math.round(score / problems.length * 100) : 0}%</p><p className="bigscore">{score} / {problems.length} correct</p>
         {saveWarn && <p role="alert" className="warn">Could not save this result to browser storage (it may be full or blocked).</p>}
         <div className="row">
           <button className="primary" onClick={() => start(gen(Math.floor(Math.random() * 1e9), timed ? 200 : count), Math.floor(Math.random() * 1e9))}>New test</button>
@@ -68,9 +71,7 @@ export default function Runner({ id, title, gen, timed }: { id: string; title: s
       </div></main>);
   return (
     <main className="wrap"><h1>{title}</h1>
-      <div className="runnerBar"><div className="meta"><span>Problem {idx + 1} of {problems.length}</span><span>Score {score}</span>{timed ? <span>{secsLeft}s left</span> : null}</div>
-        <div className="progress"><div style={{ width: `${(idx / problems.length) * 100}%` }} /></div></div>
-      <div className="card">
+      <div className="card runnerCard"><div className="runnerMain">
         <p className="prompt">{p?.prompt}</p>
         {p?.choices ? <div className="choices">{p.choices.map((c, i) => (
           <button key={i} disabled={!!feedback} className={picked === i ? "choice picked" : "choice"} onClick={() => setPicked(i)}>{String.fromCharCode(65 + i)}. {c}</button>))}</div>
@@ -80,5 +81,12 @@ export default function Runner({ id, title, gen, timed }: { id: string; title: s
         <div className="row">{!feedback ? <button className="primary" onClick={check}>Check answer</button>
           : !timed && <button className="primary" onClick={() => next()}>Next problem</button>}
           <button onClick={() => finish()}>Finish now</button></div>
+        </div>
+        <aside className="runnerSide"><h3>Session</h3>
+          <div className="stat"><strong>{idx + 1} / {problems.length}</strong><span>problem</span></div>
+          <div className="stat"><strong>{score}</strong><span>correct so far</span></div>
+          {timed ? <div className="stat"><strong>{secsLeft}s</strong><span>time left</span></div> : null}
+          <div className="progress"><div style={{ width: `${(idx / problems.length) * 100}%` }} /></div>
+        </aside>
       </div></main>);
 }
