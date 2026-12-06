@@ -39,7 +39,8 @@ redone immediately with worked solutions.
 Start with [AGENTS.md](AGENTS.md) — repo layout, commands, invariants,
 deploy, and the security rules for the legacy tree and tokens. The parity
 spec is [DISSECTION.md](DISSECTION.md); every original test and its source
-file is mapped in [TEST_MAP.md](TEST_MAP.md).
+file is mapped in [TEST_MAP.md](TEST_MAP.md); and [HISTORY.md](HISTORY.md)
+records how the site was created.
 
 ## Layout
 

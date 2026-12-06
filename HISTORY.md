@@ -1,0 +1,142 @@
+# How this website came to be
+
+A short history of the saab.org replacement, for anyone (human or model)
+wondering why the repo looks the way it does. Written December 2026,
+covering the work that produced this codebase.
+
+## 1. Mining the old site (headless Chrome)
+
+The project started with a request to map every test on
+`http://saab.org`. The box already ran a headless Chrome container
+(`headless-shell`, CDP on `127.0.0.1:9222`), so a small pure-stdlib
+Python CDP client crawled the rendered site breadth-first: **254 pages**,
+from which **61 test endpoints** were catalogued — the batch suites
+(DMV, vocab, HSM, calculus, actuarial, MATHCOUNTS), the MathDrills,
+and 28 "maths online" interactive tests, plus a 144-product paid
+catalog. That produced [TEST_MAP.md](TEST_MAP.md), the first durable
+artifact, and immediately surfaced rot: `sat.saab.org` returned 403,
+and `fc.cgi` died with a Perl error.
+
+## 2. Finding the source
+
+The owner then pointed out that the code for all of it was already on
+the box under `./saab` — **~141k files, 39 GB** — with the same path
+names as the live URLs. Every one of the 61 mapped tests was verified
+to have a same-path source file, which turned the job from "imitate a
+website" into "port a codebase" (TEST_MAP §8). The same pass found the
+root cause of the broken `fc.cgi`: it requires `mylib.cgi`, present
+locally but missing from the live server's Perl `@INC`.
+
+Reading that Perl clarified what the replacement had to fix. The old
+site is a 1999-era CGI family with shared global temp files
+(`tmp/AllQuestions` truncated and re-read across users), right answers
+in hidden fields and cookies, `system("rm -f $file")` on interpolated
+input, `eval()` on student answers in `sdv.cgi`, and plaintext teacher
+passwords in source. Pedagogically excellent, operationally unsafe —
+hence: keep the problems, replace everything else.
+
+## 3. Decisions (asked, not assumed)
+
+Three product decisions were put to the owner with a structured
+question tool and answered before scaffolding:
+
+- **Scope:** core suites first, full parity as a later phase (chosen
+  over one-shot full parity and math-drills-only).
+- **Stack:** Next.js + TypeScript (over SvelteKit and FastAPI+HTMX).
+- **Accounts:** none — anonymous with local progress (over
+  server accounts).
+
+A GitHub token in `./github-saab.token` made the empty public repo
+`github.com/psaab/saab.org` the home of the new code; the legacy tree
+and every token file were git-ignored from the first commit.
+
+## 4. First build, then full parity
+
+Phase one ported the core as **seeded generators** (mulberry32: same
+seed = same test, so tests are shareable and testable), imported the
+original banks as committed JSON (607 DMV questions from `TheTest`;
+SAT 3,457 / TOEFL 872 / French-Spanish-German 2,256 word lists from
+`words/*.all` via [scripts/import-data.py](scripts/import-data.py)),
+and replaced the server file-upload vocab tests with in-browser
+parsing (1 MB cap, nothing uploaded).
+
+The owner then asked for **full parity**, which added the 28
+maths-online tests, SAT Math, the 157-problem MATHCOUNTS bank
+(original Problem 1/2 templates preserved), and the
+upload-and-translate vocab variant.
+
+## 5. Theme, twice, and a real dark-mode bug
+
+The first theme (cream, serif, green) was rejected. A second question
+round picked **clean academic** (white / navy `#14213d` / amber
+`#f2a007`) with a new searchable-directory layout, and then a dark mode
+was requested. Dark mode shipped with a subtle bug the owner caught:
+the theme was applied by an inline script + `localStorage`, but React
+hydration stripped `data-theme` from `<html>` on full page loads, so
+the choice evaporated. Reproduced in headless Chrome, root-caused,
+and fixed by rendering the theme server-side from a `saab-theme`
+cookie (verified: survives navigation and reload; Vercel serves
+`data-theme="dark"` with the cookie present).
+
+Copy was also reworked at the owner's direction: no Perl/legacy
+framing anywhere a learner looks — the site presents itself simply as
+a place to **learn math**, with the browser title "Saab.org — Learn
+Math: Free Math Tests, Drills & Practice Problems".
+
+## 6. Deployment detour
+
+"Push to Vercel" took three attempts: no CLI installed and a stale
+login; then a key that authenticated but was a **limited token** (403
+on project creation); the owner first chose the GitHub-import route,
+then supplied `./vercel.token`, which turned out to be scoped to an
+existing project named `saab` — enough to link (`.vercel/project.json`)
+and deploy. Production is https://saab-weld.vercel.app. Both tokens
+remain uncommitted (`*.token` gitignore) and should be `chmod 600`.
+
+## 7. The dissection (why calculus now has graphs)
+
+The owner's sharpest feedback was that the calculus tests were
+ported by name only — the original `calculus.cgi` shows graphs, and
+ours didn't. That triggered a full dissection before any more code:
+**eight parallel agents** read the legacy sources area by area
+(calculus, HSM/SAT, actuarial, MATHCOUNTS, MathDrills, vocab/DMV,
+maths-online, cross-cutting mechanics) plus a first-hand graphics
+audit. The result is [DISSECTION.md](DISSECTION.md).
+
+Headline findings: calculus alone is **2,536 parameterized `pN.cgi`
+templates** in 13 kinds; graphics come from a Mathematica pipeline
+(`MakeImage()` shells out to `/usr/local/bin/math` per problem) plus
+904 pre-rendered GIFs; every batch suite shares one engine (kind
+selector → re-rolled parameters → 5-choice A–E → worked solution
+after submission). It also documented original defects now left
+behind: SAT serving zero problems as shipped, a DMV scoring
+off-by-one, the broken `calc2allparts` kind, dead upload paths.
+
+The implementation that followed: a client-side **SVG function
+plotter** replacing Mathematica/GIFs (read $f(a)$ off a curve,
+identify trig graphs, limits at jumps, area under a curve), the
+original **kind selectors** restored everywhere (calculus 13, HSM 4,
+actuarial 5, MATHCOUNTS 9, vocab blocks-of-30, DMV 10–40), and KaTeX
+math throughout (the original used MathJax).
+
+## 8. Verification discipline
+
+Every phase was verified the same way, in this session, against the
+real interfaces: seeded-generator unit tests (grown 17 → 22; the
+calculus test runs all 13 kinds × 200 seeds and asserts graph
+coverage), `tsc --noEmit`, production build, and a 55-route
+headless-Chrome sweep over every test in the home directory (start →
+answer → grade), with screenshots inspected for visual changes and
+the dark-mode persistence pair (toggle → full navigation → reload)
+checked explicitly. The sweep twice caught duplicate-choice generator
+bugs that reading alone had missed; both were fixed at the generator
+and re-verified.
+
+## Where things stand
+
+Full endpoint parity with the site as mapped, modernized in
+architecture, security, math rendering, and graphics. The remaining
+honest limitation (also in AGENTS.md/DISSECTION.md): banks are
+faithful topic/type ports with fresh generators rather than
+transcriptions of all ~4,000 individual Perl problem routines —
+extractable from `./saab` if verbatim banks are ever wanted.

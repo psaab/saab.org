@@ -16,6 +16,7 @@ https://saab-weld.vercel.app · repo `github.com/psaab/saab.org` (`main`).
 |---|---|
 | [README.md](README.md) | User-facing overview, how to run |
 | [TEST_MAP.md](TEST_MAP.md) | Every test on the original site (61 endpoints) + its legacy source file |
+| [HISTORY.md](HISTORY.md) | How the site came to be: phases, decisions, detours |
 | [DISSECTION.md](DISSECTION.md) | Deep parity spec: bank sizes, generation mechanics, selectors, graphics pipeline, known original defects |
 
 ## Layout
