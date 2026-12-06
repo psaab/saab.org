@@ -34,6 +34,13 @@ npm run build && npm run start
 Tests are reproducible: every run has a seed, and missed problems can be
 redone immediately with worked solutions.
 
+## For coding agents
+
+Start with [AGENTS.md](AGENTS.md) — repo layout, commands, invariants,
+deploy, and the security rules for the legacy tree and tokens. The parity
+spec is [DISSECTION.md](DISSECTION.md); every original test and its source
+file is mapped in [TEST_MAP.md](TEST_MAP.md).
+
 ## Layout
 
 | Path | What |
