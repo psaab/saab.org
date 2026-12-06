@@ -51,7 +51,7 @@ export default function TableQuiz({ mult }: { mult: boolean }) {
     if (cur >= 0 && cur + 1 < list.length) list[cur + 1].focus(); else check();
   };
 
-  return (<main className="wrap"><h1>{name} Table for Youngsters</h1>
+  return (<main className="wrap wrapNarrow"><Link href="/" className="crumb">← All tests</Link><h1>{name} Table for Youngsters</h1>
     <div className="card">
       <p className="muted" style={{ marginTop: 0 }}>Fill in every box of the {name.toLowerCase()} table, then press <strong>Check my table</strong>.
         Each box is the row number {sym} the column number.</p>

@@ -54,7 +54,7 @@ export default function Worksheet() {
     <h3 style={{ margin: "0 0 .2rem" }}>{label}</h3>
     <div className="segmented" role="group" aria-label={label}>{vals.map((v, i) => <button key={v} aria-pressed={cur === i} onClick={() => set(i)}>{v}</button>)}</div></>;
 
-  return (<main className="wrap"><h1 className="noprint">Worksheet Generator</h1>
+  return (<main className="wrap wrapNarrow"><Link href="/" className="crumb noprint">← All tests</Link><h1 className="noprint">Worksheet Generator</h1>
     <div className="card noprint">
       {seg("Digits in the first number", DIGITS, d1 - 1, (i) => setD1(i + 1))}
       {seg("Digits in the second number", DIGITS, d2 - 1, (i) => setD2(i + 1))}

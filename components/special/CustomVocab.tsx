@@ -2,6 +2,7 @@
 // Practise your own word list. The file is read in the browser only (1 MB cap,
 // never uploaded) — replaces the original fup.cgi/fup2.cgi server uploads.
 import { useState } from "react";
+import Link from "next/link";
 import Runner from "@/components/Runner";
 import { mulberry32 } from "@/lib/rng";
 import { VOCAB_LANG, loadVocab, vocabTest, type Rows } from "@/lib/banks";
@@ -66,15 +67,18 @@ export default function CustomVocab() {
     <Runner id="custom-vocab" title="Your Vocabulary List" counts={[10, 20, 30, 40, 50]}
       gen={(seed, n) => vocabTest(mulberry32(seed), rows.rows, Math.min(n, rows.rows.length), rows.lang)} />
   </>;
-  return (<main className="wrap"><h1>Practise Your Own Vocabulary List</h1><div className="card">
-    <p>Choose a text file. It is read only in your browser — nothing is uploaded.</p>
-    <label>What is in the file? <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+  return (<main className="wrap wrapNarrow"><Link href="/" className="crumb">← All tests</Link><h1>Practise Your Own Vocabulary List</h1><div className="card">
+    <p className="muted" style={{ marginTop: 0 }}>Choose a text file. It is read only in your browser — nothing is ever uploaded.</p>
+    <label><strong>What is in the file?</strong> <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
       <option value="defs">Word and definition on each line (tab, “ - ”, “:” or comma between them)</option>
       <option value="dict">English words only — look up definitions (dictionary of 167,190 words)</option>
       <option value="vocab-french">English words only — translate to French</option>
       <option value="vocab-spanish">English words only — translate to Spanish</option>
       <option value="vocab-german">English words only — translate to German</option>
     </select></label>
-    <input type="file" accept=".txt,.csv,.tsv,.all" aria-label="Vocabulary file" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+    <label className="fileDrop">
+      <strong>Choose a vocabulary file (.txt, .csv, .tsv, .all — max 1 MB)</strong>
+      <input type="file" accept=".txt,.csv,.tsv,.all" aria-label="Vocabulary file" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+    </label>
     {err && <p role="alert" className="warn">{err}</p>}</div></main>);
 }
