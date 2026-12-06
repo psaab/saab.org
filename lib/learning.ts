@@ -24,8 +24,10 @@ export type Level = 0 | 1 | 2 | 3 | 4;
 export interface Item extends ItemRef { title: string; label: string; step: number; due: number; last: number }
 /** A skill: test t, kind label ("" = the whole test), and options o that practise just it. */
 export interface Skill { t: string; title: string; label: string; o: string; level: Level; seen: number; right: number; last: number; prof?: number }
-export interface Store { v: 1; items: Item[]; skills: Skill[] }
+/** days: local dates ("2026-12-06") with a review or mixed review done (the optional streak). */
+export interface Store { v: 1; items: Item[]; skills: Skill[]; days?: string[] }
 export const empty = (): Store => ({ v: 1, items: [], skills: [] });
+export const dayKey = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 export const itemKey = (r: ItemRef) => `${r.t}|${r.s}|${r.o}|${r.n}|${r.i}`;
 export const skillKey = (t: string, label: string) => `${t}|${label}`;
@@ -99,7 +101,10 @@ export function recordRun(store: Store, outcomes: Outcome[], kind: RunKind, now:
 
   let list = [...items.values()];
   if (list.length > MAX_ITEMS) list = list.sort((a, b) => b.last - a.last).slice(0, MAX_ITEMS);
-  return { store: { v: 1, items: list, skills: [...skills.values()] }, changes, queued, retired };
+  // A review counts for the streak; starting more tests does not (docs/UX_RESEARCH.md P8).
+  let days = store.days ?? [];
+  if (kind !== "test" && outcomes.length && !days.includes(dayKey(now))) days = [...days, dayKey(now)].slice(-400);
+  return { store: { v: 1, items: list, skills: [...skills.values()], ...(days.length ? { days } : {}) }, changes, queued, retired };
 }
 
 /** Problems due now, most overdue first (relative to their gap). */
@@ -141,12 +146,38 @@ export function pickMixed(skills: Skill[], k: number, shuffleFn: <T>(xs: T[]) =>
   return [0, 1, 2].flatMap((t) => shuffleFn(skills.filter((s) => s.level > 0 && tier(s) === t))).slice(0, k);
 }
 
+/** Consecutive days with a review, ending today (or yesterday, if today's is still to do). */
+export function streak(store: Store, now: number): number {
+  const days = new Set(store.days ?? []);
+  let t = now, n = 0;
+  if (!days.has(dayKey(t))) t -= DAY;
+  while (days.has(dayKey(t))) { n++; t -= DAY; }
+  return n;
+}
+
+/** Milestones: earned by levels going up, never by how much is done (P8). */
+export interface Milestone { id: string; title: string; detail: string; earned: boolean }
+export function milestones(skills: Skill[]): Milestone[] {
+  const at = (l: number) => skills.filter((s) => s.level >= l).length;
+  const byTest = new Map<string, Skill[]>();
+  for (const s of skills) byTest.set(s.t, [...(byTest.get(s.t) ?? []), s]);
+  const whole = [...byTest.values()].filter((ks) => ks.length >= 3 && ks.every((k) => k.level === 4));
+  return [
+    { id: "prof1", title: "First Proficient", detail: "Get every problem right in a test of one skill.", earned: at(3) >= 1 },
+    { id: "mast1", title: "First Mastered", detail: "Then get it all right again in a later mixed review.", earned: at(4) >= 1 },
+    { id: "mast5", title: "Five Mastered", detail: "Five skills Mastered.", earned: at(4) >= 5 },
+    { id: "mast20", title: "Twenty Mastered", detail: "Twenty skills Mastered.", earned: at(4) >= 20 },
+    { id: "topic", title: "Topic Mastered", detail: whole.length ? `All of ${whole[0][0].title}.` : "Every lesson of a topic (at least 3) Mastered.", earned: whole.length > 0 },
+  ];
+}
+
 /** Merge two stores (backup restore): the most recently touched copy of each item and skill wins. */
 export function mergeStores(a: Store, b: Store): Store {
   const items = new Map<string, Item>(), skills = new Map<string, Skill>();
   for (const it of [...a.items, ...b.items]) { const k = itemKey(it), o = items.get(k); if (!o || it.last > o.last) items.set(k, it); }
   for (const s of [...a.skills, ...b.skills]) { const k = skillKey(s.t, s.label), o = skills.get(k); if (!o || s.last > o.last) skills.set(k, s); }
-  return { v: 1, items: [...items.values()].slice(0, MAX_ITEMS), skills: [...skills.values()] };
+  const days = [...new Set([...(a.days ?? []), ...(b.days ?? [])])].sort().slice(-400);
+  return { v: 1, items: [...items.values()].slice(0, MAX_ITEMS), skills: [...skills.values()], ...(days.length ? { days } : {}) };
 }
 
 const isNum = (x: unknown) => typeof x === "number" && Number.isFinite(x);
@@ -164,7 +195,8 @@ export function parseStore(x: unknown): Store {
     return !!o && isStr(o.t) && isStr(o.title) && isStr(o.label) && isStr(o.o) && [0, 1, 2, 3, 4].includes(o.level as number)
       && isNum(o.seen) && isNum(o.right) && isNum(o.last);
   });
-  return { v: 1, items, skills };
+  const days = (Array.isArray(r.days) ? r.days : []).filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(-400);
+  return { v: 1, items, skills, ...(days.length ? { days } : {}) };
 }
 
 // ---------------------------------------------------------------- browser storage
@@ -176,3 +208,9 @@ export function saveLearning(s: Store): boolean {
   try { localStorage.setItem(KEY, JSON.stringify(s)); window.dispatchEvent(new Event("saab-learning")); return true; } catch { return false; }
 }
 export function clearLearning() { try { localStorage.removeItem(KEY); window.dispatchEvent(new Event("saab-learning")); } catch { /* storage blocked */ } }
+
+// ---------------------------------------------------------------- preferences
+/** Rewards (review streak, milestones) are opt-in (P8: optional, small, tied to learning). */
+const PREFS = "saab-prefs-v1";
+export function loadRewards(): boolean { try { return JSON.parse(localStorage.getItem(PREFS) || "{}").rewards === true; } catch { return false; } }
+export function saveRewards(on: boolean) { try { localStorage.setItem(PREFS, JSON.stringify({ rewards: on })); } catch { /* storage blocked */ } }

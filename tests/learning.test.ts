@@ -6,12 +6,13 @@ import { readFileSync, readdirSync } from "node:fs";
 import "./helpers.js";
 import { registerBank } from "../lib/legacy.js";
 import { DMV_SOURCE } from "../lib/banks.js";
-import { type Skill, DAY, STEPS, MIN_ITEMS, empty, recordRun, dueItems, pickSession, parseStore, mergeStores, itemKey, type Outcome, type Store } from "../lib/learning.js";
+import { streak, milestones, dayKey, type Skill, DAY, STEPS, MIN_ITEMS, empty, recordRun, dueItems, pickSession, parseStore, mergeStores, itemKey, type Outcome, type Store } from "../lib/learning.js";
 import { reviewProblems, mixedProblems } from "../lib/review-gen.js";
 import { TESTS } from "../lib/registry.js";
 import { KIND_GROUP } from "../lib/suite.js";
 import { answerKeys, NUMERIC_KEYS } from "../lib/keys.js";
 import { parseAnswer } from "../lib/rng.js";
+import { makeReport, encodeReport, decodeReport } from "../lib/report.js";
 import type { Problem } from "../lib/problem.js";
 
 const fsLoad = (f: string) => async () => ({ default: JSON.parse(readFileSync(f, "utf8")) });
@@ -168,4 +169,37 @@ test("a decimal comma from a phone keypad is read as a decimal point; thousands 
   assert.equal(parseAnswer("1,000"), 1000);
   assert.equal(parseAnswer("1,234,567"), 1234567);
   assert.equal(parseAnswer("3/4"), 0.75);
+});
+
+test("streak: days with a review (not tests), ending today or yesterday; kept through parse and merge", () => {
+  let st = recordRun(empty(), [out(0)], "test", T0).store;
+  assert.equal(st.days, undefined, "a test is not a review day");
+  for (const d of [0, 1, 2]) st = recordRun(st, [out(1)], "review", T0 + d * DAY).store;
+  assert.equal(streak(st, T0 + 2 * DAY), 3);
+  assert.equal(streak(st, T0 + 3 * DAY), 3, "today's review still to do");
+  assert.equal(streak(st, T0 + 4 * DAY), 0, "a day missed");
+  assert.deepEqual(parseStore(JSON.parse(JSON.stringify({ ...st, days: [...st.days!, "nope"] }))).days, st.days);
+  assert.equal(mergeStores(st, { ...empty(), days: [dayKey(T0 - DAY)] }).days!.length, 4);
+});
+
+test("milestones come from levels, not volume", () => {
+  const sk = (label: string, level: 0 | 1 | 2 | 3 | 4, t = "x"): Skill => ({ t, title: "X", label, o: "", level, seen: 100, right: 100, last: T0 });
+  const earned = (ks: Skill[]) => milestones(ks).filter((m) => m.earned).map((m) => m.id);
+  assert.deepEqual(earned([sk("a", 1), sk("b", 2)]), [], "lots of practice, no level-up");
+  assert.deepEqual(earned([sk("a", 3)]), ["prof1"]);
+  assert.deepEqual(earned([sk("a", 4), sk("b", 4), sk("c", 4)]), ["prof1", "mast1", "topic"]);
+});
+
+test("a progress report round-trips through its link, and damaged or hostile links are refused", () => {
+  const st = recordRun(empty(), [out(0, "Fractions · ½"), out(1, "Fractions · ½")], "test", T0).store;
+  const results = [{ suite: "x", title: "Grade 3 · Fractions — ½ & <b>", total: 2, correct: 1, when: T0, seed: 1, kind: "All lessons mixed" }];
+  const r = makeReport(results, st, T0 + DAY);
+  assert.equal(r.due, 1);
+  const code = encodeReport(r);
+  assert.match(code, /^[A-Za-z0-9_-]+$/, "URL-safe");
+  assert.deepEqual(decodeReport(code), r);
+  assert.equal(decodeReport("not-base64!!"), null);
+  assert.equal(decodeReport(encodeReport({ ...r, v: 2 } as unknown as typeof r)), null);
+  const hostile = decodeReport(encodeReport({ ...r, skills: [...r.skills, { test: 1, skill: "x", level: 9 }] } as unknown as typeof r));
+  assert.equal(hostile?.skills.length, r.skills.length, "invalid entries dropped");
 });

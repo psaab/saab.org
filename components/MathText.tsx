@@ -25,17 +25,27 @@ function loadMathJax(): Promise<MJ> {
       loader: { paths: { mathjax: "/mathjax", fonts: "/mathjax/fonts" } },
       svg: { fontCache: "local" },
       options: {
-        // No context menu, and no speech/braille enrichment: that runs the
-        // speech engine in a blob: Web Worker, which the CSP (rightly)
-        // blocks, and typesetting would hang. The menu's settings apply even
-        // with the menu off, so they are turned off too. Screen readers get
-        // the hidden MathML copy (assistiveMml).
-        enableMenu: false, enableEnrichment: false, enableSpeech: false, enableBraille: false, enableExplorer: false,
-        menuOptions: { settings: { enrich: false, speech: false, braille: false, assistiveMml: true } },
+        // Speech for screen readers (MathJax 4 adds an aria-label and
+        // aria-braillelabel to every formula). The speech engine runs in a
+        // Web Worker that MathJax starts from a blob: URL, which the CSP
+        // blocks; ready() below starts it from /mathjax/sre/boot.js instead.
+        // No context menu or keyboard explorer: formulas stay out of the tab
+        // order (they sit inside answer buttons).
+        enableMenu: false, enableEnrichment: true, enableSpeech: true, enableBraille: true, enableExplorer: false,
+        menuOptions: { settings: { enrich: true, speech: true, braille: true, assistiveMml: false } },
       },
       startup: {
         typeset: false,
-        ready() { const mj = window.MathJax as unknown as MJ & { startup: { defaultReady(): void } }; mj.startup.defaultReady(); mj.startup.promise.then(() => resolve(mj), reject); },
+        ready() {
+          const mj = window.MathJax as unknown as MJ & { startup: { defaultReady(): void; adaptor: { createWorker(l: (e: MessageEvent) => void, o: unknown): Promise<Worker> } } };
+          mj.startup.defaultReady();
+          mj.startup.adaptor.createWorker = async (listener) => {
+            const w = new Worker("/mathjax/sre/boot.js");
+            w.onmessage = listener;
+            return w;
+          };
+          mj.startup.promise.then(() => resolve(mj), reject);
+        },
       },
     };
     const s = document.createElement("script");

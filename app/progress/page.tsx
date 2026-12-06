@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { loadResults, clearResults, importResults, type Result } from "@/lib/progress";
 import { fmtScore } from "@/lib/grade";
-import { LEVELS, clearLearning, dueItems, loadLearning, mergeStores, parseStore, saveLearning, skillKey, type Store } from "@/lib/learning";
+import { LEVELS, clearLearning, dueItems, loadLearning, loadRewards, mergeStores, milestones, parseStore, saveLearning, saveRewards, skillKey, streak, type Store } from "@/lib/learning";
 
 const REVIEW_IDS = new Set(["review", "mixed-review"]);
 
@@ -12,9 +12,10 @@ const pct = (c: number, t: number) => (t ? Math.round((c / t) * 100) : 0);
 export default function Progress() {
   const [rows, setRows] = useState<Result[] | null>(null);
   const [learn, setLearn] = useState<Store | null>(null);
+  const [rewards, setRewards] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { setRows(loadResults()); setLearn(loadLearning()); }, []);
+  useEffect(() => { setRows(loadResults()); setLearn(loadLearning()); setRewards(loadRewards()); }, []);
   if (rows === null || learn === null) return <main className="wrap"><h1>Progress</h1></main>;
 
   const exportJson = () => {
@@ -64,7 +65,7 @@ export default function Progress() {
     <main className="wrap">
       <Link href="/" className="crumb">← All tests</Link>
       <h1>Progress</h1>
-      <p className="lede">Saved only in this browser — no account, nothing uploaded.</p>
+      <p className="lede">Saved only in this browser — no account, nothing uploaded. <Link href="/progress/report">Progress report</Link> to print or share.</p>
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ""; }} />
       {msg && <p role="status" className={msg.ok ? "ok" : "warn"} style={{ marginTop: ".75rem" }}>{msg.text}</p>}
 
@@ -83,6 +84,7 @@ export default function Progress() {
             <div><strong>{fmtScore(totalC)} / {totalQ}</strong><span>Solved</span></div>
             <div><strong>{masteredCount} / {skills.length}</strong><span>Skills mastered</span></div>
             <div><strong><Link href="/review">{dueCount}</Link></strong><span>Due for review</span></div>
+            {rewards && <div><strong>{streak(learn, Date.now())}</strong><span>Review streak (days)</span></div>}
             <div><strong>{rows.length}</strong><span>Sessions</span></div>
           </div>
 
@@ -110,6 +112,25 @@ export default function Progress() {
               ))}
             </div>
           )}
+
+          <div className="card" id="milestones">
+            <h2 style={{ marginTop: 0 }}>Streak and milestones</h2>
+            <label className="toggleRow">
+              <input type="checkbox" checked={rewards} onChange={(e) => { setRewards(e.target.checked); saveRewards(e.target.checked); }} />
+              Show a review streak and milestones
+            </label>
+            <p className="muted small">Off unless you want it. The streak counts days with a review done, not tests started; milestones come from skills going up a level, never from how much you do.</p>
+            {rewards && (
+              <ul className="milestones">
+                {milestones(learn.skills).map((m) => (
+                  <li key={m.id} className={m.earned ? "earned" : undefined}>
+                    <span className="badge">{m.earned ? "★" : "☆"} {m.title}</span>
+                    <span className="muted small">{m.detail}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
           <div className="card">
             <h2 style={{ marginTop: 0 }}>By test</h2>

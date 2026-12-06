@@ -29,7 +29,8 @@ app/            Next.js App Router pages
   test/[id]/      page.tsx (server, static params from the catalog) → TestClient.tsx
   tools/          fraction calculator with steps, loan amortization (logic in lib/tools.ts)
   worksheet/      worksheet generator (online-scored or printable)
-  progress/       local progress (localStorage): results, skill levels, backup/restore
+  progress/       local progress (localStorage): results, skill levels, backup/restore, opt-in streak/milestones
+    report/       printable / shareable report (lib/report.ts; the share link's data is in the #fragment)
   review/         spaced review queue and mixed review (lib/learning.ts, lib/review-gen.ts)
 components/
   Runner.tsx      setup → run → results → redo-missed; option groups, retries, timed mode
@@ -147,6 +148,15 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   cookie server-side; ThemeToggle writes it. Do not go back to a
   localStorage-only theme (React hydration strips script-set attributes
   from `<html>`; that bug is already fixed — keep it fixed).
+
+## Math speech (MathJax 4 + speech rule engine)
+
+`components/MathText.tsx` enables speech/braille labels and overrides
+`startup.adaptor.createWorker` to start the speech worker from
+`/mathjax/sre/boot.js` (written by `scripts/copy-mathjax.mjs`) instead of a
+`blob:` URL, which the CSP blocks. Keep it that way: never add `blob:` to the CSP.
+If MathJax is upgraded, check the worker still starts: every `mjx-container`
+should get an `aria-label` within a second.
 
 ## Learning record (review queue, mastery)
 

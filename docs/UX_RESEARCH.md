@@ -1,7 +1,66 @@
 # UX research: what to improve next
 
-*December 2026. P1–P4 are now implemented; see "Status" below. P5–P8 and the
+*December 2026. P1–P8 are implemented; see "Status" below. The
 judgment-level suggestions remain proposals.*
+
+## Status: P5–P8 implemented
+
+**P5. Math speech for screen readers.** MathJax 4 now adds a spoken
+`aria-label` and an `aria-braillelabel` to every formula. For example, ¾
+reads as "three fourths, math", and a limit reads as "lim over t right
+arrow 0 of the fraction with numerator …".
+- **How it fits the CSP.** MathJax starts its speech engine from a `blob:`
+  worker, which the CSP blocks. `components/MathText.tsx` replaces the
+  adaptor's `createWorker` with one that loads `/mathjax/sre/boot.js`, a
+  two-line file that `scripts/copy-mathjax.mjs` writes. `worker-src` falls
+  back to `script-src 'self'`, so **the CSP is unchanged**. This was option
+  (a) of P5.
+- **Not enabled:** the hidden assistive MathML, the context menu and the
+  keyboard explorer. Formulas sit inside answer buttons, so they stay out
+  of the tab order.
+- **Cost:**
+  - The speech engine (about 1 MB) and the English rules load once, on the
+    first page with math.
+  - `public/mathjax` grows to 18 MB on disk, mostly unused locales, which
+    are fetched only on demand.
+  - Typesetting time is unchanged in the browser check (about 0.5 s for a
+    calculus page).
+- **Still to do:** testing with real NVDA and VoiceOver.
+
+**P6. Progress report** (`/progress/report`, `lib/report.ts`)
+- **What it shows:** sessions, accuracy, skills by topic with their
+  levels, problems due, and the 15 most recent sessions.
+- **Print.** "Print or save as PDF" uses a print stylesheet.
+- **Share.** "Copy a link" puts the report *in the URL fragment*
+  (base64url JSON), which browsers never send to a server. A shared link
+  is a snapshot.
+  - Links from anyone are validated field by field, and broken ones show
+    an error.
+  - React escapes every string, so a crafted link can't inject markup.
+- **Backup** was renamed in P3 (download and restore, with levels and the
+  queue).
+
+**P7. Worked solutions stay central.**
+- Solutions still show after every answer. They are deliberately not
+  collapsed: the evidence favours studying worked solutions, and testing
+  alone is weak for math.
+- **"Try a similar problem."** After a miss, this button inserts a fresh
+  problem of the same skill (new numbers, the same lesson or topic) as the
+  next problem. It counts like any other problem and is recorded with its
+  own reference, so a miss joins the review queue.
+- **Hints:** "Show hint" now says it doesn't change your score
+  (judgment 7).
+
+**P8. Rewards: opt-in and tied to learning.** One checkbox on
+`/progress`, off by default.
+- **Review streak:** consecutive days with a *review or mixed review*.
+  Starting tests doesn't count, so the streak can't be farmed with easy
+  repeats.
+- **Milestones** are earned only by level-ups: First Proficient, First
+  Mastered, Five and Twenty Mastered, and Topic Mastered (every lesson of a
+  topic, at least 3).
+- Newly earned milestones and the streak appear on the results screen.
+- No leaderboards and no points.
 
 ## Status: P1–P4 implemented
 

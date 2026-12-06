@@ -913,3 +913,17 @@ button.ptile.empty{cursor:pointer}
 .symbolBar{display:flex;flex-wrap:wrap;gap:.45rem;margin:.6rem 0 .2rem}
 .symbolBar button{min-width:44px;min-height:44px;padding:0 .8rem;font-size:1.15rem;font-family:var(--font-mono);
   touch-action:manipulation;user-select:none;-webkit-user-select:none}
+/* Optional rewards (P8) and the progress report (P6) */
+.badge{display:inline-block;padding:.12rem .55rem;border-radius:999px;font-size:.8rem;font-weight:600;
+  background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)}
+.toggleRow{display:flex;align-items:center;gap:.55rem;font-weight:550;cursor:pointer}
+.toggleRow input{width:1.1rem;height:1.1rem}
+.milestones{list-style:none;padding:0;margin:.6rem 0 0;display:grid;gap:.45rem}
+.milestones li{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
+.milestones li:not(.earned) .badge{background:var(--surface2);color:var(--muted);border-color:var(--line)}
+@media print{
+  .report .card{break-inside:avoid-page}
+  .report .lvl{border-color:#888;color:#000;background:none}
+  .report .kpiStrip{border:1px solid #ccc}
+  .hintBox,.symbolBar,.navBadge{display:none!important}
+}

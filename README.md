@@ -46,6 +46,9 @@ npm run build && npm run start
   you have practised; every topic or lesson has a mastery level (Attempted → Familiar → Proficient → Mastered)
   that also goes down with misses. Backups (download/restore) include all of it. See [docs/UX_RESEARCH.md](docs/UX_RESEARCH.md)
 - **Phone keypads** — symbol keys (− / space : ^ …) under typed answers on touch screens
+- **Screen readers** — every formula has a spoken and braille label (MathJax speech, self-hosted)
+- **Progress report** — print it or share it as a link (the data travels in the link's #fragment)
+- **Try a similar problem** after a miss; an optional review streak and level-up milestones
 
 Tests are reproducible: every run has a test number (seed) in the URL, so
 the same link gives the same problems; missed problems can be redone with

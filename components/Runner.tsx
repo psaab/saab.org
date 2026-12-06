@@ -15,7 +15,8 @@ import Scratchpad from "@/components/Scratchpad";
 import SymbolBar, { useCoarsePointer } from "@/components/SymbolBar";
 import { answerKeys, numericAnswer } from "@/lib/keys";
 import { KIND_GROUP } from "@/lib/suite";
-import { LEVELS, loadLearning, recordRun, saveLearning, skillKey, type Change, type Outcome, type RunKind, type Skill, skillName } from "@/lib/learning";
+import { LEVELS, loadLearning, loadRewards, milestones, recordRun, saveLearning, skillKey, streak, type Change, type Outcome, type RunKind, type Skill, skillName } from "@/lib/learning";
+import { TESTS } from "@/lib/registry";
 
 export type Gen = (seed: number, count: number, opts: number[]) => Problem[] | Promise<Problem[]>;
 interface Answer { p: Problem; given: Given; ok: boolean; tries: number; score: number }
@@ -66,7 +67,8 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
   const keyTarget = useRef<HTMLInputElement | null>(null); // the answer box the symbol keys type into
   const coarse = useCoarsePointer();
   const [skills, setSkills] = useState<Skill[]>([]);
-  const [learned, setLearned] = useState<null | { changes: Change[]; queued: number; retired: number }>(null);
+  const [learned, setLearned] = useState<null | { changes: Change[]; queued: number; retired: number; streak?: number; earned?: string[] }>(null);
+  const [similarBusy, setSimilarBusy] = useState(false);
   const tracking = !!track && !timed;
   useEffect(() => { if (tracking) setSkills(loadLearning().skills.filter((s) => s.t === id)); }, [tracking, id, phase]);
 
@@ -155,9 +157,16 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
         const label = a.p.skill ?? "", ref = a.p.ref!;
         return { ref, label, title: track === "test" ? title : a.p.origin?.title ?? title, o: track === "test" ? skillOpts(label) : ref.o, score: a.score };
       });
-      const res = recordRun(loadLearning(), outcomes, track!, Date.now());
+      const before = loadLearning(), now = Date.now();
+      const res = recordRun(before, outcomes, track!, now);
       if (!saveLearning(res.store)) setSaveWarn(true);
-      setLearned(res);
+      // Optional rewards (P8): a review streak, and milestones earned by levels going up.
+      const rewards = loadRewards(), had = new Set(milestones(before.skills).filter((m) => m.earned).map((m) => m.id));
+      setLearned({
+        ...res,
+        streak: rewards && track !== "test" ? streak(res.store, now) : undefined,
+        earned: rewards ? milestones(res.store.skills).filter((m) => m.earned && !had.has(m.id)).map((m) => m.title) : undefined,
+      });
     }
     setPhase("done");
   };
@@ -188,6 +197,31 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     } else {
       setPicked(i);
     }
+  };
+
+  // After a miss: one more problem of the same skill, fresh numbers, next in line (P7).
+  const addSimilar = async () => {
+    if (!p || similarBusy) return;
+    const ref = p.ref, label = p.skill ?? "";
+    const def = ref ? TESTS[ref.t] : undefined, g = def?.gen ?? gen;
+    let o = ref ? (ref.o ? ref.o.split(".").map(Number) : []) : runOpts.current;
+    if (def && def.id === id) {
+      const ki = groups.findIndex((gr) => gr.label === KIND_GROUP), c = ki >= 0 ? groups[ki].choices.indexOf(label) : -1;
+      if (c >= 0) o = o.map((v, j) => (j === ki ? c : v));
+    }
+    setSimilarBusy(true);
+    try {
+      const s = newSeed(), m = 6, ps = await g(s, m, o);
+      let i = ps.findIndex((q) => (q.skill ?? "") === label && q.prompt !== p.prompt);
+      if (i < 0) i = ps.findIndex((q) => q.prompt !== p.prompt);
+      if (i >= 0) {
+        const q = { ...ps[i], skill: ps[i].skill ?? p.skill, origin: p.origin, ref: ref ? { t: ref.t, s, o: o.join("."), n: m, i } : undefined };
+        setProblems((cur) => [...cur.slice(0, idx + 1), q, ...cur.slice(idx + 1)]);
+        resetQuestion(); setIdx(idx + 1);
+        setTimeout(() => inputRef.current?.focus(), 0);
+      }
+    } catch { /* keep going without it */ }
+    setSimilarBusy(false);
   };
 
   const advance = () => {
@@ -363,7 +397,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
             <p className="muted small">Partly right problems count their share{answers.some((a) => a.p.board) ? " (the fraction of pairs right)" : " (factors found yourself)"} and are listed below.</p>
           )}
           {saveWarn && <p role="alert" className="warn">Could not save this result to browser storage.</p>}
-          {learned && (learned.changes.length > 0 || learned.queued > 0 || learned.retired > 0) && (
+          {learned && (learned.changes.length > 0 || learned.queued > 0 || learned.retired > 0 || !!learned.streak || !!learned.earned?.length) && (
             <div className="learnedBox" role="status">
               {learned.changes.map((c) => (
                 <p key={skillKey(c.t, c.label)}>
@@ -372,6 +406,8 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                 </p>
               ))}
               {learned.queued > 0 && <p className="muted small">{learned.queued === 1 ? "1 missed problem comes" : `${learned.queued} missed problems come`} back for <Link href="/review">review</Link> tomorrow, then after 3, 7, 16 and 35 days while you get it right.</p>}
+              {learned.earned?.map((t) => <p key={t}><span className="badge">★ {t}</span> <Link className="small" href="/progress#milestones">Milestones</Link></p>)}
+              {learned.streak ? <p className="muted small">Review streak: {learned.streak} {learned.streak === 1 ? "day" : "days"}.</p> : null}
               {learned.retired > 0 && <p className="muted small">{learned.retired === 1 ? "1 problem" : `${learned.retired} problems`} passed every review step and left the queue.</p>}
             </div>
           )}
@@ -557,7 +593,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
           {retryMsg && !feedback && <p role="status" className="bad" style={{ margin: ".65rem 0" }}><MathText text={retryMsg} /></p>}
           {p?.hint && !feedback && (
             <details className="hintBox">
-              <summary>Show hint</summary>
+              <summary>Show hint <span className="muted small">(it doesn't change your score)</span></summary>
               <p><Content p={p} text={p.hint} /></p>
             </details>
           )}
@@ -582,9 +618,14 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
               {!feedback ? (
                 <button className="primary" onClick={check}>Check answer</button>
               ) : (
-                <button className="primary" onClick={advance} autoFocus>
-                  {idx + 1 >= problems.length ? "See results" : "Next problem"}
-                </button>
+                <>
+                  <button className="primary" onClick={advance} autoFocus>
+                    {idx + 1 >= problems.length ? "See results" : "Next problem"}
+                  </button>
+                  {!feedback.ok && !timed && !p.board && (
+                    <button type="button" onClick={addSimilar} disabled={similarBusy}>{similarBusy ? "Loading…" : "Try a similar problem"}</button>
+                  )}
+                </>
               )}
               <button className="ghost" onClick={() => finish()}>Finish now</button>
             </div>
