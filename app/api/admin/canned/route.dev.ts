@@ -7,23 +7,10 @@
 //         Never runs git.
 import { readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { bankJson, saveGate, validateBank, type CannedBank } from "@/lib/canned";
+import { localOnly as local } from "@/lib/admin-guard";
 
 const DIR = "data/canned";
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
-
-function local(req: Request): Response | null {
-  if (process.env.NODE_ENV !== "development") return new Response("Not found", { status: 404 });
-  // The Host header the browser sent (req.url can carry the bind address, e.g. 0.0.0.0); checking
-  // it also stops DNS-rebinding pages from reaching the API.
-  const hostport = req.headers.get("host") ?? "", host = hostport.replace(/:\d+$/, "");
-  if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(host) && process.env.ADMIN_ALLOW_HOST !== host) return new Response("Local only", { status: 403 });
-  // Writes only from the admin page itself (no cross-site form posts).
-  if (req.method === "POST") {
-    const origin = req.headers.get("origin");
-    if (!origin || new URL(origin).host !== hostport || !req.headers.get("content-type")?.startsWith("application/json")) return new Response("Forbidden", { status: 403 });
-  }
-  return null;
-}
 
 const mtimeOf = (f: string) => stat(f).then((s) => s.mtimeMs, () => null);
 

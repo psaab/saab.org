@@ -200,3 +200,23 @@ test("canned spreadsheets: merge rules, inference and row-numbered errors", asyn
   assert.ok(live.blocking.some((e) => /row 2 \(bags-of-marbles\).*variants/.test(e)), live.blocking.join("\n"));
   assert.match(importRows("x", null, parseCsv("id,question\na,b")).errors.join(), /unknown columns: question/);
 });
+
+test("canned pictures: plain SVG and PNG only, at most 200 KB; every picture in public/canned passes", async () => {
+  const { checkImage, imageName } = await import("../lib/canned.js");
+  const svg = (body: string) => new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">${body}</svg>`);
+  assert.deepEqual(checkImage("a.svg", svg(`<rect width="5" height="5" fill="#2452d6"/><use href="#r"/>`)), []);
+  for (const [bad, why] of [
+    [`<script>alert(1)</script>`, /script/], [`<rect onload="alert(1)"/>`, /event handler/], [`<a href="javascript:alert(1)"><text>x</text></a>`, /javascript/],
+    [`<image href="https://evil.example/x.png"/>`, /another site/], [`<foreignObject><div/></foreignObject>`, /embedded/], [`<style>@import url(//evil.example/x.css)</style>`, /import|another site/],
+  ] as [string, RegExp][]) assert.match(checkImage("a.svg", svg(bad)).join(), why, bad);
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+  assert.deepEqual(checkImage("a.png", png), []);
+  assert.match(checkImage("a.png", svg("")).join(), /not a PNG/);
+  assert.match(checkImage("a.svg", new Uint8Array(201 * 1024).fill(32)).join(), /limit is 200 KB/);
+  assert.match(checkImage("a.gif", png).join(), /\.svg or \.png/);
+  assert.equal(imageName("My Picture (2).SVG"), "my-picture-2.svg");
+  assert.equal(imageName("x.jpg"), null);
+  const { existsSync: ex, readdirSync: rd } = await import("node:fs");
+  if (ex("public/canned")) for (const b of rd("public/canned")) for (const f of rd(`public/canned/${b}`))
+    assert.deepEqual(checkImage(f, new Uint8Array(readFileSync(`public/canned/${b}/${f}`))), [], `public/canned/${b}/${f}`);
+});

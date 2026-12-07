@@ -13,6 +13,14 @@ const local: Backend = {
     const x = await r.json().catch(() => ({ errors: [`HTTP ${r.status}`] }));
     return r.ok ? { ok: `Saved data/canned/${b.name}.json.` } : { errors: x.errors ?? [`HTTP ${r.status}`], conflict: !!x.conflict };
   },
+  pictures: {
+    async upload(bank, name, bytes) {
+      let bin = ""; for (const b of bytes) bin += String.fromCharCode(b);
+      const r = await fetch("/api/admin/canned/image", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bank, name, data: btoa(bin) }) });
+      const x = await r.json().catch(() => ({ errors: [`HTTP ${r.status}`] }));
+      return r.ok ? { path: x.path, note: `Saved public${x.path}.` } : { errors: x.errors ?? [`HTTP ${r.status}`] };
+    },
+  },
   saveLabel: (name) => `Save ${name}.json`,
   reloadLabel: "Load the version on disk (drops your changes)",
   intro: <>

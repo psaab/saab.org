@@ -272,8 +272,17 @@ continue an open one. Commits are refused with a conflict if the file changed on
 was loaded (blob sha), and the same save rules as the local admin apply (`saveGate` in
 lib/canned.ts, against `main`). Nothing reaches the site until the owner merges and deploys.
 Only `/cms` may connect to `https://api.github.com` (path-scoped CSP in next.config.mjs, plus
-`Referrer-Policy: no-referrer`); never widen the site-wide policy. Pictures can't be uploaded
-there, and a new skill still needs a kind in `lib/tests/canned.ts`.
+`Referrer-Policy: no-referrer`); never widen the site-wide policy. Pictures uploaded there are
+committed to the same branch; a new skill still needs a kind in `lib/tests/canned.ts`.
+
+**Pictures in both editors.** "Upload a picture" by a problem's Picture field takes an SVG or PNG
+of at most 200 KB. `checkImage` (lib/canned.ts) refuses SVGs with scripts, event handlers,
+embedded documents, entities or outside references, because files in `public/canned/` are also
+served on their own, on this origin. It runs in the browser, in the dev upload route
+(`app/api/admin/canned/image/route.dev.ts`, into `public/canned/<bank>/`) and before a `/cms`
+commit, and `npm test` runs it on every file in `public/canned/`. A taken name gets `-2`, `-3`, …;
+nothing is overwritten. Every writer saves banks with `bankJson`, which puts keys in one
+canonical order.
 
 ## CI
 

@@ -223,8 +223,24 @@ export async function cannedVariant(cid: string, step: number, mode: AnswerMode,
 }
 
 // ---------------------------------------------------------------- editing (the local admin)
-/** The file as the editor writes it (and as the pilot bank is formatted): stable diffs. */
-export const bankJson = (b: CannedBank) => JSON.stringify(b, null, 2) + "\n";
+// Every writer (the editors, the CSV import) puts keys in this order, so files diff cleanly.
+const ITEM_KEYS = ["id", "status", "skill", "difficulty", "tags", "prompt", "answer", "distractors", "whyWrong", "hint", "steps", "variants", "solution", "image", "imageAlt", "provenance"];
+const ANSWER_KEYS = ["number", "fraction", "text", "choices", "fields", "correct", "exact", "tol", "unit"];
+const PROV_KEYS = ["author", "created", "origin", "basis", "license", "attribution"];
+function ordered<T extends object>(o: T, keys: string[]): T {
+  const rank = (k: string) => { const i = keys.indexOf(k); return i < 0 ? keys.length : i; };
+  return Object.fromEntries(Object.entries(o).sort(([a], [b]) => rank(a) - rank(b))) as T;
+}
+const orderAnswer = (a?: CannedAnswer) => (a && typeof a === "object" ? ordered("fields" in a && Array.isArray(a.fields) ? { ...a, fields: a.fields.map((f) => ordered(f, ["label", "number", "tol"])) } : a, ANSWER_KEYS) : a);
+const orderBody = <T extends Partial<CannedBody>>(b: T): T => ordered({ ...b, ...(b.answer ? { answer: orderAnswer(b.answer) } : {}) }, ITEM_KEYS);
+/** A bank with its keys in the canonical order. */
+export function orderBank(b: CannedBank): CannedBank {
+  return ordered({ ...b, items: b.items.map((it) => (it && typeof it === "object" ? orderBody({
+    ...it, ...(it.variants ? { variants: it.variants.map(orderBody) } : {}), ...(it.provenance ? { provenance: ordered(it.provenance, PROV_KEYS) } : {}),
+  }) : it)) }, ["bank", "title", "items"]);
+}
+/** The file as every writer writes it: canonical key order, 2-space indent, final newline. */
+export const bankJson = (b: CannedBank) => JSON.stringify(orderBank(b), null, 2) + "\n";
 
 /** Rules for replacing a bank on disk with an edited one, on top of validateBank: ids are
  *  permanent once an item has been live, so an edit may not drop or rename one (retire it
@@ -294,4 +310,41 @@ export function gradeItem(bank: string, it: CannedItem): string[] {
     }
   }
   return [...new Set(out)];
+}
+
+// ---------------------------------------------------------------- pictures
+export const IMAGE_MAX = 200 * 1024;
+/** A safe file name for a picture: lowercase letters, digits, dashes, then .svg or .png. */
+export function imageName(file: string): string | null {
+  const m = file.toLowerCase().match(/^(.*?)\.(svg|png)$/);
+  if (!m) return null;
+  const stem = m[1].normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  return `${stem || "picture"}.${m[2]}`;
+}
+/** Is this picture fit to serve from the site? SVG or PNG, at most 200 KB. An SVG may not carry
+ *  scripts, event handlers, embedded documents or outside references: <img> wouldn't run them,
+ *  but the file is also served on its own at /canned/…, on this origin. Returns the errors. */
+export function checkImage(name: string, bytes: Uint8Array): string[] {
+  const errors: string[] = [];
+  const ext = name.toLowerCase().match(/\.(svg|png)$/)?.[1];
+  if (!ext) return [`${name}: a picture must be .svg or .png`];
+  if (bytes.length > IMAGE_MAX) errors.push(`${name}: ${Math.round(bytes.length / 1024)} KB; the limit is ${IMAGE_MAX / 1024} KB`);
+  if (!bytes.length) errors.push(`${name}: the file is empty`);
+  if (ext === "png") {
+    const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    if (!sig.every((b, i) => bytes[i] === b)) errors.push(`${name}: not a PNG file`);
+  } else {
+    const t = new TextDecoder().decode(bytes);
+    if (!/<svg[\s>]/i.test(t)) errors.push(`${name}: not an SVG file`);
+    const bad: [RegExp, string][] = [
+      [/<script/i, "a script"], [/\son[a-z]+\s*=/i, "an event handler (on…=)"], [/javascript:/i, "a javascript: link"],
+      [/<(foreignObject|iframe|embed|object|use)\b[^>]*\s(xlink:)?href\s*=\s*["']\s*(?!#)/i, "an embedded outside document"],
+      [/<(foreignObject|iframe|embed|object)\b/i, "an embedded document"],
+      [/(xlink:)?href\s*=\s*["']\s*(https?:|\/\/|data:(?!image\/(png|jpeg|gif|webp)))/i, "a link or reference to another site"],
+      [/url\(\s*["']?\s*(https?:|\/\/)/i, "a reference to another site in its styles"],
+      [/@import/i, "a style @import"], [/<!ENTITY/i, "an XML entity"],
+    ];
+    for (const [re, what] of bad) if (re.test(t)) errors.push(`${name}: the SVG contains ${what}; pictures must be plain drawings`);
+  }
+  return [...new Set(errors)];
 }

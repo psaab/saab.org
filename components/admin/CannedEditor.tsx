@@ -2,10 +2,58 @@
 // The canned-item editor: a form for every field of an item and its variants, a live preview in
 // each answer mode, and the validator's messages for this item. Nothing is written here: the
 // page keeps the edited bank and saves it (POST /api/admin/canned).
-import { useEffect, useId, useState } from "react";
-import { answerText, canChoose, canType, cannedProblem, type CannedAnswer, type CannedBody, type CannedItem } from "@/lib/canned";
+import { createContext, useContext, useEffect, useId, useState } from "react";
+import { IMAGE_MAX, answerText, canChoose, canType, cannedProblem, checkImage, imageName, type CannedAnswer, type CannedBody, type CannedItem } from "@/lib/canned";
 import { mulberry32 } from "@/lib/rng";
 import ProblemCard from "@/components/admin/ProblemCard";
+
+/** Pictures: how the editor uploads one and finds one for a preview (the backend's business:
+ *  public/canned/ on this machine, or a commit on GitHub). */
+export interface Pictures {
+  upload?(bank: string, name: string, bytes: Uint8Array): Promise<{ path: string; note?: string } | { errors: string[] }>;
+  resolve?(path: string): Promise<string | null>; // a URL to show it (null: use the path)
+}
+export const PicturesContext = createContext<Pictures>({});
+// Pictures uploaded in this page, as data: URLs, so previews show them before they are deployed.
+const uploaded = new Map<string, string>();
+const bytesToDataUrl = (name: string, bytes: Uint8Array) => { let bin = ""; for (const b of bytes) bin += String.fromCharCode(b); return `data:image/${name.endsWith(".svg") ? "svg+xml" : "png"};base64,${btoa(bin)}`; };
+function usePicture(path?: string): string | undefined {
+  const { resolve } = useContext(PicturesContext);
+  const [src, setSrc] = useState<string | undefined>(path && uploaded.get(path));
+  useEffect(() => {
+    if (!path) { setSrc(undefined); return; }
+    if (uploaded.has(path)) { setSrc(uploaded.get(path)); return; }
+    setSrc(path);
+    let live = true;
+    resolve?.(path).then((u) => { if (live && u) { uploaded.set(path, u); setSrc(u); } }).catch(() => {});
+    return () => { live = false; };
+  }, [path, resolve]);
+  return src;
+}
+
+function Upload({ bank, onPath, needAlt }: { bank: string; onPath: (path: string) => void; needAlt: boolean }) {
+  const { upload } = useContext(PicturesContext);
+  const [msg, setMsg] = useState<{ ok?: string; err?: string } | null>(null);
+  if (!upload) return null;
+  const pick = async (f: File) => {
+    const name = imageName(f.name);
+    if (!name) { setMsg({ err: "A picture must be an .svg or .png file." }); return; }
+    if (f.size > IMAGE_MAX) { setMsg({ err: `${f.name} is ${Math.round(f.size / 1024)} KB; the limit is ${IMAGE_MAX / 1024} KB.` }); return; }
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const errors = checkImage(name, bytes);
+    if (errors.length) { setMsg({ err: errors.join(" ") }); return; }
+    setMsg({ ok: "Uploading…" });
+    const r = await upload(bank, name, bytes).catch((e) => ({ errors: [(e as Error).message] }));
+    if ("errors" in r) { setMsg({ err: r.errors.join(" ") }); return; }
+    uploaded.set(r.path, bytesToDataUrl(name, bytes));
+    onPath(r.path);
+    setMsg({ ok: `${r.note ?? `Uploaded ${r.path}.`}${needAlt ? " Now describe the picture for screen readers." : ""}` });
+  };
+  return <>
+    <label className="cedFile">Upload a picture<input type="file" accept=".svg,.png,image/svg+xml,image/png" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pick(f); }} /></label>
+    {msg && <span className={`small ${msg.err ? "bad" : "muted"}`} role="status">{msg.err ?? msg.ok}</span>}
+  </>;
+}
 
 type Kind = "number" | "fraction" | "text" | "choices" | "fields";
 const KINDS: [Kind, string][] = [["number", "a number"], ["fraction", "a fraction"], ["text", "words"], ["choices", "multiple choice"], ["fields", "several numbers"]];
@@ -95,7 +143,7 @@ function AnswerForm({ a, onChange, whyWrong, onWhy, fixedKind }: { a: CannedAnsw
 }
 
 /** The parts of an item a variant can change. For a variant, `base` is the item: empty boxes inherit it. */
-function BodyForm({ b, base, onChange }: { b: Partial<CannedBody>; base?: CannedBody; onChange: (b: Partial<CannedBody>) => void }) {
+function BodyForm({ bank, b, base, onChange }: { bank: string; b: Partial<CannedBody>; base?: CannedBody; onChange: (b: Partial<CannedBody>) => void }) {
   const inh = (k: keyof CannedBody) => (base ? `(the item's: ${String((base[k] as string | string[] | undefined) ?? "none").slice(0, 70)})` : undefined);
   const a = b.answer;
   const set = (k: keyof CannedBody, v: unknown) => onChange(put(b, k, v));
@@ -115,6 +163,7 @@ function BodyForm({ b, base, onChange }: { b: Partial<CannedBody>; base?: Canned
       <div className="row">
         <label>Picture <input value={b.image ?? ""} placeholder={inh("image") ?? "/canned/<bank>/<file>.svg"} onChange={(e) => set("image", e.target.value)} style={{ width: "18rem" }} /></label>
         <label>Picture description <input value={b.imageAlt ?? ""} placeholder={inh("imageAlt") ?? "for screen readers"} onChange={(e) => set("imageAlt", e.target.value)} style={{ width: "18rem" }} /></label>
+        <Upload bank={bank} onPath={(path) => set("image", path)} needAlt={!(b.imageAlt ?? base?.imageAlt)} />
       </div>
     </div>
   );
@@ -128,6 +177,7 @@ export function Preview({ bank, it }: { bank: string; it: CannedItem }) {
   try { modes = ["original", ...(canChoose(body) ? ["mc" as const] : []), ...(canType(body) ? ["typed" as const] : [])]; } catch { /* half-written */ }
   let p = null, err = "";
   try { p = cannedProblem(bank, it, kk, modes.includes(mode) ? mode : "original", mulberry32(seed)); } catch (e) { err = (e as Error).message; }
+  const src = usePicture(p?.image);
   return (
     <div>
       <div className="row small">
@@ -135,7 +185,7 @@ export function Preview({ bank, it }: { bank: string; it: CannedItem }) {
         <label>Asked as <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>{modes.map((m) => <option key={m} value={m}>{m === "original" ? "as written" : m === "mc" ? "multiple choice" : "typed"}</option>)}</select></label>
         <label>Choice order (seed) <input type="number" value={seed} min={1} onChange={(e) => setSeed(Math.max(1, +e.target.value || 1))} style={{ width: "6rem" }} /></label>
       </div>
-      {err ? <p className="warn">Can&apos;t build it yet: {err}</p> : p && <ProblemCard p={p} title={`${it.id}#${kk}`} />}
+      {err ? <p className="warn">Can&apos;t build it yet: {err}</p> : p && <ProblemCard p={src ? { ...p, image: src } : p} title={`${it.id}#${kk}`} />}
     </div>
   );
 }
@@ -164,12 +214,12 @@ export default function CannedEditor({ bank, it, onChange, skills, locked, probl
           <label>Tags <input value={(it.tags ?? []).join(", ")} placeholder="money, change" onChange={(e) => set("tags", e.target.value ? e.target.value.split(/,\s*/) : undefined)} style={{ width: "12rem" }} /></label>
         </div>
         {raw === null ? <>
-          <BodyForm b={it} onChange={(b) => onChange({ ...(b as CannedItem) })} />
+          <BodyForm bank={bank} b={it} onChange={(b) => onChange({ ...(b as CannedItem) })} />
           <h4>Variants: the same problem with other numbers <span className="muted small">(review asks the item as written first, then these; blank boxes use the item&apos;s)</span></h4>
           {(it.variants ?? []).map((v, i) => (
             <details key={i} className="cedVariant" open={!v.prompt}>
               <summary>Variant {i + 1}{v.prompt ? `: ${v.prompt.slice(0, 80)}` : ""}</summary>
-              <BodyForm b={v} base={it} onChange={(nv) => set("variants", it.variants!.map((x, j) => (j === i ? nv : x)))} />
+              <BodyForm bank={bank} b={v} base={it} onChange={(nv) => set("variants", it.variants!.map((x, j) => (j === i ? nv : x)))} />
               <button type="button" disabled={i < locked.variants} title={i < locked.variants ? "Review refers to this variant by number" : undefined}
                 onClick={() => set("variants", it.variants!.filter((_, j) => j !== i))}>Remove variant {i + 1}</button>
             </details>

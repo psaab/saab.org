@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { newItem, tidyItem, validateBank, type CannedBank, type CannedItem } from "@/lib/canned";
 import { TESTS } from "@/lib/registry";
 import { bankToRows, importRows, parseCsv, toCsv, type ImportReport } from "@/lib/canned-csv";
-import CannedEditor, { Preview } from "./CannedEditor";
+import CannedEditor, { Preview, PicturesContext, type Pictures } from "./CannedEditor";
 
 /** A bank as loaded: `version` is the backend's (an mtime, a git blob sha; null = not saved yet),
  *  `base` what students may already have (permanent ids are checked against it; default `bank`). */
@@ -19,6 +19,7 @@ export interface Backend {
   intro: ReactNode;                 // what saving does
   reloadLabel: string;              // after a conflict: drop the changes, load the saved version
   newBankNote?: ReactNode;
+  pictures?: Pictures;              // upload a picture; find one for a preview
 }
 const today = () => new Date().toISOString().slice(0, 10);
 const same = (a?: CannedBank, b?: CannedBank) => JSON.stringify(a) === JSON.stringify(b);
@@ -135,6 +136,7 @@ export default function CannedBanks({ backend }: { backend: Backend }) {
     setShow("all");
   };
   const [saving, setSaving] = useState("");
+  const pictures = useMemo(() => backend.pictures ?? {}, []); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async (b: Loaded) => {
     const bank = { ...current(b)!, items: current(b)!.items.map(tidyItem) };
     setSaving(b.name);
@@ -149,7 +151,7 @@ export default function CannedBanks({ backend }: { backend: Backend }) {
   };
 
   return (
-    <>
+    <PicturesContext.Provider value={pictures}>
       {backend.intro}
       {msg[""]?.errors?.map((e, i) => <p key={i} className="adminFlag">{e}</p>)}
       <div className="segmented" role="group" aria-label="Show">
@@ -227,6 +229,6 @@ export default function CannedBanks({ backend }: { backend: Backend }) {
           </div>
         </section>
       )}
-    </>
+    </PicturesContext.Provider>
   );
 }

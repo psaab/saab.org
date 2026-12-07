@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import CannedBanks, { type Backend } from "@/components/admin/CannedBanks";
-import { GitHub, REPO, loadBanks, openSessions, saveBank, whoAmI, type Session, type Who } from "@/lib/github-cms";
+import { GitHub, REPO, imageFromBranch, loadBanks, openSessions, saveBank, uploadImage, whoAmI, type Session, type Who } from "@/lib/github-cms";
 import type { CannedBank } from "@/lib/canned";
 
 const KEY = "saab-cms-token";
@@ -48,6 +48,20 @@ export default function Cms() {
       if (r.warning) return { ok: `Committed ${b.name}.json to ${r.session.branch}. ${r.warning}` };
       return { ok: `${opened ? `Opened pull request #${r.session.number} and committed` : "Committed"} ${b.name}.json to ${r.session.branch}. CI is checking it.` };
     },
+    pictures: {
+      async upload(bank, name, bytes) {
+        const r = await uploadImage(gh, who, sessionRef.current, { bank, name, bytes });
+        if ("errors" in r) return r;
+        const opened = !sessionRef.current?.number && r.session.number > 0;
+        sessionRef.current = r.session; setSession(r.session);
+        return { path: r.path, note: `Committed public${r.path} to ${r.session.branch}${opened ? ` and opened pull request #${r.session.number}` : ""}.${r.warning ? ` ${r.warning}` : ""} Commit the bank too, so the problem uses it.` };
+      },
+      // Not deployed yet (new on the branch): read it from GitHub.
+      async resolve(path) {
+        const there = await fetch(path, { method: "HEAD" }).then((r) => r.ok && (r.headers.get("content-type") ?? "").startsWith("image/")).catch(() => false);
+        return there ? null : imageFromBranch(gh, sessionRef.current?.branch ?? who.main, path);
+      },
+    },
     saveLabel: (name) => (sessionRef.current?.number ? `Commit ${name}.json` : `Commit ${name}.json and open a pull request`),
     reloadLabel: "Load the version on GitHub (drops your changes)",
     intro: null,
@@ -86,7 +100,7 @@ export default function Cms() {
                 <p>Or continue work from this editor:</p>
                 <ul>{sessions.map((s) => <li key={s.branch}><button type="button" className="link" onClick={() => choose(s)}>{s.number ? `#${s.number} ` : ""}{s.title}</button> <span className="muted small">{s.author} · <code>{s.branch}</code> · <a href={s.url} target="_blank" rel="noreferrer">on GitHub</a></span></li>)}</ul>
               </>}
-              <p className="muted small">Pictures can&apos;t be uploaded here: add them to <code>public/canned/&lt;bank&gt;/</code> in the repository. A new kind or test for a new skill needs a code change (<code>lib/tests/canned.ts</code>).</p>
+              <p className="muted small">Pictures (SVG or PNG, up to 200 KB) are uploaded with the Picture field of a problem and committed to the same pull request. A new kind or test for a new skill needs a code change (<code>lib/tests/canned.ts</code>).</p>
             </section>
           ) : backend && <CannedBanks key={run} backend={backend} />}
         </>

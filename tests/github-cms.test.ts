@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
-import { GitHub, describe, loadBanks, openSessions, saveBank, type Who } from "../lib/github-cms.js";
+import { GitHub, describe, loadBanks, openSessions, saveBank, uploadImage, type Who } from "../lib/github-cms.js";
 import type { CannedBank } from "../lib/canned.js";
 
 const bank = JSON.parse(readFileSync("data/canned/word-problems.json", "utf8")) as CannedBank;
@@ -19,6 +19,11 @@ function fakeGitHub(o: { prAllowed: boolean }) {
     calls.push(`${m} ${u.pathname}`);
     const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { "content-type": "application/json" } });
     assert.match(String((init?.headers as Record<string, string>).authorization), /^Bearer t0ken$/);
+    if (u.pathname.includes("/contents/public/canned/")) {
+      const path = u.pathname.split("/contents/")[1];
+      if (m === "PUT") { files.set(path, body.content); return json({ commit: { html_url: "https://github.com/x/commit/p" } }, 201); }
+      return files.has(path) ? json({ content: files.get(path), sha: "p" }) : json({ message: "Not Found" }, 404);
+    }
     if (u.pathname.endsWith("/git/ref/heads/main")) return json({ object: { sha: "c0ffee" } });
     if (m === "POST" && u.pathname.endsWith("/git/refs")) { files.set(body.ref.replace("refs/heads/", ""), files.get("main")!); return json({ ref: body.ref }, 201); }
     if (m === "PUT" && u.pathname.endsWith("/contents/data/canned/word-problems.json")) {
@@ -75,4 +80,21 @@ test("web editor: the save rules refuse a lost live id before anything is sent",
   assert.ok("errors" in r && /permanent/.test(r.errors.join()));
   assert.deepEqual(f.calls, []);
   assert.equal(describe(bank, edited()), "change draft-example");
+});
+
+test("web editor: a picture is checked, committed to the session's branch, and never overwrites another", async () => {
+  const f = fakeGitHub({ prAllowed: true }), gh = new GitHub("t0ken");
+  const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>');
+  const r = await uploadImage(gh, who, null, { bank: "word-problems", name: "Bags.svg", bytes: svg });
+  assert.ok(!("errors" in r));
+  assert.equal(r.path, "/canned/word-problems/bags.svg");
+  assert.equal(r.session.number, 7, "the first upload opens the pull request");
+  const same = await uploadImage(gh, who, r.session, { bank: "word-problems", name: "bags.svg", bytes: svg });
+  assert.ok(!("errors" in same) && same.path === "/canned/word-problems/bags.svg", "the same file again is reused");
+  const other = await uploadImage(gh, who, r.session, { bank: "word-problems", name: "bags.svg", bytes: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>') });
+  assert.ok(!("errors" in other) && other.path === "/canned/word-problems/bags-2.svg", "a different file gets a free name");
+  f.calls.length = 0;
+  const bad = await uploadImage(gh, who, r.session, { bank: "word-problems", name: "x.svg", bytes: new TextEncoder().encode('<svg><script>alert(1)</script></svg>') });
+  assert.ok("errors" in bad && /script/.test(bad.errors.join()));
+  assert.deepEqual(f.calls, [], "refused before anything is sent");
 });

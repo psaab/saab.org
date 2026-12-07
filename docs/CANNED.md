@@ -46,7 +46,7 @@ the repository, with **Contents** and **Pull requests** read and write. Choose *
 (or continue an open pull request from the editor), edit, and press **Commit**: each commit goes
 to a `cms/…` branch, and the first one opens a pull request. CI checks it (`npm test`, and that
 no live id or variant was removed); then merge it and deploy. Import / Export CSV work there too.
-Pictures still have to be added to the repository (`public/canned/<bank>/`).
+Pictures uploaded there are committed to the same pull request.
 
 ## From a spreadsheet
 
@@ -128,7 +128,10 @@ The order of the choices is shuffled for each student; `whyWrong` follows its ch
 
 - **Math is LaTeX in `$…$`.** Write money as `\$3`: in JSON that is `"\\$3"`. Use
   `\\frac{1}{2}`, `\\times` and so on. No HTML.
-- **Pictures** go in `public/canned/<bank>/`, as SVG or PNG, with `"imageAlt"`.
+- **Pictures** go in `public/canned/<bank>/`, as SVG or PNG of at most 200 KB, with `"imageAlt"`.
+  In either editor, **Upload a picture** next to the Picture field puts the file there (on
+  `/cms`, as a commit to your pull request) and fills in the path; then describe it. SVGs must be
+  plain drawings: no scripts, event handlers, embedded documents or links to other sites.
 - **Variants** are the same problem with other numbers. Review asks the problem as written
   first and a variant after that. A variant must keep the same kind of answer.
 - **Provenance is required.** `origin` is `original`, `legacy-saab`, `public-domain` or
