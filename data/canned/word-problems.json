@@ -504,7 +504,7 @@
       "answer": {
         "number": 9
       },
-      "hint": "Half means $2$ equal parts.",
+      "hint": "Half means 2 equal parts. (changed outside the editor)",
       "solution": "$18 \\div 2 = 9$. (web editor test 2)",
       "provenance": {
         "author": "saab.org",
