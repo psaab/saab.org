@@ -20,6 +20,10 @@ concurrency:
   cancel-in-progress: true
 env:
   NEXT_TELEMETRY_DISABLED: "1"
+defaults:
+  run:
+    # bash -eo pipefail: a failing command before a pipe (… | tee) fails the step.
+    shell: bash
 
 jobs:
   check:

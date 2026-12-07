@@ -270,9 +270,9 @@ build in `.next`. Suites describe themselves for the browser via `TestDef.inspec
   flag counts in the run summary and the report as an artifact (copy it to `.cache/` to browse it
   in `/admin/qa`).
 
-CI only checks; deploys stay manual (below). The GitHub token in the workspace can't push
-workflow files (it lacks the `workflow` permission), so changes to `.github/workflows/` have to be
-pushed by the owner.
+CI only checks; deploys stay manual (below). Changing `.github/workflows/` needs a token with the
+workflow permission (the workspace token has it). Check a run with
+`gh run list -R psaab/saab.org -L 3`.
 
 ## Deploy
 
