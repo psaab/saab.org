@@ -151,9 +151,11 @@ export function suite(c: SuiteConfig): TestDef {
   if (c.inOrder?.only) { addWhich(); addAnswer(); } else { addAnswer(); addWhich(); }
   return {
     id: c.id, title: c.title, intro: c.intro, counts: c.counts ?? [5, 10, 15, 20, 25, 30], options,
-    variant: async (seed, opts, at) => {
+    variant: async (seed, opts, at, typed) => {
       const k = c.kinds[slot.kind !== undefined ? opts[slot.kind] ?? 0 : 0];
-      const mode = answers[slot.answer !== undefined ? opts[slot.answer] ?? 0 : 0];
+      // typed: recall the answer rather than recognise it among choices, where the suite offers typing
+      // (a template that can't be typed still comes as multiple choice).
+      const mode = typed && answers.includes("typed") ? "typed" : answers[slot.answer !== undefined ? opts[slot.answer] ?? 0 : 0];
       const s = (await k.sources())[at.src];
       if (!s) return null;
       const r = mulberry32(seed);

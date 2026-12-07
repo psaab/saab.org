@@ -16,6 +16,8 @@ import SymbolBar, { useCoarsePointer } from "@/components/SymbolBar";
 import { answerKeys, numericAnswer } from "@/lib/keys";
 import { levelOf } from "@/lib/levels";
 import { decodeRun, encodeRun, RUN_KEYS } from "@/lib/sharelink";
+import { diagnose, echoTex, unreadable } from "@/lib/answerecho";
+import { clearRun, loadRun, saveRun, type SavedRun } from "@/lib/runstate";
 
 // Young learners' whole-number answers need no minus or fraction keys.
 const YOUNG = new Set(["grade3", "elementary"]);
@@ -24,7 +26,8 @@ import { LEVELS, loadLearning, loadRewards, milestones, recordRun, saveLearning,
 import { TESTS } from "@/lib/registry";
 
 export type Gen = (seed: number, count: number, opts: number[]) => Problem[] | Promise<Problem[]>;
-interface Answer { p: Problem; given: Given; ok: boolean; tries: number; score: number }
+// hints: hint steps opened; solution: the full worked solution was opened before answering.
+interface Answer { p: Problem; given: Given; ok: boolean; tries: number; score: number; hints?: number; solution?: boolean }
 const total = (as: Answer[]) => as.reduce((s, a) => s + a.score, 0);
 const newSeed = () => Math.floor(Math.random() * 1e9);
 // A "solution" that only restates the answer ("Correct: 5", "Correct answer: …", "word — meaning")
@@ -33,13 +36,25 @@ const newSeed = () => Math.floor(Math.random() * 1e9);
 // 576×58 with tiny printed labels). Small figures are shown larger; wide
 // strips keep their natural size and scroll sideways on a narrow screen
 // rather than shrinking until their labels can't be read.
-function fitImages(root: HTMLElement | null) {
+function fitImages(root: HTMLElement | null, zoom?: (src: string, alt: string) => void) {
   if (!root) return;
   for (const img of root.querySelectorAll<HTMLImageElement>(".prompt img, .promptSmall img, .solution img, .mediaStage img.qimg")) {
     if (img.closest(".choice, .board")) continue;
     const fit = () => {
       const w = img.naturalWidth, h = img.naturalHeight;
       if (!w || h < 50 || w < 90) return; // inline symbols stay as they are
+      // A figure: a deliberate white card in both themes, a useful alt, and tap/Enter to enlarge.
+      if (!img.dataset.figure) {
+        img.dataset.figure = "1";
+        img.classList.add("figure");
+        const q = img.closest(".runnerCard, .missed")?.querySelector(".prompt, .promptSmall")?.textContent?.replace(/\s+/g, " ").trim().slice(0, 90);
+        if (/^(figure|picture for this question)?$/i.test(img.alt.trim()) && q) img.alt = `Figure for: ${q}`;
+        if (zoom) {
+          img.tabIndex = 0; img.setAttribute("role", "button"); img.title = "Enlarge";
+          img.addEventListener("click", () => zoom(img.src, img.alt));
+          img.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); zoom(img.src, img.alt); } });
+        }
+      }
       if (img.classList.contains("qimg")) { if (w < 200) img.style.width = `min(100%, ${w * 2}px)`; return; } // drawn diagrams keep their size
       if (w < 330) img.style.width = `min(100%, ${Math.round(w * (w < 200 ? 2.1 : 1.5))}px)`;
       else if (w / h > 4) { img.style.width = `${w}px`; img.style.maxWidth = "none"; }
@@ -102,8 +117,16 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
   const [skills, setSkills] = useState<Skill[]>([]);
   const [learned, setLearned] = useState<null | { changes: Change[]; queued: number; retired: number; streak?: { days: number; freezes: number }; earned?: string[]; toward?: string[] }>(null);
   const [similarBusy, setSimilarBusy] = useState(false);
+  const [hintStep, setHintStep] = useState(0);          // hint ladder steps shown for this problem
+  const [note, setNote] = useState("");                 // a one-line notice ("Added — now 6 problems")
+  const [zoom, setZoom] = useState<null | { src: string; alt: string }>(null);
+  const [resume, setResume] = useState<SavedRun | null>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const runN = useRef(0);
+  const saving = track === "test" && !timed; // runs that can be resumed
   const tracking = !!track && !timed;
   useEffect(() => { if (tracking) setSkills(loadLearning().skills.filter((s) => s.t === id)); }, [tracking, id, phase]);
+  useEffect(() => { if (saving && phase === "setup") setResume(loadRun(id)); }, [saving, id, phase]);
 
   // Enter distraction-free focus mode while actively taking a test.
   useEffect(() => {
@@ -133,7 +156,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
 
   const resetQuestion = () => {
     setFeedback(null); setInput(""); setFields([]); setPicked(null);
-    setChecked([]); setStruck([]); setPairs([]); setAttempt(0); setRetryMsg("");
+    setChecked([]); setStruck([]); setPairs([]); setAttempt(0); setRetryMsg(""); setHintStep(0);
   };
 
   const begin = (ps: Problem[], s: number, redo: boolean) => {
@@ -159,10 +182,38 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     setErr(""); setPhase("loading"); setSeed(s); runOpts.current = o;
     try {
       const n = timed ? TIMED_BATCH : count, ps = await gen(s, n, o);
+      runN.current = n;
+      if (saving) clearRun(id);
       // Where each problem came from, so a missed one can be brought back for review.
       begin(ps.map((p, i) => (p.ref ? p : { ...p, ref: { t: id, s, o: o.join("."), n, i } })), s, false);
     }
     catch (e) { setErr(`Could not load this test: ${(e as Error).message}`); setPhase("setup"); }
+  };
+
+  // Resume a saved run: regenerate every problem from its reference, then restore the answers.
+  const resumeRun = async (r: SavedRun) => {
+    setErr(""); setPhase("loading");
+    try {
+      const base = await gen(r.seed, r.n, r.o), key = r.o.join(".");
+      const ps: Problem[] = [];
+      for (const ref of r.refs) {
+        const p0 = ref.t === id && ref.s === r.seed && ref.n === r.n && ref.o === key ? base[ref.i]
+          : (await (TESTS[ref.t]?.gen ?? gen)(ref.s, ref.n, ref.o ? ref.o.split(".").map(Number) : []))[ref.i];
+        if (!p0) throw new Error("the saved problems no longer exist");
+        ps.push({ ...p0, ref });
+      }
+      runSeed.current = r.seed; runOpts.current = r.o; runN.current = r.n; isRedo.current = false;
+      setSeed(r.seed); setOpts(r.o);
+      const as: Answer[] = r.answers.map((a) => ({ p: ps[a.i], given: a.given, ok: a.ok, tries: a.tries, score: a.score, hints: a.hints, solution: a.solution }));
+      answersRef.current = as; setAnswers(as); setProblems(ps); resetQuestion(); setSaveWarn(false);
+      setIdx(r.idx); setPhase("run");
+    } catch (e) { clearRun(id); setResume(null); setErr(`Could not resume: ${(e as Error).message}. Start a new test.`); setPhase("setup"); }
+  };
+  // Save the run after every answer (and when a problem is added), so it can be resumed.
+  const persist = (ps: Problem[], at: number, as: Answer[]) => {
+    if (!saving || isRedo.current || !ps.every((q) => q.ref)) return;
+    saveRun({ v: 1, id, seed: runSeed.current, o: runOpts.current, n: runN.current, refs: ps.map((q) => q.ref!), idx: at, when: Date.now(),
+      answers: as.map((a) => ({ i: ps.indexOf(a.p), given: a.given, tries: a.tries, score: a.score, ok: a.ok, hints: a.hints, solution: a.solution })) });
   };
 
   const phaseRef = useRef(phase); phaseRef.current = phase;
@@ -170,9 +221,13 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     if (phaseRef.current !== "run") return;
     phaseRef.current = "done";
     const done = answersRef.current;
+    if (saving && !isRedo.current) clearRun(id);
+    // Ended with fewer than half the problems answered: kept, but labelled partial and
+    // left out of skill levels (it says little about the skill).
+    const partial = !timed && !isRedo.current && done.length < Math.ceil(problems.length / 2);
     if (done.length && !isRedo.current) {
       const kind = groups.map((g, i) => g.choices[runOpts.current[i]]).filter(Boolean).join(" · ") || undefined;
-      const ok = saveResult({ suite: id, title, total: done.length, correct: Math.round(total(done) * 1e4) / 1e4, when: Date.now(), seed: runSeed.current, kind, o: groups.length ? runOpts.current.join(".") : undefined, n: timed ? undefined : problems.length });
+      const ok = saveResult({ suite: id, title, total: done.length, correct: Math.round(total(done) * 1e4) / 1e4, when: Date.now(), seed: runSeed.current, kind, o: groups.length ? runOpts.current.join(".") : undefined, n: timed ? undefined : problems.length, ...(partial ? { partial: true } : {}) });
       if (!ok) setSaveWarn(true);
     }
     setLearned(null);
@@ -185,10 +240,12 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
       };
       const outcomes: Outcome[] = done.filter((a) => a.p.ref).map((a) => {
         const label = a.p.skill ?? "", ref = a.p.ref!;
-        return { ref, label, title: track === "test" ? title : a.p.origin?.title ?? title, o: track === "test" ? skillOpts(label) : ref.o, score: a.score };
+        // Right after reading the full worked solution is not evidence of the skill (P0-6):
+        // it counts as a miss for levels and the review queue; the score shown is unchanged.
+        return { ref, label, title: track === "test" ? title : a.p.origin?.title ?? title, o: track === "test" ? skillOpts(label) : ref.o, score: a.solution ? 0 : a.score };
       });
       const before = loadLearning(), now = Date.now();
-      const res = recordRun(before, outcomes, track!, now);
+      const res = recordRun(before, outcomes, track!, now, { levels: !partial });
       if (!saveLearning(res.store)) setSaveWarn(true);
       // Optional rewards (P8): a review streak, and milestones earned by levels going up.
       const rewards = loadRewards(), had = new Set(milestones(before.skills).filter((m) => m.earned).map((m) => m.id));
@@ -210,6 +267,10 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
   }, [phase, timed, deadline]);
 
   const p = problems[idx];
+  // The hint ladder (P0-6): the problem's steps (or its one hint), then the full worked
+  // solution as the last step. Reading the solution first means the problem won't count
+  // toward the level (it does not change the score).
+  const ladder = p && !timed ? [...(p.steps ?? (p.hint ? [p.hint] : [])), ...((p.steps || p.hint) ? [p.solution] : [])] : [];
   const toggleStrike = (i: number) => {
     if (feedback) return;
     setStruck((prev) => {
@@ -248,8 +309,11 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
       if (i < 0) i = ps.findIndex((q) => q.prompt !== p.prompt);
       if (i >= 0) {
         const q = { ...ps[i], skill: ps[i].skill ?? p.skill, origin: p.origin, ref: ref ? { t: ref.t, s, o: o.join("."), n: m, i } : undefined };
-        setProblems((cur) => [...cur.slice(0, idx + 1), q, ...cur.slice(idx + 1)]);
+        const next = [...problems.slice(0, idx + 1), q, ...problems.slice(idx + 1)];
+        setProblems(next);
         resetQuestion(); setIdx(idx + 1);
+        setNote(`Added a similar problem — now ${next.length} problems.`);
+        persist(next, idx + 1, answersRef.current);
         setTimeout(() => inputRef.current?.focus(), 0);
       }
     } catch { /* keep going without it */ }
@@ -257,37 +321,64 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
   };
 
   const advance = () => {
-    resetQuestion();
-    if (idx + 1 >= problems.length) finish(); else setIdx(idx + 1);
+    resetQuestion(); setNote("");
+    if (idx + 1 >= problems.length) finish(); else { setIdx(idx + 1); persist(problems, idx + 1, answersRef.current); }
     setTimeout(() => inputRef.current?.focus(), 0);
   };
   const check = () => {
     if (!p || feedback || phase !== "run") return;
     const given: Given = { input, picked, checked, fields, pairs };
     // Never a silent dead button: say what is missing.
-    if (!answered(p, given)) { setRetryMsg(p.board ? "Pair every tile first." : p.choices ? (p.answerIndices ? "Tick at least one answer first." : "Pick an answer first.") : "Type your answer first."); return; }
+    if (!answered(p, given)) {
+      setRetryMsg(p.board ? "Pair every tile first." : p.choices ? (p.answerIndices ? "Tick at least one answer first." : "Pick an answer first.") : "Type your answer first.");
+      if (!p.choices && !p.board) setTimeout(() => inputRef.current?.focus(), 0);
+      return;
+    }
+    // Input that isn't a number at all: format help, not a wrong try (P0-4).
+    if (!timed) { const help = unreadable(p, given); if (help) { setRetryMsg(help); setTimeout(() => inputRef.current?.focus(), 0); return; } }
     const ok = grade(p, given);
     const tries = attempt + 1;
-    if (!ok && tries < (p.tries ?? 1) && !timed) {
+    // Typed answers get a second try with a nudge (never the answer) before the solution
+    // is shown; right on the second try scores half (P0-7). Tests with their own retry
+    // rules (the factor drill) keep them.
+    const revise = !timed && !p.choices && !p.board && p.tries === undefined;
+    const maxTries = p.tries ?? (revise ? 2 : 1);
+    if (!ok && tries < maxTries && !timed) {
       const help = p.onWrong?.(tries);
       setAttempt(tries);
-      setRetryMsg(help?.hint ?? "Not quite — try again.");
+      if (help) setRetryMsg(help.hint ?? "Not quite — try again.");
+      else {
+        const why = diagnose(p, given), hasHint = ladder.length > 1 && hintStep < ladder.length - 1;
+        if (hasHint && hintStep === 0) setHintStep(1);
+        setRetryMsg(`Not quite — try once more.${why ? " " + why : ""}${hasHint ? " A hint is open below." : ""}`);
+      }
       if (help?.prefill !== undefined) setInput(help.prefill);
       setTimeout(() => inputRef.current?.focus(), 0);
       return;
     }
-    const sc = score(p, given, tries);
-    answersRef.current = [...answersRef.current, { p, given, ok: ok && sc >= 1, tries, score: sc }]; setAnswers(answersRef.current);
+    const sc = revise ? (ok ? (tries === 1 ? 1 : 0.5) : 0) : score(p, given, tries);
+    const sawSolution = ladder.length > 0 && hintStep >= ladder.length;
+    answersRef.current = [...answersRef.current, { p, given, ok: ok && sc >= 1, tries, score: sc, hints: Math.min(hintStep, Math.max(0, ladder.length - 1)), solution: sawSolution }]; setAnswers(answersRef.current);
+    persist(problems, idx, answersRef.current);
     if (timed) { advance(); return; }
     setRetryMsg("");
     setFeedback({ ok: ok && sc >= 1, answer: rightAnswer(p), score: sc, given });
   };
 
   const cardRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { fitImages(cardRef.current); }, [idx, feedback, phase, problems]);
+  useEffect(() => { fitImages(cardRef.current, (src, alt) => setZoom({ src, alt })); }, [idx, feedback, phase, problems]);
+  useEffect(() => { if (feedback) nextRef.current?.focus({ preventScroll: true }); }, [feedback]);
+  useEffect(() => {
+    if (!zoom) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setZoom(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [zoom]);
 
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
+    if (zoom) return;
+    if (e.key === "Enter" && e.repeat) { e.preventDefault(); return; } // a held Enter submits once
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof Element && e.target.closest(".board")) return;
     if (p?.choices && !feedback) {
@@ -319,6 +410,18 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
         {intro ?? "Fresh problems every time, with worked solutions and missed-problem review."}
       </p>
       {setupExtra}
+      {resume && (
+        <div className="resumeCard" role="status">
+          <div>
+            <strong>Test in progress</strong>
+            <span className="muted small"> — {resume.answers.length} of {resume.refs.length} answered, {new Date(resume.when).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}.</span>
+          </div>
+          <div className="row">
+            <button className="primary" onClick={() => resumeRun(resume)}>Resume</button>
+            <button onClick={() => { clearRun(id); setResume(null); }}>Discard</button>
+          </div>
+        </div>
+      )}
       <div className="card">
         {groups.map((g, gi) => {
           if (g.choices.length <= 1) return null;
@@ -390,7 +493,8 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     const pct = answers.length ? Math.round((right / answers.length) * 100) : 0;
     const radius = 46, circ = 2 * Math.PI * radius;
     const strokeColor = pct >= 80 ? "var(--good)" : pct >= 60 ? "var(--amber)" : "var(--bad)";
-    const headline = !answers.length ? "Session ended" : pct === 100 ? "Perfect score" : pct >= 80 ? "Well done" : pct >= 60 ? "Solid progress" : "Keep practicing";
+    const partial = !timed && !isRedo.current && answers.length < Math.ceil(problems.length / 2);
+    const headline = !answers.length ? "Session ended" : isRedo.current ? "Redo finished" : partial ? "Ended early" : pct === 100 ? "Perfect score" : pct >= 80 ? "Well done" : pct >= 60 ? "Solid progress" : "Keep practicing";
     return (
       <main className="wrap wrapNarrow">
         <Link href="/" className="crumb">← All tests</Link>
@@ -404,18 +508,20 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
               </svg>
               <div className="scoreRingText">
                 <strong>{pct}%</strong>
-                <span>Score</span>
+                <span>{partial ? "Partial" : "Score"}</span>
               </div>
             </div>
             <div className="resultsMeta">
               <h2>{headline}</h2>
               <p className="muted" style={{ margin: 0 }}>
-                {fmtScore(right)} of {answers.length} correct{timed ? ` in ${timed} seconds` : ""}.
-                {!timed && answers.length < problems.length ? ` Answered ${answers.length} of ${problems.length}.` : ""}
+                {fmtScore(right)} of {answers.length} correct{timed ? ` in ${timed} seconds` : ""}
+                {!timed ? ` (answered ${answers.length} of ${problems.length})` : ""}.
+                {partial ? " Fewer than half were answered, so this run doesn't change your levels." : ""}
+                {isRedo.current ? " A redo checks you understood the solutions; it isn't saved, and missed problems still come back for review." : ""}
               </p>
               <div className="row" style={{ marginTop: ".95rem" }}>
                 <button className="primary" onClick={() => start(newSeed(), runOpts.current)}>New test</button>
-                {missed.length > 0 && <button onClick={() => begin(missed.map((m) => m.p), runSeed.current, true)}>Redo {missed.length} missed</button>}
+                {missed.length > 0 && <button onClick={() => begin(missed.map((m) => m.p), runSeed.current, true)} title="Right now, to check you understood the solutions. Review still brings them back later.">Redo {missed.length} missed now</button>}
                 {shareable && <button onClick={() => start(runSeed.current, runOpts.current)}>Same test</button>}
               </div>
               <p className="muted small" style={{ margin: ".75rem 0 0" }}>
@@ -430,7 +536,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
           </div>
 
           {answers.some((a) => a.score > 0 && a.score < 1) && (
-            <p className="muted small">Partly right problems count their share{answers.some((a) => a.p.board) ? " (the fraction of pairs right)" : " (factors found yourself)"} and are listed below.</p>
+            <p className="muted small">Partly right problems count their share{answers.some((a) => a.p.board) ? " (the fraction of pairs right)" : answers.some((a) => a.p.creditByTries) ? " (factors found yourself)" : " (right on the second try: half)"} and are listed below.</p>
           )}
           {saveWarn && <p role="alert" className="warn">Could not save this result to browser storage.</p>}
           {learned && (learned.changes.length > 0 || learned.queued > 0 || learned.retired > 0 || !!learned.streak?.days || !!learned.earned?.length || !!learned.toward?.length) && (
@@ -458,7 +564,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                   {m.p.image && <div className="mediaStage"><img className="qimg" src={m.p.image} alt="Picture for this question" /></div>}
                   {m.p.graph && <div className="mediaStage"><FunctionGraph spec={m.p.graph} /></div>}
                   {m.score > 0 && (
-                    <p className="muted small">Score: {fmtScore(m.score)} of 1{m.p.creditByTries ? ` (${m.tries === 2 ? "1 factor" : `${m.tries - 1} factors`} given as hint)` : ""}.</p>
+                    <p className="muted small">Score: {fmtScore(m.score)} of 1{m.p.creditByTries ? ` (${m.tries === 2 ? "1 factor" : `${m.tries - 1} factors`} given as hint)` : " (right on the second try)"}.</p>
                   )}
                   {m.p.board ? (
                     <PairBoard board={m.p.board} html={m.p.html} pairs={m.given.pairs ?? []} marks={boardMarks(m.p, m.given)} />
@@ -490,7 +596,11 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
       <div className="examBar">
         <div className="examBarInner">
           <div className="examBarLeft">
-            <Link href="/" className="examExit">← Exit</Link>
+            <Link href="/" className="examExit" onClick={(e) => {
+              if (!(answers.length || idx)) return;
+              const msg = saving && !isRedo.current ? "Leave this test? Your answers are saved: open the test again to resume." : "Leave this test? Your answers so far won't be saved.";
+              if (!window.confirm(msg)) e.preventDefault();
+            }}>← Exit</Link>
             <span className="runTitle">{title}</span>
           </div>
 
@@ -503,6 +613,11 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
 
           <div className="examBarRight">
             <span className="scorePill">{fmtScore(right)} right</span>
+            <button type="button" className="toolBtn endBtn" onClick={() => {
+              const left = timed ? 0 : problems.length - answers.length;
+              if (left > 0 && !window.confirm(`End the test with ${left} ${left === 1 ? "problem" : "problems"} unanswered? ${answers.length < Math.ceil(problems.length / 2) ? "With fewer than half answered it won't change your levels." : "Unanswered problems don't count."}`)) return;
+              finish();
+            }}>End test</button>
             {timed ? (
               <button
                 type="button"
@@ -532,6 +647,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
 
       <div className={`examWorkspace${showScratch ? " withScratch" : ""}`}>
         <div className="runnerCard" ref={cardRef}>
+          {note && <p className="muted small noteLine" role="status">{note}</p>}
           {p?.origin && <p className="origin">{skillName(p.origin)}{p.fresh ? " · same kind of problem, new numbers" : ""}</p>}
           <div className="prompt" data-bigfrac="">{p && <Content p={p} text={p.prompt.trim()} />}</div>
           {p?.image && <div className="mediaStage"><img className="qimg" src={p.image} alt="Picture for this question" /></div>}
@@ -576,7 +692,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                           className="elimBtn"
                           aria-pressed={isStruck}
                           aria-label={isStruck ? `Restore choice ${label}` : `Cross out choice ${label}`}
-                          title={isStruck ? `Restore ${label}` : `Cross out ${label} (or right-click)`}
+                          title={isStruck ? `Restore ${label}` : coarse ? `Cross out ${label}` : `Cross out ${label} (or right-click the choice)`}
                           onClick={() => toggleStrike(i)}
                         >
                           {isStruck ? "↺" : "✕"}
@@ -600,7 +716,12 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                     autoFocus={i === 0}
                     autoComplete="off"
                     inputMode="decimal"
-                    onFocus={(e) => { keyTarget.current = e.currentTarget; }}
+                    enterKeyHint={i < p.fields!.length - 1 ? "next" : "go"}
+                    onKeyDown={(e) => {
+                      // Enter moves to the next box; on the last it checks.
+                      if (e.key === "Enter" && i < p.fields!.length - 1) { e.preventDefault(); (e.currentTarget.closest("form")?.querySelectorAll("input")[i + 1] as HTMLInputElement | undefined)?.focus(); }
+                    }}
+                    onFocus={(e) => { keyTarget.current = e.currentTarget; if (coarse) { const el = e.currentTarget; setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 350); } }}
                     onChange={(e) => { const v = [...fields]; v[i] = e.target.value; setFields(v); }}
                   />
                 </label>
@@ -621,19 +742,33 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                 autoCapitalize="off"
                 spellCheck={false}
                 inputMode={p && numericAnswer(p) ? "decimal" : "text"}
-                onFocus={(e) => { keyTarget.current = e.currentTarget; }}
+                enterKeyHint="go"
+                onFocus={(e) => { keyTarget.current = e.currentTarget; if (coarse) { const el = e.currentTarget; setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 350); } }}
               />
               {p?.unit && <span className="unit">{p.unit}</span>}
             </form>
           )}
+          {p && !feedback && !p.choices && !p.board && !p.fields && echoTex(input) && (
+            <p className="echo" aria-live="polite">Reads as <MathText text={`$${echoTex(input)}$`} /></p>
+          )}
           {coarse && p && !feedback && !p.choices && !p.board && <SymbolBar keys={answerKeys(p, YOUNG.has(levelOf.get(p.ref?.t ?? id) ?? ""))} target={() => (keyTarget.current?.isConnected ? keyTarget.current : inputRef.current)} />}
 
           {retryMsg && !feedback && <p role="status" className="bad" style={{ margin: ".65rem 0" }}><MathText text={retryMsg} /></p>}
-          {p?.hint && !feedback && (
-            <details className="hintBox">
-              <summary>Show hint <span className="muted small">(it doesn't change your score)</span></summary>
-              <p><Content p={p} text={p.hint} /></p>
-            </details>
+          {ladder.length > 0 && !feedback && (
+            <div className="hintBox">
+              {ladder.slice(0, hintStep).map((h, i) => (
+                <div key={i} className={i === ladder.length - 1 ? "hintStep solutionStep" : "hintStep"}>
+                  <p className="hintLabel">{i === ladder.length - 1 ? "Worked solution" : ladder.length > 2 ? `Hint ${i + 1}` : "Hint"}</p>
+                  <Content p={p!} text={h} />
+                </div>
+              ))}
+              {hintStep < ladder.length && (
+                <button type="button" className="link hintBtn" onClick={() => setHintStep(hintStep + 1)}>
+                  {hintStep === ladder.length - 1 ? <>Show the worked solution <span className="muted small">(then this problem won't count toward your level)</span></>
+                    : hintStep === 0 ? <>Show a hint <span className="muted small">(it doesn't change your score)</span></> : "Next hint"}
+                </button>
+              )}
+            </div>
           )}
 
           {feedback && (
@@ -644,7 +779,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                   : (feedback.ok
                     ? "Correct."
                     : feedback.score > 0
-                      ? `Correct with ${attempt === 1 ? "1 factor" : `${attempt} factors`} given: ${fmtScore(feedback.score)} of 1.`
+                      ? (p.creditByTries ? `Correct with ${attempt === 1 ? "1 factor" : `${attempt} factors`} given: ${fmtScore(feedback.score)} of 1.` : "Right on the second try: half a point.")
                       : /<img|data:image|\.(gif|png|svg)/i.test(feedback.answer) || (p.choices && feedback.answer.length > 90)
                         ? <>Not quite — the right answer is marked in green.</>
                         : <>Not quite — the answer is <Content p={p} text={feedback.answer} />{/[.!?][\s$}]*(\\\))?\s*$/.test(feedback.answer.replace(/<[^>]*>/g, "")) ? "" : "."}</>)}
@@ -659,7 +794,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                 <button className="primary" onClick={check}>Check answer</button>
               ) : (
                 <>
-                  <button className="primary" onClick={advance} autoFocus>
+                  <button className="primary" onClick={advance} ref={nextRef}>
                     {idx + 1 >= problems.length ? "See results" : "Next problem"}
                   </button>
                   {!feedback.ok && !timed && !p.board && (
@@ -667,16 +802,21 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                   )}
                 </>
               )}
-              <button className="ghost" onClick={() => finish()}>Finish now</button>
             </div>
             <p className="kbdHint">
-              {p?.board ? "Tab & Space to pair · " : p?.choices && !feedback ? `${p.answerIndices ? "Letters A–" : "A–"}${String.fromCharCode(64 + p.choices.length)} to choose · Right-click to cross out · ` : ""}Enter to {feedback ? "continue" : "check"}
+              {p?.board ? "Tab & Space to pair · " : p?.choices && !feedback ? `${p.answerIndices ? "Letters A–" : "A–"}${String.fromCharCode(64 + p.choices.length)} to choose · Right-click or ✕ to cross out · ` : ""}Enter to {feedback ? "continue" : "check"}
             </p>
           </div>
         </div>
 
         {showScratch && <Scratchpad resetKey={`${runSeed.current}-${idx}`} />}
       </div>
+      {zoom && (
+        <div className="zoomOverlay" role="dialog" aria-modal="true" aria-label="Enlarged figure" onClick={() => setZoom(null)}>
+          <img src={zoom.src} alt={zoom.alt} />
+          <button type="button" className="zoomClose" autoFocus onClick={() => setZoom(null)}>Close</button>
+        </div>
+      )}
     </main>
   );
 }

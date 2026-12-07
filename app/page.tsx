@@ -145,7 +145,7 @@ export default function Home() {
             return (
               <Link key={`${r.suite}-${i}`} href={`/test/${r.suite}`} className="recentChip">
                 {r.title}
-                <em className={pct >= 80 ? "good" : pct >= 60 ? "amber" : "bad"}>{pct}%</em>
+                {r.partial ? <em className="muted">unfinished</em> : <em className={pct >= 80 ? "good" : pct >= 60 ? "amber" : "bad"}>{pct}%</em>}
               </Link>
             );
           })}

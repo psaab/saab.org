@@ -172,7 +172,7 @@ export default function Progress() {
                       <tr key={i}>
                         <td>{r.title}</td>
                         <td className="muted small">{r.kind ?? ""}</td>
-                        <td className={p >= 80 ? "ok" : undefined}>{fmtScore(r.correct)}/{r.total} ({p}%)</td>
+                        <td className={p >= 80 && !r.partial ? "ok" : undefined}>{fmtScore(r.correct)}/{r.total} ({p}%){r.partial ? <span className="muted small"> · partial: answered {r.total}{r.n ? ` of ${r.n}` : ""}</span> : null}</td>
                         <td className="muted small">{new Date(r.when).toLocaleString()}</td>
                         <td><Link href={retakeHref(r)}>Retake</Link></td>
                       </tr>

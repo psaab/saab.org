@@ -8,6 +8,9 @@ export interface Problem {
   graph?: GraphSpec;
   image?: string;          // picture shown with the prompt (e.g. a DMV road sign), path under public/
   hint?: string;
+  // A hint ladder: step 1 is a strategy or first step, later ones go further; the
+  // full `solution` is always the last rung. Without it the ladder is [hint].
+  steps?: string[];
   solution: string;
   choices?: string[];      // multiple choice (answerIndex is correct)
   answerIndex?: number;

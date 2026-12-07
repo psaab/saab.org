@@ -15,6 +15,7 @@
   --muted:#697284;
   --line:#e7e4dc;
   --line-strong:#d4cfc4;
+  --field-border:#8a8378;
 
   --primary:#2452d6;
   --primary-hover:#1c43b5;
@@ -55,6 +56,7 @@
   --muted:#8d99ae;
   --line:rgba(226,232,240,.10);
   --line-strong:rgba(226,232,240,.19);
+  --field-border:#6b7486;
 
   --primary:#6b96ff;
   --primary-hover:#8aacff;
@@ -220,7 +222,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
 
 input,select{
   font:inherit;font-size:.96rem;padding:.66rem .85rem;
-  border:1px solid var(--line-strong);border-radius:var(--radius-sm);
+  border:1px solid var(--field-border);border-radius:var(--radius-sm);
   width:100%;margin:.25rem 0 .85rem;
   background:var(--surface);color:var(--ink);
   box-shadow:var(--shadow-xs);
@@ -1008,4 +1010,35 @@ html:not([data-theme="dark"]) img[src*="/banks/moe/diff"][src*="/images_"]{filte
 @media (max-width:400px){
   .siteNav a{padding:.34rem .32rem;font-size:.82rem}
   .navBadge{font-size:0;min-width:0;width:7px;height:7px;padding:0;margin-left:.15rem;align-self:flex-start}
+}
+
+/* ---------------------------------------------------------------- P0 pass (docs/UX_RESEARCH.md §4) */
+/* Figures from the original site: a deliberate white card in both themes, capped, tap to enlarge. */
+img.figure{background:#fff;padding:6px;border:1px solid var(--field-border);border-radius:8px;cursor:zoom-in;max-height:380px;object-fit:contain}
+img.figure:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.zoomOverlay{position:fixed;inset:0;z-index:100;background:rgba(10,12,18,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:1rem;cursor:zoom-out}
+.zoomOverlay img{background:#fff;border-radius:10px;padding:10px;max-width:min(96vw,1100px);max-height:82vh;width:auto;height:auto;image-rendering:auto;min-width:min(92vw,700px);object-fit:contain}
+.zoomClose{min-height:44px}
+/* Typed-answer echo, hint ladder, notices */
+.echo{margin:.1rem 0 .5rem;color:var(--muted);font-size:.9rem}
+.hintBox .hintStep{margin:.5rem 0;padding:.6rem .8rem;border-left:3px solid var(--primary-border);background:var(--surface2);border-radius:0 8px 8px 0}
+.hintBox .solutionStep{border-left-color:var(--amber-border)}
+.hintLabel{margin:0 0 .25rem;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+button.hintBtn{padding:.4rem 0;min-height:36px}
+.noteLine{margin:0 0 .5rem}
+.resumeCard{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.6rem;margin:0 0 1rem;padding:.8rem 1rem;border:1px solid var(--primary-border);border-radius:var(--radius);background:var(--primary-soft)}
+.resumeCard .row{margin:0}
+.warnBox{margin:.8rem 0;padding:.75rem .9rem;border:1px solid var(--amber-border);background:var(--amber-bg);border-radius:var(--radius-sm)}
+.warnBox .row{margin-top:.6rem}
+input.tqBlank{border:2px dashed var(--field-border);background:var(--surface2)}
+.wsSummary{display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap}
+.endBtn{font-weight:600}
+/* Phones: Check / Next stay within thumb reach; 44 px targets on touch */
+@media (max-width:740px){
+  .runnerActions{position:sticky;bottom:0;z-index:6;background:var(--surface);margin:0 -1rem -1.2rem;padding:.65rem 1rem calc(.65rem + env(safe-area-inset-bottom));border-top:1px solid var(--line);box-shadow:0 -4px 12px rgba(0,0,0,.05)}
+  .runnerActionsLeft button{min-height:44px}
+}
+@media (pointer:coarse){
+  .elimBtn{min-width:44px;min-height:44px;opacity:.75}
+  .unpair{min-width:44px;min-height:44px}
 }

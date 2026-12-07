@@ -31,7 +31,7 @@ export async function reviewProblems(items: Item[], tests: Record<string, TestDe
     if (!p) continue;
     if (it.step >= 1 && !t.recall) {
       const sd = variantSeed(it);
-      const v = t.variant ? (p.slot ? await t.variant(sd, opts(it.o), p.slot).catch(() => null) : null)
+      const v = t.variant ? (p.slot ? await t.variant(sd, opts(it.o), p.slot, true).catch(() => null) : null)
         : (await run(t, sd, it.n, it.o))?.[it.i] ?? null; // tests without templates: the same position of a new set
       if (v && v.prompt !== p.prompt) p = { ...v, fresh: true };
     }

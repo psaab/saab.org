@@ -48,7 +48,8 @@ export interface RunResult { store: Store; changes: Change[]; queued: number; re
 const dueIn = (now: number, days: number) => now + days * DAY - 4 * 3_600_000;
 
 /** Record a finished run: update the review queue and skill levels. Pure. */
-export function recordRun(store: Store, outcomes: Outcome[], kind: RunKind, now: number): RunResult {
+/** levels: false records only the review queue (a run ended early says little about the skill). */
+export function recordRun(store: Store, outcomes: Outcome[], kind: RunKind, now: number, { levels = true } = {}): RunResult {
   const items = new Map(store.items.map((it) => [itemKey(it), it]));
   const skills = new Map(store.skills.map((s) => [skillKey(s.t, s.label), { ...s }]));
   let queued = 0, retired = 0;
@@ -74,7 +75,7 @@ export function recordRun(store: Store, outcomes: Outcome[], kind: RunKind, now:
   for (const o of outcomes) { const k = skillKey(o.ref.t, o.label); by.set(k, [...(by.get(k) ?? []), o]); }
   const mixedRun = kind !== "test" || by.size > 1;
   const changes: Change[] = [];
-  for (const [k, os] of by) {
+  for (const [k, os] of levels ? by : []) {
     const first = os[0], got = os.reduce((s, o) => s + o.score, 0);
     const old = skills.get(k);
     const s: Skill = old ?? { t: first.ref.t, title: first.title, label: first.label, o: first.o, level: 0, seen: 0, right: 0, last: now };

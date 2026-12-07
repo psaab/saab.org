@@ -11,9 +11,16 @@ export type Given = { input?: string; picked?: number | null; checked?: number[]
 export const normText = (s: string) =>
   s.toLowerCase().replace(/−/g, "-").replace(/[×*·]/g, "").replace(/\s+/g, "").replace(/^\+/, "");
 
-const near = (input: string, answer: number, tol = 0.01) => {
+// An answer like 1/3 has no short decimal: then a decimal must be right to at
+// least 3 places (0.333, not 0.33) unless the problem sets its own tolerance.
+const terminating = (a: number) => Math.abs(a * 1000 - Math.round(a * 1000)) < 1e-6;
+const near = (input: string, answer: number, tol?: number) => {
   const v = parseAnswer(input);
-  return v !== null && Math.abs(v - answer) <= tol + 1e-9;
+  if (v === null) return false;
+  const dec = input.trim().match(/\.(\d+)\s*%?$/);
+  if (tol === undefined && !terminating(answer) && dec && !input.includes("/"))
+    return dec[1].length >= 3 && Math.abs(v - answer) < 5e-4 + 1e-12;
+  return Math.abs(v - answer) <= (tol ?? 0.01) + 1e-9;
 };
 
 // Which board pairs are right (by tile content, so identical tiles are interchangeable).
@@ -45,11 +52,11 @@ export function grade(p: Problem, g: Given): boolean {
     return a.length === b.length && a.every((v, i) => v === b[i]);
   }
   if (p.choices) return g.picked === p.answerIndex;
-  if (p.fields) return p.fields.every((f, i) => near(g.fields?.[i] ?? "", f.answer, f.tolerance ?? 0.01));
+  if (p.fields) return p.fields.every((f, i) => near(g.fields?.[i] ?? "", f.answer, f.tolerance));
   const input = g.input ?? "";
   if (p.check) return p.check(input);
   if (p.accept?.some((a) => normText(a) === normText(input))) return true;
-  return p.answer !== undefined && near(input, p.answer, p.tolerance ?? 0.01);
+  return p.answer !== undefined && near(input, p.answer, p.tolerance);
 }
 
 const boardList = (b: NonNullable<Problem["board"]>, pairs: (number | null | undefined)[]) =>

@@ -264,3 +264,43 @@ test("share links: one short parameter, defaults left out, old links still read"
   assert.deepEqual(q("o=3.0"), { o: [3, 0] }, "practice links: options only");
   assert.deepEqual(q("p=<script>"), {}, "malformed: ignored");
 });
+
+test("typed answers: live echo, unreadable input is format help, first-try nudges never give the answer", async () => {
+  const { echoTex, unreadable, diagnose } = await import("../lib/answerecho.js");
+  assert.equal(echoTex("1 1/2"), "1\\tfrac{1}{2}");
+  assert.equal(echoTex("11/2"), "\\tfrac{11}{2}");
+  assert.notEqual(echoTex("1 1/2"), echoTex("11/2"), "a mixed number and an improper fraction read differently");
+  assert.equal(echoTex("-0 1/2"), "-0\\tfrac{1}{2}", "the sign of -0 1/2 is shown");
+  assert.equal(echoTex("42"), null, "plain numbers need no echo");
+  assert.equal(echoTex("x^2 - 3x"), "x^{2} - 3x");
+  const num = { prompt: "", solution: "", answer: 0.75 };
+  assert.match(unreadable(num, { input: "three quarters" })!, /couldn't read/);
+  assert.equal(unreadable(num, { input: "3/4" }), null);
+  assert.equal(unreadable({ ...num, check: () => true }, { input: "anything" }), null, "text answers are never 'unreadable'");
+  const f = { prompt: "", solution: "", fields: [{ label: "x", answer: 2 }, { label: "y", answer: 5 }] };
+  assert.match(unreadable(f, { fields: ["2", "?"] })!, /value of y/);
+  assert.equal(diagnose(num, { input: "-0.75" }), "Check the sign.");
+  assert.equal(diagnose(num, { input: "7.5" }), "Check the place value or the decimal point.");
+  assert.equal(diagnose({ ...num, answer: 120 }, { input: "118" }), "Close — check your arithmetic.");
+  assert.equal(diagnose(f, { fields: ["2", "4"] }), "x is right; check y.");
+  for (const g of ["-0.75", "7.5", "0.7"]) assert.ok(!diagnose(num, { input: g }).includes("0.75"), "never the answer");
+});
+
+test("exact fractions: 0.33 is not 1/3 (3 decimal places needed), terminating answers keep the usual tolerance", async () => {
+  const { grade } = await import("../lib/grade.js");
+  const third = { prompt: "", solution: "", answer: 1 / 3 };
+  assert.ok(grade(third, { input: "1/3" }));
+  assert.ok(!grade(third, { input: "0.33" }));
+  assert.ok(grade(third, { input: "0.333" }));
+  assert.ok(grade(third, { input: String(1 / 3) }));
+  assert.ok(grade({ prompt: "", solution: "", answer: 0.75 }, { input: "0.75" }));
+  assert.ok(grade({ prompt: "", solution: "", answer: 2.5 }, { input: "2.505" }), "terminating answers: tolerance 0.01 as before");
+  assert.ok(grade({ ...third, tolerance: 0.01 }, { input: "0.33" }), "a problem's own tolerance wins");
+});
+
+test("a run ended early records the review queue but leaves levels alone", () => {
+  const r = recordRun(empty(), [out(0, "Q"), out(1, "Q"), out(1, "Q"), out(1, "Q")], "test", T0, { levels: false });
+  assert.equal(r.queued, 1);
+  assert.equal(r.store.skills.length, 0);
+  assert.equal(r.changes.length, 0);
+});

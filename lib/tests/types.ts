@@ -15,7 +15,7 @@ export interface TestDef {
   gen: (seed: number, n: number, opts: number[]) => Problem[] | Promise<Problem[]>;
   // The same template as a generated problem (Problem.slot), with new numbers;
   // null when the template has no other version. Suites provide it.
-  variant?: (seed: number, opts: number[], slot: { src: number; k: number }) => Promise<Problem | null>;
+  variant?: (seed: number, opts: number[], slot: { src: number; k: number }, typed?: boolean) => Promise<Problem | null>;
   // Fact recall (vocabulary, road rules, fixed quiz items): review asks the
   // same item again rather than a variant.
   recall?: boolean;
