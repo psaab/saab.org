@@ -129,6 +129,7 @@ export interface SuiteConfig {
   counts?: number[];
   scoreNote?: string;
   presets?: TestDef["presets"];
+  orderChoice?: boolean;
 }
 
 /** A TestDef from a suite configuration. */
@@ -152,7 +153,7 @@ export function suite(c: SuiteConfig): TestDef {
   // An in-order-only suite (one-by-one sets) asks where to start first.
   if (c.inOrder?.only) { addWhich(); addAnswer(); } else { addAnswer(); addWhich(); }
   return {
-    id: c.id, title: c.title, intro: c.intro, counts: c.counts ?? [5, 10, 15, 20, 25, 30], options, ...(c.scoreNote ? { scoreNote: c.scoreNote } : {}), ...(c.presets ? { presets: c.presets } : {}),
+    id: c.id, title: c.title, intro: c.intro, counts: c.counts ?? [5, 10, 15, 20, 25, 30], options, ...(c.scoreNote ? { scoreNote: c.scoreNote } : {}), ...(c.presets ? { presets: c.presets } : {}), ...(c.orderChoice ? { orderChoice: true } : {}),
     variant: async (seed, opts, at, typed) => {
       const k = c.kinds[slot.kind !== undefined ? opts[slot.kind] ?? 0 : 0];
       // typed: recall the answer rather than recognise it among choices, where the suite offers typing

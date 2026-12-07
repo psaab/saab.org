@@ -50,7 +50,13 @@ export const SUITE_TESTS: TestDef[] = [
   suite({ id: "actuarial", title: "Actuarial Exams — P, FM, MFE, MLC, C", kinds: banks("actuarial", ACTUARIAL), inOrder: sizeOf(433),
     intro: "SOA-style problems from the original saab.org actuarial bank: about 1,600 templates with fresh numbers and worked solutions.",
     scoreNote: "Practice scores here are not calibrated to the SOA exams and don't predict a pass.",
-    presets: [{ label: "Exam P simulation", desc: "30 problems, 3 hours, answers at the end", n: 30, exam: true, kind: "Exam P", minutes: 180 }] }),
+    // Current SOA formats: P is 30 questions in 3 hours; FM 30 in 2.5 hours (since Oct 2022).
+    // MFE, MLC and C were retired in 2018, so they get no simulation.
+    presets: [
+      { label: "Exam P simulation", desc: "30 problems, 3 hours, answers at the end", n: 30, exam: true, kind: "Exam P", minutes: 180 },
+      { label: "Exam FM simulation", desc: "30 problems, 2½ hours, answers at the end", n: 30, exam: true, kind: "Exam FM", minutes: 150 },
+    ],
+    orderChoice: true }),
   suite({ id: "mathcounts", title: "MATHCOUNTS", inOrder: sizeOf(551),
     intro: "The original saab.org MATHCOUNTS bank: 551 problems in the style of the Sprint, Target, Team and Countdown rounds, each with fresh numbers and a worked solution.",
     // Round lengths as in the competition: Sprint 30 problems in 40 minutes; Target 8 problems

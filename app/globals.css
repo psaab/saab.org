@@ -1206,3 +1206,25 @@ button.presetCard span{font-size:.85rem;color:var(--ink-soft)}
 @media print{.graphHint,.graphSliders,.plotHint{display:none}}
 .playGraph{margin:.6rem 0 0}.playGraph>summary{cursor:pointer;font-weight:600}
 @media (pointer:coarse),(max-width:740px){.examBar .themeBtn{min-width:40px;min-height:40px;justify-content:center}}
+.wordParts{margin:.5rem 0 0;font-size:.95rem}
+.estimateRow{display:flex;align-items:center;gap:.4rem 1rem;flex-wrap:wrap;margin:0 0 .8rem;padding:.55rem .75rem;border:1px dashed var(--line-strong);border-radius:10px}
+.estimateRow input{max-width:9rem}
+.teachFirst{margin:0 0 1rem;padding:.6rem .85rem;border:1px solid var(--primary-border);border-radius:10px;background:var(--primary-soft)}
+.teachFirst>summary{cursor:pointer;font-weight:650}
+
+/* line + compare */
+.lineFields{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem}
+.linePt{display:inline-flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.linePt strong{min-width:1rem}
+.lineHandle{outline:none}
+.lineHandle:focus-visible circle{stroke:var(--ink);stroke-width:3}
+.lineHandle:focus-visible rect{stroke:var(--ink);stroke-dasharray:none}
+.fnCompare{margin:.7rem 0 0;padding:0}
+.fnCompare svg{width:100%;max-width:360px;height:auto;display:block;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.fnCompare figcaption{margin-top:.35rem}
+.fnKey{display:inline-flex;align-items:center;gap:.3rem;margin-right:.7rem;font-weight:600}
+.fnKey i{display:inline-block;width:1.4rem;height:0;border-top:3px solid var(--good)}
+.fnKey i.fnYours{border-top:3px dashed var(--bad)}
+.fnSame{margin:.6rem 0 0;font-size:.95rem}
+.lineInput svg,.plotInput svg{-webkit-user-select:none;user-select:none}
+.footerCredit{font-size:.85em;opacity:.9}.homeCredit{margin:.4rem 0 0}

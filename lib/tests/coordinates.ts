@@ -4,12 +4,16 @@
 //   - Plot a point: (a, b) itself.
 //   - Point on a line: the drawn line y = mx + c at a given x.
 //   - Reflect a point: the image of a marked point across an axis.
+//   - Draw the line: place two points so the line through them is y = mx + b
+//     (Problem.line, components/LineInput). Appended after "All kinds mixed" so older
+//     links keep their meaning; the mixed kind stays the first three.
 // Every point has whole-number coordinates, so placing snaps to the grid.
 import type { Problem } from "../problem";
 import type { GraphSpec } from "../graph";
 import type { TestDef } from "./types";
 import { mulberry32, sampleIdx, shuffle, type Rng } from "../rng";
 import { KIND_GROUP } from "../suite";
+import { lineText } from "../grade";
 
 const R = 7; // the grid runs from -R to R both ways
 const grid = (extra: Partial<GraphSpec> = {}): GraphSpec => ({ fn: "none", xMin: -R, xMax: R, yMin: -R, yMax: R, ...extra });
@@ -29,6 +33,7 @@ const lineTex = (m: number, c: number) => {
 
 type Make = () => Problem;
 export const KINDS = ["Plot a point", "Point on a line", "Reflect a point"] as const;
+const LINE_KIND = "Draw the line";
 
 function plotPoint(): Make[] {
   const out: Make[] = [];
@@ -76,22 +81,38 @@ function reflect(): Make[] {
   return out;
 }
 
-const BUILD = [plotPoint, pointOnLine, reflect];
+function drawLine(): Make[] {
+  const out: Make[] = [];
+  for (const m of [1, -1, 2, -2, 3, -3, 0.5, -0.5]) for (let b = -4; b <= 4; b++) {
+    const half = !Number.isInteger(m), run = half ? 2 : 1, rise = m * run;
+    const x2 = run, y2 = b + rise;
+    const mt = half ? `${m < 0 ? "-" : ""}\\frac{1}{2}` : n(m);
+    out.push(() => ({
+      prompt: `Draw the line $${lineText(m, b)}$: place two points on it.`,
+      line: { spec: grid(), m, b },
+      solution: `The line crosses the $y$-axis at $${P(0, b)}$ ${b === 0 ? "(nothing is added at the end, so it goes through the origin)" : "(the number added at the end)"}. The slope is $${mt}$: from $${P(0, b)}$ go ${run} ${run === 1 ? "unit" : "units"} right and ${Math.abs(rise)} ${Math.abs(rise) === 1 ? "unit" : "units"} ${rise > 0 ? "up" : "down"} to $${P(x2, y2)}$. The line through those two points is $${lineText(m, b)}$.`,
+    }));
+  }
+  return out;
+}
+
+const BUILD = [plotPoint, pointOnLine, reflect, drawLine];
 const pool = (k: number) => BUILD[k]();
 
 /** n problems of kind k (no repeats until the kind is used up). */
 function ofKind(r: Rng, k: number, count: number): Problem[] {
   const ps = pool(k);
-  return sampleIdx(r, ps.length, count).map((i) => ({ ...ps[i](), skill: KINDS[k] }));
+  return sampleIdx(r, ps.length, count).map((i) => ({ ...ps[i](), skill: k < KINDS.length ? KINDS[k] : LINE_KIND }));
 }
 
 export const COORDINATE_TESTS: TestDef[] = [{
   id: "coordinate-plot", title: "Coordinate Plane: Plot Points",
-  intro: "Put the point on the grid: click or tap to place it (drag to move it), use the arrow keys, or type its coordinates. Plot points, find the point on a line, and reflect points across the axes.",
-  options: [{ label: KIND_GROUP, choices: [...KINDS, "All kinds mixed"], default: 3 }],
+  intro: "Put the point on the grid: click or tap to place it (drag to move it), use the arrow keys, or type its coordinates. Plot points, find the point on a line, reflect points across the axes, and draw a line from its equation.",
+  options: [{ label: KIND_GROUP, choices: [...KINDS, "All kinds mixed", LINE_KIND], default: 3 }],
   gen: (seed, count, opts) => {
     const r = mulberry32(seed), k = opts[0] ?? 3;
     if (k < KINDS.length) return ofKind(r, k, count);
+    if (k === KINDS.length + 1) return ofKind(r, 3, count); // Draw the line
     // Mixed: the kinds in a shuffled, even rotation.
     const each = KINDS.map((_, j) => ofKind(r, j, Math.ceil(count / KINDS.length)));
     const order = shuffle(r, Array.from({ length: count }, (_, i) => i % KINDS.length));

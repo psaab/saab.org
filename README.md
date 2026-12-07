@@ -1,5 +1,10 @@
 # saab.org — Online Tests (modern replacement)
 
+*The tests on this site were written by **Elias Saab**, author of the
+original saab.org (1999–2026): the problem banks, templates, worked
+solutions and drills here are his. This rewrite only modernises how they
+are delivered.*
+
 **Live: https://saab-weld.vercel.app**
 
 Free online tests and math drills, rebuilt from the original Perl/CGI site

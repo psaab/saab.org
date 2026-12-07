@@ -368,3 +368,30 @@ test("confidence experiment: slips go one step back; confident misses come first
   const due = r.items.map((it) => ({ ...it, due: 0 }));
   assert.equal(itemKey(pickSession(due, 2, 3, new Set([k2]))[0]), k2, "confident misses first");
 });
+
+test("choiceWhy: numeric distractors named by the slip they look like; never for the right choice", async () => {
+  const { choiceWhy, choiceNumber } = await import("../lib/answerecho.js");
+  assert.equal(choiceNumber("$-\\frac{3}{4}$"), -0.75);
+  assert.equal(choiceNumber("\\(12\\)"), 12);
+  assert.equal(choiceNumber("All reals except $x = 3$"), null);
+  const p = { prompt: "", solution: "", choices: ["$36$", "$-36$", "$360$", "$35$", "$\\frac{1}{36}$", "$50$"], answerIndex: 0 };
+  assert.equal(choiceWhy(p, 0), null);
+  assert.match(choiceWhy(p, 1)!.text, /sign/); assert.ok(choiceWhy(p, 1)!.slip);
+  assert.match(choiceWhy(p, 2)!.text, /power of ten/);
+  assert.match(choiceWhy(p, 3)!.text, /one away/);
+  assert.match(choiceWhy(p, 4)!.text, /upside down/); assert.equal(choiceWhy(p, 4)!.slip, false);
+  assert.equal(choiceWhy(p, 5), null, "no reason guessed");
+  assert.equal(choiceWhy({ ...p, whyWrong: [undefined, undefined, undefined, undefined, undefined, "Because."] }, 5)!.text, "Because.");
+});
+
+test("word parts: matches by spelling, with known false matches left out", async () => {
+  const { wordParts } = await import("../lib/wordparts.js");
+  assert.deepEqual(wordParts("benevolent").map((w) => w.part), ["bene-"]);
+  assert.deepEqual(wordParts("somnambulist").map((w) => w.part), ["-somn-", "-ambul-"]);
+  for (const w of ["antiquated", "embellish", "vivacious", "maverick", "pedant", "cat"]) assert.deepEqual(wordParts(w), [], w);
+});
+
+test("didn't know: the latest miss tagged so gets a worked example first", async () => {
+  const { didntKnow } = await import("../lib/confidence.js");
+  assert.deepEqual([...didntKnow([{ k: "a", when: 1, ok: false, why: "know" }, { k: "b", when: 1, ok: false, why: "know" }, { k: "b", when: 2, ok: true }])], ["a"]);
+});

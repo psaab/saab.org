@@ -4,7 +4,47 @@ import type { Problem } from "./problem";
 import { parseAnswer } from "./rng";
 
 // pairs[i]: the right tile the student put with left tile i (boards). point: a placed point (plot).
-export type Given = { input?: string; picked?: number | null; checked?: number[]; fields?: string[]; pairs?: (number | null)[]; point?: [number, number] | null };
+// line: two points the learner placed (match-the-line).
+export type Given = { input?: string; picked?: number | null; checked?: number[]; fields?: string[]; pairs?: (number | null)[]; point?: [number, number] | null;
+  line?: [[number, number], [number, number]] | null };
+
+/** Slope and y-intercept of the line through two points (null: vertical or missing). */
+export function lineOf(l: Given["line"]): { m: number; b: number } | null {
+  if (!l) return null;
+  const [[x1, y1], [x2, y2]] = l;
+  if (![x1, y1, x2, y2].every(Number.isFinite) || x1 === x2) return null;
+  const m = (y2 - y1) / (x2 - x1);
+  return { m, b: y1 - m * x1 };
+}
+const lineOk = (p: Problem, g: Given) => {
+  const L = lineOf(g.line), tol = p.line!.tol ?? 1e-9;
+  return !!L && Math.abs(L.m - p.line!.m) <= tol && Math.abs(L.b - p.line!.b) <= tol;
+};
+/** A line's equation: "y = 2x - 3", "y = -\frac{1}{2}x + 1", "y = 4" (tex) or with plain halves. */
+export function lineText(m: number, b: number, tex = true): string {
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  m = r(m); b = r(b);
+  const frac = (v: number) => {
+    const a = Math.abs(v), half = Math.abs(a * 2 - Math.round(a * 2)) < 1e-9 && !Number.isInteger(a);
+    return half ? (tex ? `\\frac{${Math.round(a * 2)}}{2}` : `${Math.round(a * 2)}/2`) : String(a);
+  };
+  const mx = m === 0 ? "" : `${m < 0 ? "-" : ""}${Math.abs(m) === 1 ? "" : frac(m)}x`;
+  const bb = b === 0 ? "" : mx ? ` ${b < 0 ? "-" : "+"} ${frac(b)}` : `${b < 0 ? "-" : ""}${frac(b)}`;
+  return `y = ${mx}${bb}` + (mx || bb ? "" : "0");
+}
+/** A nudge for a wrong line (never the answer). */
+export function lineNudge(p: Problem, g: Given): string {
+  if (!p.line || !g.line) return "";
+  const [[x1], [x2]] = g.line;
+  if (x1 === x2) return "Your two points make an up-and-down line: move one of them sideways.";
+  const L = lineOf(g.line)!, tol = (p.line.tol ?? 0) + 1e-9;
+  const mOk = Math.abs(L.m - p.line.m) <= tol, bOk = Math.abs(L.b - p.line.b) <= tol;
+  const flipped = Math.abs(L.m + p.line.m) <= tol && p.line.m !== 0;
+  if (mOk && !bOk) return "The slope is right; check where it crosses the y-axis.";
+  if (bOk && !mOk) return flipped ? "It crosses the y-axis at the right place; check the direction: the slope has the wrong sign." : "It crosses the y-axis at the right place; check the slope.";
+  if (flipped) return "Check the direction: the slope has the wrong sign.";
+  return "";
+}
 
 /** A placed point is right when both coordinates are within tol of the target (snapped grids: exact). */
 const onTarget = (p: Problem, g: Given) => {
@@ -55,6 +95,7 @@ export const fmtScore = (x: number) => String(Math.round(x * 100) / 100);
 export function grade(p: Problem, g: Given): boolean {
   if (p.board) return boardMarks(p, g).every(Boolean);
   if (p.plot) return onTarget(p, g);
+  if (p.line) return lineOk(p, g);
   if (p.answerIndices) {
     const a = [...(g.checked ?? [])].sort((x, y) => x - y), b = [...p.answerIndices].sort((x, y) => x - y);
     return a.length === b.length && a.every((v, i) => v === b[i]);
@@ -73,6 +114,7 @@ const boardList = (b: NonNullable<Problem["board"]>, pairs: (number | null | und
 export function rightAnswer(p: Problem): string {
   if (p.board) return boardList(p.board, p.board.match);
   if (p.plot) return `$(${texNum(p.plot.target[0])}, ${texNum(p.plot.target[1])})$`;
+  if (p.line) return `$${lineText(p.line.m, p.line.b)}$`;
   if (p.answerIndices) return p.answerIndices.map((i) => p.choices![i]).join("; ");
   if (p.choices) return p.choices[p.answerIndex ?? 0];
   if (p.answerLabel) return p.answerLabel;
@@ -83,6 +125,11 @@ export function rightAnswer(p: Problem): string {
 export function givenAnswer(p: Problem, g: Given): string {
   if (p.board) return boardList(p.board, p.board.left.map((_, i) => g.pairs?.[i]));
   if (p.plot) return g.point ? `(${texNum(g.point[0])}, ${texNum(g.point[1])})`.replace(/-/g, "−") : "(nothing)"; // shown as plain text
+  if (p.line) {
+    if (!g.line) return "(nothing)";
+    const L = lineOf(g.line);
+    return (L ? lineText(L.m, L.b, false) : `x = ${texNum(g.line[0][0])}`).replace(/-/g, "−");
+  }
   if (p.answerIndices) return (g.checked ?? []).map((i) => p.choices![i]).join("; ") || "(nothing)";
   if (p.choices) return g.picked == null ? "(nothing)" : p.choices[g.picked];
   if (p.fields) return p.fields.map((f, i) => `${f.label} = ${g.fields?.[i]?.trim() || "?"}`).join(", ");
@@ -93,6 +140,7 @@ export function givenAnswer(p: Problem, g: Given): string {
 export function answered(p: Problem, g: Given): boolean {
   if (p.board) return p.board.left.every((_, i) => g.pairs?.[i] != null);
   if (p.plot) return !!g.point && Number.isFinite(g.point[0]) && Number.isFinite(g.point[1]);
+  if (p.line) return !!g.line && g.line.flat().every(Number.isFinite) && (g.line[0][0] !== g.line[1][0] || g.line[0][1] !== g.line[1][1]);
   if (p.answerIndices) return (g.checked ?? []).length > 0;
   if (p.choices) return g.picked != null;
   if (p.fields) return p.fields.every((_, i) => (g.fields?.[i] ?? "").trim() !== "");

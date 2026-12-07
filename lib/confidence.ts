@@ -52,3 +52,10 @@ export function metric(rs: ConfRecord[]): { group: Group; n: number; right: numb
   }
   return [...out].map(([group, v]) => ({ group, ...v }));
 }
+
+/** Items whose latest answer was a miss tagged "didn't know": the next review shows a worked example first. */
+export function didntKnow(rs: ConfRecord[]): Set<string> {
+  const latest = new Map<string, ConfRecord>();
+  for (const r of rs) { const l = latest.get(r.k); if (!l || r.when > l.when) latest.set(r.k, r); }
+  return new Set([...latest.values()].filter((r) => !r.ok && r.why === "know").map((r) => r.k));
+}

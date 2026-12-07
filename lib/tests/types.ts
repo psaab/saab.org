@@ -26,5 +26,8 @@ export interface TestDef {
   scoreNote?: string;
   // Named setups shown above the options (e.g. a DMV exam simulator: 36 questions, answers at the end).
   // kind: a choice of the "Kind of problems" group; minutes: an exam time limit (submits at 0).
+  // Exam mode may serve its problems grouped (in the bank's order, which keeps related templates
+  // together) instead of shuffled: the SOA's grouped-vs-randomised choice.
+  orderChoice?: boolean;
   presets?: { label: string; desc: string; n: number; exam?: boolean; kind?: string; minutes?: number }[];
 }

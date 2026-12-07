@@ -34,6 +34,12 @@ export interface Problem {
   board?: { left: string[]; right: string[]; match: number[] };
   // Place a point on a grid (components/PlotInput): right when within tol of target.
   plot?: { spec: GraphSpec; target: [number, number]; tol?: number };
+  // Draw a line through two points (components/LineInput): right when slope m and intercept b match.
+  line?: { spec: GraphSpec; m: number; b: number; tol?: number };
+  // A worked example shown before this problem (review: after a "didn't know" miss).
+  teach?: Problem;
+  // Ask for an unscored estimate first (word problems with a number answer).
+  estimate?: boolean;
   // Why each wrong choice is wrong (index = choice): shown after that choice is picked.
   whyWrong?: (string | undefined)[];
   lookup?: string;         // an English word the feedback can look up in the site's dictionary (Webster 1913)

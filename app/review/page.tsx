@@ -8,8 +8,9 @@ import Runner from "@/components/Runner";
 import { TESTS } from "@/lib/registry";
 import { CATALOG } from "@/lib/catalog";
 import ConfidenceSetting from "@/components/ConfidenceSetting";
-import { loadConf, loadConfidenceOn, sureMisses } from "@/lib/confidence";
-import { dueItems, dueLabel, loadExamDate, loadExamDay, loadLearning, nextDue, pickSession, saveExamDate, skillName, SESSION_MAX, PER_SKILL, type Item, type Store } from "@/lib/learning";
+import { didntKnow, loadConf, loadConfidenceOn, sureMisses } from "@/lib/confidence";
+import { freshVersion } from "@/lib/retry";
+import { itemKey, dueItems, dueLabel, loadExamDate, loadExamDay, loadLearning, nextDue, pickSession, saveExamDate, skillName, SESSION_MAX, PER_SKILL, type Item, type Store } from "@/lib/learning";
 import { mixedProblems, reviewProblems } from "@/lib/review-gen";
 
 const CATEGORY = new Map(CATALOG.map((e) => [e.id, e.category]));
@@ -132,7 +133,18 @@ export default function ReviewPage() {
             </ul>
           </div>
         </>}
-        gen={async (_seed, n) => reviewProblems(pickSession(dueItems(loadLearning(), Date.now()), n, PER_SKILL, loadConfidenceOn() ? sureMisses(loadConf()) : undefined), TESTS)}
+        gen={async (seed, n) => {
+          const on = loadConfidenceOn(), recs = on ? loadConf() : [];
+          const ps = await reviewProblems(pickSession(dueItems(loadLearning(), Date.now()), n, PER_SKILL, on ? sureMisses(recs) : undefined), TESTS);
+          if (!on) return ps;
+          // "Didn't know" last time: a worked example of the same kind comes first.
+          const teach = didntKnow(recs);
+          return Promise.all(ps.map(async (p, i) => {
+            if (!p.ref || !teach.has(itemKey(p.ref))) return p;
+            const ex = await freshVersion(p, TESTS, (seed + 104_729 * (i + 1)) % 2_147_483_647 || 1);
+            return ex ? { ...p, teach: ex } : p;
+          }));
+        }}
       />
     );
   }

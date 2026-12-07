@@ -61,3 +61,28 @@ export function diagnose(p: Problem, g: Given): string {
   if (a !== 0 && Math.abs(v - a) / Math.abs(a) < 0.1) return "Close — check your arithmetic.";
   return "";
 }
+
+/** A multiple-choice option as a plain number, when it is one: "$-3$", "\frac{3}{4}", "1 1/2", "\$12". */
+export function choiceNumber(c: string): number | null {
+  let s = c.replace(/<[^>]*>/g, "").replace(/\\[()]/g, "").replace(/\$/g, "").replace(/\\\\?\$/g, "").replace(/\\[,;!]|\\ /g, "").trim();
+  s = s.replace(/^\\?\$/, "").replace(/^(-?)\s*\\[dt]?frac\{(\d+)\}\{(\d+)\}$/, "$1$2/$3").replace(/^(\d+)\s*\\[dt]?frac\{(\d+)\}\{(\d+)\}$/, "$1 $2/$3");
+  if (!/^-?[\d.,\s/]+%?$/.test(s) || !/\d/.test(s)) return null;
+  return parseAnswer(s);
+}
+
+/** Why a picked wrong choice is wrong (P0-7 / P2-4): the test's own whyWrong text, else, when the
+ *  choices are numbers, the kind of slip it looks like. Never restates the answer. slip: a careless
+ *  slip rather than a misunderstanding (suggests the "Slip" tag in the confidence experiment). */
+export function choiceWhy(p: Problem, picked: number | null | undefined): { text: string; slip: boolean } | null {
+  if (picked == null || !p.choices || p.answerIndex === undefined || picked === p.answerIndex) return null;
+  const own = p.whyWrong?.[picked];
+  if (own) return { text: own, slip: false };
+  const v = choiceNumber(p.choices[picked]), a = choiceNumber(p.choices[p.answerIndex]);
+  if (v === null || a === null || a === 0) return null;
+  const close = (x: number, y: number) => Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(y));
+  if (close(v, -a)) return { text: "This one has the right size but the wrong sign.", slip: true };
+  if ([10, 100, 1000, 0.1, 0.01, 0.001].some((k) => close(v, a * k))) return { text: "This one is off by a power of ten: check the place value or the decimal point.", slip: true };
+  if (v !== 0 && close(v, 1 / a) && !close(a, 1) && !close(a, -1)) return { text: "This one is the answer turned upside down: check which number goes on top.", slip: false };
+  if (Number.isInteger(a) && Number.isInteger(v) && Math.abs(v - a) === 1) return { text: "This one is one away: check the last step, or whether to count both ends.", slip: true };
+  return null;
+}
