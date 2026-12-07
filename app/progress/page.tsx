@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { loadResults, clearResults, importResults, type Result } from "@/lib/progress";
 import { fmtScore } from "@/lib/grade";
-import { LEVELS, clearLearning, dueItems, loadLearning, loadRewards, mergeStores, milestones, parseStore, saveLearning, saveRewards, skillKey, streakInfo, toMastered, type Store } from "@/lib/learning";
+import { LEVELS, clearLearning, dueItems, loadLearning, loadRewards, mergeStores, milestones, parseStore, rhythm, saveLearning, saveRewards, skillKey, streakInfo, toMastered, type Store } from "@/lib/learning";
 
 const REVIEW_IDS = new Set(["review", "mixed-review"]);
 
@@ -83,8 +83,8 @@ export default function Progress() {
             <div><strong>{overall}%</strong><span>Accuracy</span></div>
             <div><strong>{fmtScore(totalC)} / {totalQ}</strong><span>Solved</span></div>
             <div><strong>{masteredCount} / {skills.length}</strong><span>Skills mastered</span></div>
-            <div><strong><Link href="/review">{dueCount}</Link></strong><span>Due for review</span></div>
-            {rewards && <div><strong>{streakInfo(learn, Date.now()).days}</strong><span>Review streak (days){streakInfo(learn, Date.now()).freezes ? " · 1 freeze" : ""}</span></div>}
+            <div><strong>{dueCount ? <Link href="/review">{dueCount}</Link> : 0}</strong><span>Due for review</span></div>
+            {rewards && <div><strong>{rhythm(learn, Date.now()).days} / 7</strong><span>Review days, last 7</span></div>}
             <div><strong>{rows.length}</strong><span>Sessions</span></div>
           </div>
 
@@ -120,7 +120,8 @@ export default function Progress() {
               <input type="checkbox" checked={rewards} onChange={(e) => { setRewards(e.target.checked); saveRewards(e.target.checked); }} />
               Show a review streak and milestones
             </label>
-            <p className="muted small">Off unless you want it. The streak counts days with a review done, not tests started; every 7 days in a row earns a freeze that covers one missed day. Milestones come from skills going up a level, never from how much you do.</p>
+            <p className="muted small">Off unless you want it. It shows how many of the last 7 days had a review (a weekly rhythm — no need for every day), and a streak of days in a row; every 7 days in a row earns a freeze that covers one missed day. Only reviews count, not tests started. Milestones come from skills going up a level, never from how much you do.</p>
+            {rewards && <p className="small">Reviewed {rhythm(learn, Date.now()).days} of the last 7 days{streakInfo(learn, Date.now()).days ? ` · streak ${streakInfo(learn, Date.now()).days} ${streakInfo(learn, Date.now()).days === 1 ? "day" : "days"}` : ""}.</p>}
             {rewards && (
               <ul className="milestones">
                 {milestones(learn.skills).map((m) => (

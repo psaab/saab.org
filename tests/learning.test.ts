@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import "./helpers.js";
 import { registerBank } from "../lib/legacy.js";
 import { DMV_SOURCE } from "../lib/banks.js";
-import { streak, streakInfo, toMastered, milestones, dayKey, type Skill, DAY, STEPS, MIN_TEST, empty, recordRun, dueItems, pickSession, parseStore, mergeStores, itemKey, type Outcome, type Store } from "../lib/learning.js";
+import { pickMixed, rhythm, streak, streakInfo, toMastered, milestones, dayKey, type Skill, DAY, STEPS, MIN_TEST, empty, recordRun, dueItems, pickSession, parseStore, mergeStores, itemKey, type Outcome, type Store } from "../lib/learning.js";
 import { reviewProblems, mixedProblems } from "../lib/review-gen.js";
 import { TESTS } from "../lib/registry.js";
 import { KIND_GROUP } from "../lib/suite.js";
@@ -303,4 +303,48 @@ test("a run ended early records the review queue but leaves levels alone", () =>
   assert.equal(r.queued, 1);
   assert.equal(r.store.skills.length, 0);
   assert.equal(r.changes.length, 0);
+});
+
+test("mixed picks prefer other kinds of the same test (easy to confuse), then fill from other tests", () => {
+  const sk = (t: string, label: string, level: 0 | 1 | 2 | 3 | 4 = 2): Skill => ({ t, title: t, label, o: "", level, seen: 4, right: 3, last: T0 });
+  const skills = [sk("calculus", "Limits"), sk("grade3-ch7", "Halves"), sk("calculus", "Derivatives"), sk("hsm", "Sets"), sk("calculus", "Integrals"), sk("grade3-ch7", "Thirds")];
+  const id = <T,>(xs: T[]) => xs; // no shuffle: the first listed skill leads
+  const six = pickMixed(skills, 6, id).map((s) => s.label);
+  assert.deepEqual(six.slice(0, 3), ["Limits", "Derivatives", "Integrals"], "same-test kinds come right after the first");
+  assert.equal(six.length, 6, "then the other tests fill the session");
+  const three = pickMixed(skills, 3, id);
+  assert.deepEqual(three.map((s) => s.t), ["calculus", "calculus", "grade3-ch7"], "at most two thirds from one test");
+  assert.deepEqual(pickMixed([sk("a", "x", 0)], 3, id), [], "not-started skills are never picked");
+});
+
+test("rhythm: days with a review among the last 7, today included", () => {
+  const D = (i: number) => dayKey(T0 + i * DAY);
+  const st = (ds: number[]): Store => ({ ...empty(), days: ds.map(D) });
+  assert.deepEqual(rhythm(st([0, 2, 4, 6]), T0 + 6 * DAY), { days: 4, of: 7 });
+  assert.deepEqual(rhythm(st([0, 1]), T0 + 9 * DAY), { days: 0, of: 7 }, "older days drop out");
+  assert.deepEqual(rhythm(empty(), T0), { days: 0, of: 7 });
+});
+
+test("retry: missed problems come back with new numbers (same kind); recall tests ask the same item", async () => {
+  const { freshMissed } = await import("../lib/retry.js");
+  for (const t of ["calculus", "grade3-2020a-1", "fraction"]) {
+    const def = TESTS[t]; if (!def) continue;
+    const ps = (await def.gen(4242, 6, [])).map((p, i) => ({ ...p, ref: { t, s: 4242, o: "", n: 6, i } }));
+    const { problems, fresh } = await freshMissed(ps.slice(0, 3), TESTS, 99);
+    assert.equal(problems.length, 3);
+    assert.ok(fresh >= 1, `${t}: at least one new version`);
+    problems.forEach((q, i) => {
+      if (!q.fresh) return;
+      assert.notEqual(q.prompt, ps[i].prompt, `${t}: new numbers`);
+      assert.equal(q.skill ?? "", ps[i].skill ?? "", `${t}: same skill`);
+      assert.equal(!!q.choices, !!ps[i].choices, `${t}: same answer mode`);
+    });
+  }
+  const dmv = TESTS.dmv;
+  if (dmv) {
+    const ps = (await dmv.gen(5, 3, [])).map((p, i) => ({ ...p, ref: { t: "dmv", s: 5, o: "", n: 3, i } }));
+    const { problems, fresh } = await freshMissed(ps, TESTS, 7);
+    assert.equal(fresh, 0);
+    assert.deepEqual(problems.map((q) => q.prompt), ps.map((q) => q.prompt));
+  }
 });

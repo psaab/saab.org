@@ -34,7 +34,10 @@ app/            Next.js App Router pages
     report/       printable / shareable report (lib/report.ts; the share link's data is in the #fragment)
   review/         spaced review queue and mixed review (lib/learning.ts, lib/review-gen.ts)
 components/
-  Runner.tsx      setup → run → results → redo-missed; option groups, retries, timed mode
+  Runner.tsx      setup → run → results → try again; option groups, retries, timed mode (timer can be
+                  turned off), exam mode (answers at the end, flag / jump), endless practice
+  WorkedExample   unscored worked + completion example before a run (default on for new Grade 3 / elementary skills)
+  PrintView       print any seeded test (student / teacher key, Version B) and Present mode
   FunctionGraph   SVG function plots / marked points
   MathText        LaTeX via MathJax 4 → SVG (lib/mathrender.ts): $…$, \(…\), \[…\]; \$ = literal dollar.
                   Fira (sans-serif) math font; wide formulas line-break to fit; inline \frac is
@@ -59,6 +62,7 @@ lib/
                   added here too (tests/levels.test.ts fails otherwise)
   rng.ts          mulberry32 seeded RNG, sampling without repeats, fraction helpers
   learning.ts     review queue (1/3/7/16/35-day ladder) + per-skill mastery levels; pure, localStorage wrapper at the end
+  retry.ts        "only the missed ones, new numbers" after a run (same rules as review variants)
   review-gen.ts   regenerates review problems from (test, seed, options, count, index) refs — needs the registry
   keys.ts         on-screen symbol keys for typed answers (by answer TYPE, never value)
 data/
@@ -146,6 +150,9 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   `serveRandom` never repeats a template until the kind is used up, and
   `serveInOrder` gives "Problems 11–20". New option groups go at the end
   (the Runner fills missing values of older links with defaults).
+- **Optional TestDef fields:** `passMark` (pass/fail tests: PASS banner, "N more to pass"),
+  `presets` (named setups such as the DMV exam simulator; their counts are valid in links),
+  `scoreNote` (shown beside scores). `?topic=<kind name or slug>` opens a suite with that kind chosen.
 - **Kind selectors are parity, not decoration.** The original suites have
   exact kind lists (calculus 13, HSM 4, actuarial 5 exams, MATHCOUNTS 9, forab 14,
   vocab blocks-of-30, DMV 10/20/30/40). They are `options` on the TestDefs.

@@ -123,6 +123,10 @@ for (const tid of ids) {
   }
   const hasStart = await waitFor(`[...document.querySelectorAll("button")].some(b=>b.textContent==="Start test" && !b.disabled)`, 6000);
   const started = hasStart && await ev(`(() => { const b=[...document.querySelectorAll("button")].find(b=>b.textContent==="Start test"); if(!b) return false; b.click(); return true; })()`);
+  // A worked example may come first (new skills on Grade 3 / elementary tests): check it renders, then skip it.
+  if (started && await waitFor(`!!document.querySelector(".exampleCard") || !!document.querySelector(".runnerCard")`, 8000)
+    && await ev(`!!document.querySelector(".exampleCard")`))
+    await ev(`[...document.querySelectorAll("button")].find(b=>b.textContent==="Skip to the test")?.click()`);
   if (started) await waitFor(`!!document.querySelector(".prompt")`, 8000);
   const qMathMs = await mathWait();
   // Images over a real network may still be loading: wait (up to 8 s) before judging them broken.

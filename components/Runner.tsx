@@ -22,12 +22,21 @@ import { clearRun, loadRun, saveRun, type SavedRun } from "@/lib/runstate";
 // Young learners' whole-number answers need no minus or fraction keys.
 const YOUNG = new Set(["grade3", "elementary"]);
 import { KIND_GROUP } from "@/lib/suite";
-import { LEVELS, loadLearning, loadRewards, milestones, recordRun, saveLearning, skillKey, streakInfo, toMastered, type Change, type Outcome, type RunKind, type Skill, skillName } from "@/lib/learning";
+import { LEVELS, MIN_TEST, loadLearning, loadRewards, milestones, recordRun, rhythm, saveLearning, skillKey, streakInfo, toMastered, type Change, type Outcome, type RunKind, type Skill, skillName } from "@/lib/learning";
 import { TESTS } from "@/lib/registry";
+import { loadResults } from "@/lib/progress";
+import { freshMissed } from "@/lib/retry";
+import type { TestDef } from "@/lib/tests/types";
+import PrintView from "@/components/PrintView";
+import WorkedExample from "@/components/WorkedExample";
 
 export type Gen = (seed: number, count: number, opts: number[]) => Problem[] | Promise<Problem[]>;
 // hints: hint steps opened; solution: the full worked solution was opened before answering.
 interface Answer { p: Problem; given: Given; ok: boolean; tries: number; score: number; hints?: number; solution?: boolean }
+// Exam mode keeps each problem's unchecked answer until the whole test is submitted.
+interface Draft { input: string; picked: number | null; checked: number[]; fields: string[]; pairs: Pairs; struck: number[] }
+const ENDLESS = 200; // "Just practice": problems generated up front; the learner stops whenever
+const LEVEL_GROUP = /^(level|degree)$/i;
 const total = (as: Answer[]) => as.reduce((s, a) => s + a.score, 0);
 const newSeed = () => Math.floor(Math.random() * 1e9);
 // A "solution" that only restates the answer ("Correct: 5", "Correct answer: …", "word — meaning")
@@ -71,6 +80,14 @@ function repeatsAnswer(solution: string, answer: string) {
   return rest === a || (s.endsWith(a) && s.length - a.length < 40 && /[—:-]\s*$/.test(s.slice(0, s.length - a.length)));
 }
 const TIMED_BATCH = 300;
+/** What moves a skill to its next level, in words (the rules in lib/learning.ts). */
+function toNext(k: Skill): string {
+  if (k.level >= 4) return "Mastered. Mixed reviews keep it there.";
+  if (k.level === 3) return `Proficient. ${toMastered(k)}.`;
+  if (k.level === 2) return `Familiar. All right in a run of ${MIN_TEST} or more for Proficient.`;
+  return `${LEVELS[k.level]}. 70% or more in a run of ${MIN_TEST} or more for Familiar; all right for Proficient.`;
+}
+const MIN_ENDLESS = 4; // an endless run with fewer answers is labelled partial
 
 export function Content({ p, text }: { p: Problem; text: string }) {
   return <MathText text={text} html={p.html} />;
@@ -78,16 +95,21 @@ export function Content({ p, text }: { p: Problem; text: string }) {
 
 /** track: record results in the learning store (review queue, skill levels) as this kind of run.
  *  shareable: offer the quiz number and links (not for review sessions, whose problems are personal). */
-export default function Runner({ id, title, gen, timed, options, counts, intro, track, shareable = true, setupExtra }: {
+export default function Runner({ id, title, gen, timed: timedProp, options, counts, intro, track, shareable = true, setupExtra, passMark, scoreNote, presets }: {
   id: string; title: string; gen: Gen; timed?: number; options?: OptionGroup[]; counts?: number[]; intro?: string;
   track?: RunKind; shareable?: boolean; setupExtra?: ReactNode;
+  passMark?: TestDef["passMark"]; scoreNote?: string; presets?: TestDef["presets"];
 }) {
+  // A timed drill can be taken with the timer off: the same problems, no clock (P1-10).
+  const [timerOff, setTimerOff] = useState(false);
+  const timed = timedProp && !timerOff ? timedProp : undefined;
   const groups = options ?? [];
-  const countList = counts ?? [5, 10, 15, 20, 30];
-  const [count, setCount] = useState(countList[1] ?? countList[0]);
+  const baseCounts = counts ?? [5, 10, 15, 20, 30];
+  const countList = [...new Set([...baseCounts, ...(presets ?? []).map((q) => q.n)])].sort((a, b) => a - b);
+  const [count, setCount] = useState(baseCounts[1] ?? baseCounts[0]);
   const [opts, setOpts] = useState<number[]>(() => groups.map((g) => g.default ?? 0));
   const [seed, setSeed] = useState<number | null>(null);
-  const [phase, setPhase] = useState<"setup" | "loading" | "run" | "done">("setup");
+  const [phase, setPhase] = useState<"setup" | "loading" | "example" | "run" | "done" | "print" | "present">("setup");
   const [problems, setProblems] = useState<Problem[]>([]);
   const [idx, setIdx] = useState(0);
   const [input, setInput] = useState("");
@@ -115,14 +137,32 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
   const keyTarget = useRef<HTMLInputElement | null>(null); // the answer box the symbol keys type into
   const coarse = useCoarsePointer();
   const [skills, setSkills] = useState<Skill[]>([]);
-  const [learned, setLearned] = useState<null | { changes: Change[]; queued: number; retired: number; streak?: { days: number; freezes: number }; earned?: string[]; toward?: string[] }>(null);
+  const [learned, setLearned] = useState<null | { changes: Change[]; queued: number; retired: number; streak?: { days: number; freezes: number }; week?: number; earned?: string[]; toward?: string[]; ahead?: string[] }>(null);
   const [similarBusy, setSimilarBusy] = useState(false);
   const [hintStep, setHintStep] = useState(0);          // hint ladder steps shown for this problem
   const [note, setNote] = useState("");                 // a one-line notice ("Added — now 6 problems")
   const [zoom, setZoom] = useState<null | { src: string; alt: string }>(null);
   const [resume, setResume] = useState<SavedRun | null>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
+  // Exam mode (P1-2): no feedback until the end, skip / flag / jump between problems.
+  const [examPick, setExamPick] = useState(false);
+  const examRun = useRef(false);
+  const exam = phase === "run" && examRun.current;
+  const drafts = useRef<Record<number, Draft>>({});
+  const [flags, setFlags] = useState<number[]>([]);
+  const [showNav, setShowNav] = useState(false);
+  const [submitView, setSubmitView] = useState(false);
+  const endlessRun = useRef(false);
+  const [customise, setCustomise] = useState(false);
+  const [sample, setSample] = useState<Problem | null | "loading">(null);
+  const [withExample, setWithExample] = useState<boolean | null>(null);
+  const [example, setExample] = useState<Problem[] | null>(null);
+  const [printPs, setPrintPs] = useState<Problem[]>([]);
+  const [retryBusy, setRetryBusy] = useState(false);
+  const [retryNote, setRetryNote] = useState("");
   const runN = useRef(0);
+  const young = YOUNG.has(levelOf.get(id) ?? "");
+  const examOK = !timed && track === "test" && !young; // never a Grade 3 / elementary default, nor offered there
   const saving = track === "test" && !timed; // runs that can be resumed
   const tracking = !!track && !timed;
   useEffect(() => { if (tracking) setSkills(loadLearning().skills.filter((s) => s.t === id)); }, [tracking, id, phase]);
@@ -130,7 +170,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
 
   // Enter distraction-free focus mode while actively taking a test.
   useEffect(() => {
-    if (phase === "run") {
+    if (phase === "run" || phase === "present") {
       document.body.dataset.exam = "focus";
     } else {
       delete document.body.dataset.exam;
@@ -147,6 +187,15 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     if (o && o.length <= groups.length && o.every((v, i) => v < groups[i].choices.length))
       setOpts(groups.map((g, i) => i < o.length ? o[i] : g.default ?? 0));
     if (n !== undefined && countList.includes(n)) setCount(n);
+    // ?topic=<kind name> opens the test with that kind chosen (links from elsewhere on the site).
+    const topic = url.searchParams.get("topic")?.toLowerCase();
+    const ki = groups.findIndex((g) => g.label === KIND_GROUP);
+    if (topic && ki >= 0) {
+      const c = groups[ki].choices.findIndex((v) => v.toLowerCase() === topic || v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") === topic);
+      if (c >= 0) setOpts((cur) => cur.map((v, j) => (j === ki ? c : v)));
+      url.searchParams.delete("topic");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
     if (RUN_KEYS.some((k) => url.searchParams.has(k))) {
       RUN_KEYS.forEach((k) => url.searchParams.delete(k));
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
@@ -159,9 +208,11 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     setChecked([]); setStruck([]); setPairs([]); setAttempt(0); setRetryMsg(""); setHintStep(0);
   };
 
-  const begin = (ps: Problem[], s: number, redo: boolean) => {
+  const begin = (ps: Problem[], s: number, redo: boolean, mode: { exam?: boolean; endless?: boolean } = {}) => {
     if (!ps.length) { setErr("No problems were generated."); setPhase("setup"); return; }
     runSeed.current = s; isRedo.current = redo;
+    examRun.current = !!mode.exam; endlessRun.current = !!mode.endless;
+    drafts.current = {}; setFlags([]); setShowNav(false); setSubmitView(false); setRetryNote("");
     answersRef.current = []; setAnswers([]); setProblems(ps); setIdx(0); resetQuestion(); setSaveWarn(false);
     if (timed) { setDeadline(Date.now() + timed * 1000); setNow(Date.now()); }
     setPhase("run");
@@ -178,15 +229,29 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const start = async (s: number, o = opts) => {
+  const start = async (s: number, o = opts, how: { n?: number; exam?: boolean; endless?: boolean; example?: boolean } = {}) => {
     setErr(""); setPhase("loading"); setSeed(s); runOpts.current = o;
+    const isExam = !!how.exam && examOK, isEndless = !!how.endless && !timed;
     try {
-      const n = timed ? TIMED_BATCH : count, ps = await gen(s, n, o);
+      const n = timed ? TIMED_BATCH : isEndless ? ENDLESS : how.n ?? count, ps = await gen(s, n, o);
       runN.current = n;
       if (saving) clearRun(id);
       // Where each problem came from, so a missed one can be brought back for review.
-      begin(ps.map((p, i) => (p.ref ? p : { ...p, ref: { t: id, s, o: o.join("."), n, i } })), s, false);
+      const run = ps.map((p, i) => (p.ref ? p : { ...p, ref: { t: id, s, o: o.join("."), n, i } }));
+      // A worked example first (P1-1): two unscored problems from another seed, not part of the run.
+      if (how.example && !timed && !isExam) {
+        const ex = await Promise.resolve(gen((s * 7 + 104_729) % 2_147_483_647 || 1, 2, o)).catch(() => [] as Problem[]);
+        if (ex.length) { pendingRun.current = { ps: run, s, mode: { endless: isEndless } }; setExample(ex); setPhase("example"); return; }
+      }
+      begin(run, s, false, { exam: isExam, endless: isEndless });
     }
+    catch (e) { setErr(`Could not load this test: ${(e as Error).message}`); setPhase("setup"); }
+  };
+  const pendingRun = useRef<{ ps: Problem[]; s: number; mode: { endless?: boolean } } | null>(null);
+  // Print or present this problem set (P1-5): the same problems the link gives.
+  const openSheet = async (mode: "print" | "present", s: number, o = opts, n = count) => {
+    setErr(""); setPhase("loading"); setSeed(s); runOpts.current = o; runSeed.current = s;
+    try { setPrintPs(await gen(s, n, o)); setPhase(mode); }
     catch (e) { setErr(`Could not load this test: ${(e as Error).message}`); setPhase("setup"); }
   };
 
@@ -211,7 +276,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
   };
   // Save the run after every answer (and when a problem is added), so it can be resumed.
   const persist = (ps: Problem[], at: number, as: Answer[]) => {
-    if (!saving || isRedo.current || !ps.every((q) => q.ref)) return;
+    if (!saving || isRedo.current || examRun.current || endlessRun.current || !ps.every((q) => q.ref)) return;
     saveRun({ v: 1, id, seed: runSeed.current, o: runOpts.current, n: runN.current, refs: ps.map((q) => q.ref!), idx: at, when: Date.now(),
       answers: as.map((a) => ({ i: ps.indexOf(a.p), given: a.given, tries: a.tries, score: a.score, ok: a.ok, hints: a.hints, solution: a.solution })) });
   };
@@ -224,10 +289,10 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     if (saving && !isRedo.current) clearRun(id);
     // Ended with fewer than half the problems answered: kept, but labelled partial and
     // left out of skill levels (it says little about the skill).
-    const partial = !timed && !isRedo.current && done.length < Math.ceil(problems.length / 2);
+    const partial = !timed && !isRedo.current && (endlessRun.current ? done.length < MIN_ENDLESS : done.length < Math.ceil(problems.length / 2));
     if (done.length && !isRedo.current) {
       const kind = groups.map((g, i) => g.choices[runOpts.current[i]]).filter(Boolean).join(" · ") || undefined;
-      const ok = saveResult({ suite: id, title, total: done.length, correct: Math.round(total(done) * 1e4) / 1e4, when: Date.now(), seed: runSeed.current, kind, o: groups.length ? runOpts.current.join(".") : undefined, n: timed ? undefined : problems.length, ...(partial ? { partial: true } : {}) });
+      const ok = saveResult({ suite: id, title, total: done.length, correct: Math.round(total(done) * 1e4) / 1e4, when: Date.now(), seed: runSeed.current, kind, o: groups.length ? runOpts.current.join(".") : undefined, n: timed || endlessRun.current ? undefined : problems.length, ...(partial ? { partial: true } : {}), ...(timed ? { timed: true } : {}) });
       if (!ok) setSaveWarn(true);
     }
     setLearned(null);
@@ -252,8 +317,11 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
       setLearned({
         ...res,
         streak: rewards && track !== "test" ? streakInfo(res.store, now) : undefined,
+        week: rewards && track !== "test" ? rhythm(res.store, now).days : undefined,
         toward: res.store.skills.filter((k) => k.level === 3 && outcomes.some((o) => o.ref.t === k.t && o.label === k.label) && track !== "test").map((k) => `${k.label || k.title}: ${toMastered(k)}.`),
         earned: rewards ? milestones(res.store.skills).filter((m) => m.earned && !had.has(m.id)).map((m) => m.title) : undefined,
+        // What the next level takes, for each skill this test practiced (P1-4): earned, never lost mid-run.
+        ahead: track === "test" && !partial ? res.store.skills.filter((k) => outcomes.some((o) => o.ref.t === k.t && o.label === k.label)).slice(0, 6).map((k) => `${k.label || k.title}: ${toNext(k)}`) : undefined,
       });
     }
     setPhase("done");
@@ -270,7 +338,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
   // The hint ladder (P0-6): the problem's steps (or its one hint), then the full worked
   // solution as the last step. Reading the solution first means the problem won't count
   // toward the level (it does not change the score).
-  const ladder = p && !timed ? [...(p.steps ?? (p.hint ? [p.hint] : [])), ...((p.steps || p.hint) ? [p.solution] : [])] : [];
+  const ladder = p && !timed && !examRun.current ? [...(p.steps ?? (p.hint ? [p.hint] : [])), ...((p.steps || p.hint) ? [p.solution] : [])] : [];
   const toggleStrike = (i: number) => {
     if (feedback) return;
     setStruck((prev) => {
@@ -325,8 +393,32 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     if (idx + 1 >= problems.length) finish(); else { setIdx(idx + 1); persist(problems, idx + 1, answersRef.current); }
     setTimeout(() => inputRef.current?.focus(), 0);
   };
+  // ---- Exam mode: move between problems keeping unchecked answers; grade all at submit.
+  const stash = () => { drafts.current[idx] = { input, picked, checked, fields, pairs, struck }; };
+  const go = (j: number) => {
+    if (j < 0 || j >= problems.length) return;
+    stash();
+    const d = drafts.current[j];
+    resetQuestion();
+    if (d) { setInput(d.input); setPicked(d.picked); setChecked(d.checked); setFields(d.fields); setPairs(d.pairs); setStruck(d.struck); }
+    setIdx(j); setSubmitView(false); setShowNav(false);
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
+  const isAnswered = (i: number) => { const d = i === idx ? { input, picked, checked, fields, pairs } : drafts.current[i]; return !!d && answered(problems[i], d); };
+  const submitExam = () => {
+    stash();
+    answersRef.current = problems.map((q, i) => {
+      const g: Given = drafts.current[i] ?? { input: "", picked: null, checked: [], fields: [], pairs: [] };
+      const has = answered(q, g), ok = has && grade(q, g), sc = has ? score(q, g, 1) : 0;
+      return { p: q, given: g, ok: ok && sc >= 1, tries: 1, score: sc };
+    });
+    setAnswers(answersRef.current);
+    finish();
+  };
+
   const check = () => {
     if (!p || feedback || phase !== "run") return;
+    if (examRun.current) { if (idx + 1 < problems.length) go(idx + 1); else { stash(); setSubmitView(true); } return; }
     const given: Given = { input, picked, checked, fields, pairs };
     // Never a silent dead button: say what is missing.
     if (!answered(p, given)) {
@@ -402,6 +494,30 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     if (o.length === groups.length && o.every((v, i) => v >= 0 && v < groups[i].choices.length)) setOpts(o);
   };
 
+  // Setup: options collapse behind "Customise" when there are several to read (P1-6).
+  const shown = groups.map((g, gi) => ({ g, gi })).filter(({ g }) => g.choices.length > 1);
+  const collapsible = shown.length >= 2 || shown.some(({ g }) => g.choices.length > 5);
+  const summary = shown.map(({ g, gi }) => g.choices[opts[gi]]).join(" · ");
+  const kIdx = groups.findIndex((g) => g.label === KIND_GROUP);
+  const kindSkill = skills.find((sk) => sk.label === (kIdx >= 0 ? groups[kIdx].choices[opts[kIdx]] : sk.label));
+  const exampleOK = track === "test" && !timed && !examPick && !TESTS[id]?.recall;
+  // On by default while the skill is new (Not started / Attempted); Familiar and up skip it.
+  // Default on for the young learners' generated problems; elsewhere offered, off (imported
+  // banks' prose solutions aren't written as steps).
+  const exampleOn = exampleOK && (withExample ?? (young && (kindSkill?.level ?? 0) < 2));
+
+  if (phase === "example" && example) return (
+    <WorkedExample title={title} problems={example} onDone={() => {
+      const r = pendingRun.current; setExample(null);
+      if (r) begin(r.ps, r.s, false, r.mode); else setPhase("setup");
+    }} />
+  );
+  if ((phase === "print" || phase === "present") && printPs.length) return (
+    <PrintView mode={phase} title={title} problems={printPs} code={`${runSeed.current.toString(36)}`} link={shareable ? shareUrl(runSeed.current, runOpts.current, printPs.length) : undefined}
+      onMode={(m) => setPhase(m)} onBack={() => setPhase("setup")}
+      onVersionB={() => openSheet(phase, newSeed(), runOpts.current, printPs.length)} />
+  );
+
   if (phase === "setup" || phase === "loading") return (
     <main className="wrap wrapNarrow">
       <Link href="/" className="crumb">← All tests</Link>
@@ -422,8 +538,24 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
           </div>
         </div>
       )}
+      {presets && presets.length > 0 && !timed && (
+        <div className="presetRow">
+          {presets.map((q) => (
+            <button key={q.label} type="button" className="presetCard" disabled={phase === "loading" || seed === null}
+              onClick={() => { if (seed === null) return; setCount(q.n); setExamPick(!!q.exam); start(seed, opts, { n: q.n, exam: q.exam }); }}>
+              <strong>{q.label}</strong>
+              <span>{q.desc}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="card">
-        {groups.map((g, gi) => {
+        {collapsible && !customise ? (
+          <div className="setupSummary">
+            <span><span className="muted small">Set to </span>{summary}</span>
+            <button type="button" className="link" aria-expanded={false} onClick={() => setCustomise(true)}>Customise</button>
+          </div>
+        ) : groups.map((g, gi) => {
           if (g.choices.length <= 1) return null;
           const useSelect = g.choices.length > 5 || g.choices.some((v) => v.length > 34);
           return (
@@ -445,28 +577,80 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
           );
         })}
 
+        {timedProp && (
+          <div className="optBlock">
+            <h3>Timer</h3>
+            <div className="segmented" role="group" aria-label="Timer">
+              <button aria-pressed={!timerOff} onClick={() => setTimerOff(false)}>{timedProp} seconds</button>
+              <button aria-pressed={timerOff} onClick={() => setTimerOff(true)}>No timer</button>
+            </div>
+            <p className="optNote">{timerOff ? "The same problems, at your own pace. Untimed runs count toward your levels." : "Go as far as you can. Your result is compared only with your own earlier runs."}</p>
+          </div>
+        )}
         {!timed && countList.length > 1 && (
           <div className="optBlock">
             <h3>How many problems?</h3>
             <div className="segmented" role="group" aria-label="Number of problems">
-              {countList.map((n) => <button key={n} aria-pressed={count === n} onClick={() => setCount(n)}>{n}</button>)}
+              {baseCounts.map((n) => <button key={n} aria-pressed={count === n} onClick={() => setCount(n)}>{n}</button>)}
+              {!baseCounts.includes(count) && <button aria-pressed>{count}</button>}
             </div>
           </div>
         )}
-        {timed && <p className="optNote">Timed drill: {timed} seconds. The next problem appears immediately after each answer. You can hide the timer while solving.</p>}
+        {examOK && (
+          <div className="optBlock">
+            <h3>Show answers</h3>
+            <div className="segmented" role="group" aria-label="Show answers">
+              <button aria-pressed={!examPick} onClick={() => setExamPick(false)}>After each problem</button>
+              <button aria-pressed={examPick} onClick={() => setExamPick(true)}>At the end (exam)</button>
+            </div>
+            {examPick && <p className="optNote">Exam: no feedback until you submit. Skip, flag problems to come back to, and jump between them; the results then go through every problem.</p>}
+          </div>
+        )}
+        {exampleOK && (
+          <label className="toggleRow">
+            <input type="checkbox" checked={exampleOn} onChange={(e) => setWithExample(e.target.checked)} />
+            Start with a worked example <span className="muted small">(not scored)</span>
+          </label>
+        )}
+        {timed && <p className="optNote">Timed drill: the next problem appears immediately after each answer. You can hide the timer while solving.</p>}
+        {passMark && <p className="optNote">{passMark.note}</p>}
+        {scoreNote && <p className="optNote">{scoreNote}</p>}
 
         <div className="row" style={{ marginTop: "1.1rem" }}>
-          <button className="primary startBtn" disabled={phase === "loading" || seed === null} onClick={() => seed !== null && start(seed)}>
-            {phase === "loading" ? "Loading…" : "Start test"}
+          <button className="primary startBtn" disabled={phase === "loading" || seed === null} onClick={() => seed !== null && start(seed, opts, { exam: examPick, example: exampleOn })}>
+            {phase === "loading" ? "Loading…" : examPick && examOK ? "Start exam" : "Start test"}
           </button>
+          {!timed && track === "test" && !examPick && (
+            <button type="button" disabled={phase === "loading" || seed === null} onClick={() => seed !== null && start(seed, opts, { endless: true, example: exampleOn })}
+              title="No set length: stop with End test whenever you like">Just practice (no end)</button>
+          )}
         </div>
+        <p className="muted small setupMeta">
+          {timed ? `${timed} seconds` : `${count} problems · about ${Math.max(1, Math.round(count * (young ? 0.5 : 1)))} minutes`}
+          {track === "test" ? " · No account: progress stays in this browser." : ""}
+          {" "}{!timed && <button type="button" className="link" onClick={async () => {
+            if (sample && sample !== "loading") { setSample(null); return; }
+            setSample("loading");
+            try { setSample((await gen(((seed ?? 1) * 13 + 7) % 2_147_483_647 || 1, 1, opts))[0] ?? null); } catch { setSample(null); }
+          }}>{sample && sample !== "loading" ? "Hide the sample" : "See a sample problem"}</button>}
+        </p>
+        {sample && sample !== "loading" && (
+          <div className="samplePreview" data-bigfrac="">
+            <div className="promptSmall"><Content p={sample} text={sample.prompt.trim()} /></div>
+            {sample.image && <div className="mediaStage"><img className="qimg" src={sample.image} alt="Picture for this problem" /></div>}
+            {sample.graph && <div className="mediaStage"><FunctionGraph spec={sample.graph} /></div>}
+            {sample.choices && <ol className="sampleChoices">{sample.choices.map((c, i) => <li key={i}><Content p={sample} text={c} /></li>)}</ol>}
+          </div>
+        )}
         {err && <p role="alert" className="warn" style={{ marginTop: ".8rem" }}>{err}</p>}
 
         {shareable && <p className="seedLine">
           <span title={seed !== null ? `Problem set #${seed}: the same link always gives the same problems` : undefined}>Same problems for someone else?</span>
           <span className="seedActions">
             {seed !== null && <button className="link" type="button" onClick={() => copyLink(seed, opts, count)}>{copied ? "Link copied" : "Copy link"}</button>}
-            <button className="link" type="button" onClick={() => setSeed(newSeed())}>New problems</button>
+            {seed !== null && !timed && <button className="link" type="button" onClick={() => openSheet("print", seed)}>Print</button>}
+            {seed !== null && !timed && <button className="link" type="button" onClick={() => openSheet("present", seed)}>Present</button>}
+            <button className="link" type="button" onClick={() => { setSeed(newSeed()); setSample(null); }}>New problems</button>
           </span>
         </p>}
       </div>
@@ -493,8 +677,78 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     const pct = answers.length ? Math.round((right / answers.length) * 100) : 0;
     const radius = 46, circ = 2 * Math.PI * radius;
     const strokeColor = pct >= 80 ? "var(--good)" : pct >= 60 ? "var(--amber)" : "var(--bad)";
-    const partial = !timed && !isRedo.current && answers.length < Math.ceil(problems.length / 2);
-    const headline = !answers.length ? "Session ended" : isRedo.current ? "Redo finished" : partial ? "Ended early" : pct === 100 ? "Perfect score" : pct >= 80 ? "Well done" : pct >= 60 ? "Solid progress" : "Keep practicing";
+    const redo = isRedo.current, wasExam = examRun.current, endless = endlessRun.current;
+    const partial = !timed && !redo && (endless ? answers.length < MIN_ENDLESS : answers.length < Math.ceil(problems.length / 2));
+    // Pass/fail tests (P1-3): judged against the whole test's length; unanswered problems don't pass.
+    const passN = passMark && !redo && !endless && !timed ? Math.ceil(passMark.pct * problems.length - 1e-9) : 0;
+    const passed = passN ? right >= passN : undefined;
+    const headline = !answers.length ? "Session ended" : redo ? "Redo finished" : partial ? "Ended early"
+      : passed !== undefined ? (passed ? "Pass" : "Not a pass yet")
+      : pct === 100 ? "Perfect score" : pct >= 80 ? "Well done" : pct >= 60 ? "Solid progress" : "Keep practicing";
+    const recallTest = missed.length > 0 && missed.every((m) => (m.p.ref ? TESTS[m.p.ref.t]?.recall : TESTS[id]?.recall));
+    // By skill (P1-4): only worth a table when the run mixed skills.
+    const by = new Map<string, { n: number; r: number }>();
+    for (const a of answers) { const k = a.p.skill ?? a.p.origin?.label ?? ""; const g = by.get(k) ?? { n: 0, r: 0 }; g.n++; g.r += a.score; by.set(k, g); }
+    const skillRows = [...by].filter(([k]) => k).map(([k, g]) => ({ label: k, n: g.n, r: g.r, pct: Math.round((g.r / g.n) * 100) })).sort((a, b) => a.pct - b.pct || b.n - a.n);
+    // One prescribed next step.
+    const ki = groups.findIndex((g) => g.label === KIND_GROUP), li = groups.findIndex((g) => LEVEL_GROUP.test(g.label));
+    const withOpt = (gi: number, v: number) => runOpts.current.map((x, j) => (j === gi ? v : x));
+    const weakest = skillRows.length > 1 ? skillRows[0] : undefined;
+    const weakKind = weakest && ki >= 0 ? groups[ki].choices.indexOf(weakest.label) : -1;
+    const lv = li >= 0 ? runOpts.current[li] ?? 0 : -1;
+    let next: null | { text: ReactNode; label: string; act: () => void } = null;
+    if (!redo && !partial && answers.length && !timed && track === "test") {
+      if (weakest && weakest.pct < 80 && weakKind >= 0)
+        next = { text: <>Weakest: <strong>{weakest.label}</strong> ({weakest.pct}%).</>, label: `Practice it (${baseCounts[0]} problems)`, act: () => { const o = withOpt(ki, weakKind); setOpts(o); start(newSeed(), o, { n: baseCounts[0] }); } };
+      else if (li >= 0 && pct >= 90 && lv + 1 < groups[li].choices.length)
+        next = { text: <>{fmtScore(right)} of {answers.length} at {groups[li].choices[lv]}.</>, label: `Next: ${groups[li].choices[lv + 1]}`, act: () => { const o = withOpt(li, lv + 1); setOpts(o); start(newSeed(), o); } };
+      else if (li >= 0 && pct < 50 && lv > 0)
+        next = { text: <>That level was hard going.</>, label: `Step back to ${groups[li].choices[lv - 1]}`, act: () => { const o = withOpt(li, lv - 1); setOpts(o); start(newSeed(), o, { example: true }); } };
+      else if (missed.length && pct < 80 && !recallTest)
+        next = { text: <>Practice what you missed while the solutions are fresh.</>, label: `The ${missed.length} missed, new numbers`, act: () => retryMissed() };
+    }
+    const sameAgain = () => {
+      if (!redo && track === "test" && !timed) start(runSeed.current, runOpts.current, { n: runN.current, exam: wasExam, endless });
+      else if (!redo && timed) start(runSeed.current, runOpts.current);
+      else begin(problems, runSeed.current, true);
+    };
+    const retryMissed = async () => {
+      if (retryBusy) return;
+      setRetryBusy(true);
+      const { problems: ps, fresh } = await freshMissed(missed.map((m) => m.p), TESTS, newSeed());
+      setRetryBusy(false);
+      begin(ps, runSeed.current, true);
+      if (fresh < ps.length && !recallTest) setNote(fresh ? `${ps.length - fresh} of these have no other version, so they come back as they were.` : "These problems have no other version, so they come back as they were.");
+    };
+    // Pace against the learner's own earlier runs (P1-10), never a norm.
+    const earlier = timed ? loadResults().filter((r) => r.suite === id && r.timed).slice(1, 6).map((r) => r.total) : [];
+    const copyRef = async (q: Problem, k: number) => {
+      const r = q.ref, link = r && shareable ? `${shareUrl(r.s, r.o ? r.o.split(".").map(Number) : [], r.n)} — problem ${r.i + 1}` : `${title} — problem ${k + 1}`;
+      try { await navigator.clipboard.writeText(link); setNote("Problem reference copied."); } catch { window.prompt("Problem reference:", link); }
+    };
+    const item = (m: Answer, k: number) => (
+      <div key={k} className={`missed${m.ok ? " wasRight" : ""}`}>
+        <p className="itemHead"><span className={m.ok ? "ok" : m.score > 0 ? "" : "bad"}>{m.ok ? "✓" : m.score > 0 ? "½" : "✗"}</span> Problem {answers.indexOf(m) + 1}
+          {m.p.ref && shareable && !m.p.fresh && <> · <button type="button" className="link small" onClick={() => copyRef(m.p, answers.indexOf(m))}>Copy reference</button></>}</p>
+        <div className="promptSmall" data-bigfrac=""><Content p={m.p} text={m.p.prompt.trim()} /></div>
+        {m.p.image && <div className="mediaStage"><img className="qimg" src={m.p.image} alt="Picture for this question" /></div>}
+        {m.p.graph && <div className="mediaStage"><FunctionGraph spec={m.p.graph} /></div>}
+        {m.score > 0 && m.score < 1 && (
+          <p className="muted small">Score: {fmtScore(m.score)} of 1{m.p.creditByTries ? ` (${m.tries === 2 ? "1 factor" : `${m.tries - 1} factors`} given as hint)` : m.p.board ? "" : " (right on the second try)"}.</p>
+        )}
+        {m.p.board ? (
+          <PairBoard board={m.p.board} html={m.p.html} pairs={m.given.pairs ?? []} marks={boardMarks(m.p, m.given)} />
+        ) : (
+          <>
+            <div className="missedCompare" data-bigfrac="">
+              <span className="missedPill"><span className={m.ok ? "ok" : "bad"}>Yours:</span> {m.p.choices ? <Content p={m.p} text={givenAnswer(m.p, m.given)} /> : <span className="typed">{givenAnswer(m.p, m.given)}</span>}</span>
+              {!m.ok && <span className="missedPill"><span className="ok">Correct:</span> <Content p={m.p} text={rightAnswer(m.p)} /></span>}
+            </div>
+            {!repeatsAnswer(m.p.solution, rightAnswer(m.p)) && <div className="solution"><Content p={m.p} text={m.p.solution} /></div>}
+          </>
+        )}
+      </div>
+    );
     return (
       <main className="wrap wrapNarrow">
         <Link href="/" className="crumb">← All tests</Link>
@@ -504,7 +758,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
             <div className="scoreRing" aria-label={`Score: ${pct} percent`}>
               <svg viewBox="0 0 108 108">
                 <circle className="scoreRingTrack" cx="54" cy="54" r={radius} />
-                <circle className="scoreRingFill" cx="54" cy="54" r={radius} stroke={strokeColor} strokeDasharray={circ} strokeDashoffset={circ * (1 - pct / 100)} />
+                <circle className="scoreRingFill" cx="54" cy="54" r={radius} stroke={passed === false ? "var(--bad)" : strokeColor} strokeDasharray={circ} strokeDashoffset={circ * (1 - pct / 100)} />
               </svg>
               <div className="scoreRingText">
                 <strong>{pct}%</strong>
@@ -513,33 +767,71 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
             </div>
             <div className="resultsMeta">
               <h2>{headline}</h2>
+              {passed !== undefined && (
+                <p className={`passBanner ${passed ? "isPass" : "isFail"}`} role="status">
+                  {passed ? "PASS" : "NOT YET"}: {fmtScore(right)} of {problems.length} right; {passN} needed to pass.
+                </p>
+              )}
               <p className="muted" style={{ margin: 0 }}>
                 {fmtScore(right)} of {answers.length} correct{timed ? ` in ${timed} seconds` : ""}
-                {!timed ? ` (answered ${answers.length} of ${problems.length})` : ""}.
-                {partial ? " Fewer than half were answered, so this run doesn't change your levels." : ""}
-                {isRedo.current ? " A redo checks you understood the solutions; it isn't saved, and missed problems still come back for review." : ""}
+                {!timed && !endless && !wasExam ? ` (answered ${answers.length} of ${problems.length})` : ""}.
+                {partial && answers.length ? (endless ? ` Fewer than ${MIN_ENDLESS} were answered, so this run doesn't change your levels.` : " Fewer than half were answered, so this run doesn't change your levels.") : ""}
+                {redo ? " A retry checks you understood the solutions; it isn't saved, and missed problems still come back for review." : ""}
               </p>
-              <div className="row" style={{ marginTop: ".95rem" }}>
-                <button className="primary" onClick={() => start(newSeed(), runOpts.current)}>New test</button>
-                {missed.length > 0 && <button onClick={() => begin(missed.map((m) => m.p), runSeed.current, true)} title="Right now, to check you understood the solutions. Review still brings them back later.">Redo {missed.length} missed now</button>}
-                {shareable && <button onClick={() => start(runSeed.current, runOpts.current)}>Same test</button>}
+              {timed && <p className="muted small" style={{ margin: ".4rem 0 0" }}>
+                Accuracy {pct}% · pace {answers.length} answered.{earlier.length ? ` Your earlier runs: ${earlier.join(", ")} answered.` : " Your next runs will be compared with this one."}
+              </p>}
+              {scoreNote && <p className="muted small" style={{ margin: ".4rem 0 0" }}>{scoreNote}</p>}
+            </div>
+          </div>
+
+          {next && (
+            <div className="nextStep">
+              <p><span className="nextLabel">Next step</span> {next.text}</p>
+              <button className="primary" onClick={next.act}>{next.label}</button>
+            </div>
+          )}
+
+          {answers.length > 0 && (
+            <div className="retryBox">
+              <p className="retryQ"><strong>Try again?</strong></p>
+              <div className="row">
+                <button className={next ? undefined : "primary"} onClick={sameAgain}>Same problems</button>
+                {missed.length > 0 && <button onClick={retryMissed} disabled={retryBusy}
+                  title="Right now, while the solutions are fresh. Review still brings the missed problems back later.">
+                  {retryBusy ? "Loading…" : recallTest ? `Retest your ${missed.length} ${missed.length === 1 ? "miss" : "misses"}` : `Only the ${missed.length} missed, new numbers`}
+                </button>}
+                <button onClick={() => start(newSeed(), runOpts.current, { exam: wasExam && !redo, endless: endless && !redo })}>New problems</button>
               </div>
               <p className="muted small" style={{ margin: ".75rem 0 0" }}>
-                <button className="link" onClick={() => setPhase("setup")}>Change options</button>
+                <button className="link" onClick={() => { setPhase("setup"); setSample(null); }}>Change options</button>
                 {" · "}
                 {shareable && <><button className="link" type="button" onClick={() => copyLink(runSeed.current, runOpts.current, problems.length)}>{copied ? "Link copied" : "Copy link"}</button>{" · "}</>}
+                {shareable && !timed && <><button className="link" type="button" onClick={() => openSheet("print", runSeed.current, runOpts.current, runN.current)}>Print</button>{" · "}</>}
                 <Link href="/review">Review</Link>
                 {" · "}
                 <Link href="/progress">Progress</Link>
               </p>
             </div>
-          </div>
+          )}
 
           {answers.some((a) => a.score > 0 && a.score < 1) && (
             <p className="muted small">Partly right problems count their share{answers.some((a) => a.p.board) ? " (the fraction of pairs right)" : answers.some((a) => a.p.creditByTries) ? " (factors found yourself)" : " (right on the second try: half)"} and are listed below.</p>
           )}
           {saveWarn && <p role="alert" className="warn">Could not save this result to browser storage.</p>}
-          {learned && (learned.changes.length > 0 || learned.queued > 0 || learned.retired > 0 || !!learned.streak?.days || !!learned.earned?.length || !!learned.toward?.length) && (
+          {skillRows.length > 1 && (
+            <div className="tqScroll">
+              <table className="wide skillTable">
+                <caption className="srOnly">Score by skill</caption>
+                <thead><tr><th>Skill</th><th>Right</th><th>Score</th></tr></thead>
+                <tbody>{[...skillRows].sort((a, b) => a.label.localeCompare(b.label)).map((r) => (
+                  <tr key={r.label}><td>{r.label}</td><td>{fmtScore(r.r)} / {r.n}</td>
+                    <td><span className="barMini" aria-hidden="true"><div style={{ width: `${r.pct}%`, background: r.pct >= 80 ? "var(--good)" : r.pct >= 60 ? "var(--amber)" : "var(--bad)" }} /></span>{r.pct}%</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+          {learned && (learned.changes.length > 0 || learned.queued > 0 || learned.retired > 0 || !!learned.streak?.days || !!learned.earned?.length || !!learned.toward?.length || !!learned.ahead?.length) && (
             <div className="learnedBox" role="status">
               {learned.changes.map((c) => (
                 <p key={skillKey(c.t, c.label)}>
@@ -547,38 +839,30 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
                   {c.label || c.title}: <span className={`lvl lvl${c.to}`}>{LEVELS[c.to]}</span>
                 </p>
               ))}
+              {learned.ahead?.map((t) => <p key={t} className="muted small">{t}</p>)}
               {learned.queued > 0 && <p className="muted small">{learned.queued === 1 ? "1 missed problem comes" : `${learned.queued} missed problems come`} back for <Link href="/review">review</Link> tomorrow, then after 3, 7, 16 and 35 days while you get it right.</p>}
               {learned.earned?.map((t) => <p key={t}><span className="badge">★ {t}</span> <Link className="small" href="/progress#milestones">Milestones</Link></p>)}
               {learned.toward?.map((t) => <p key={t} className="muted small">{t}</p>)}
-              {learned.streak?.days ? <p className="muted small">Review streak: {learned.streak.days} {learned.streak.days === 1 ? "day" : "days"}{learned.streak.freezes ? " · 1 freeze saved (it covers a missed day)" : " · every 7 days in a row earns a freeze"}.</p> : null}
+              {learned.streak?.days ? <p className="muted small">Review streak: {learned.streak.days} {learned.streak.days === 1 ? "day" : "days"}{learned.streak.freezes ? " · 1 freeze saved (it covers a missed day)" : " · every 7 days in a row earns a freeze"}{learned.week ? ` · reviewed ${learned.week} of the last 7 days` : ""}.</p> : null}
               {learned.retired > 0 && <p className="muted small">{learned.retired === 1 ? "1 problem" : `${learned.retired} problems`} passed every review step and left the queue.</p>}
+              {track === "test" && <p className="muted small">Saved in this browser only — <Link href="/progress">back up or share a report</Link>.</p>}
             </div>
           )}
 
-          {missed.length > 0 && (
+          {wasExam ? (
             <>
-              <h2>Review missed ({missed.length})</h2>
-              {missed.map((m, i) => (
-                <div key={i} className="missed">
-                  <div className="promptSmall" data-bigfrac=""><Content p={m.p} text={m.p.prompt.trim()} /></div>
-                  {m.p.image && <div className="mediaStage"><img className="qimg" src={m.p.image} alt="Picture for this question" /></div>}
-                  {m.p.graph && <div className="mediaStage"><FunctionGraph spec={m.p.graph} /></div>}
-                  {m.score > 0 && (
-                    <p className="muted small">Score: {fmtScore(m.score)} of 1{m.p.creditByTries ? ` (${m.tries === 2 ? "1 factor" : `${m.tries - 1} factors`} given as hint)` : " (right on the second try)"}.</p>
-                  )}
-                  {m.p.board ? (
-                    <PairBoard board={m.p.board} html={m.p.html} pairs={m.given.pairs ?? []} marks={boardMarks(m.p, m.given)} />
-                  ) : (
-                    <>
-                      <div className="missedCompare" data-bigfrac="">
-                        <span className="missedPill"><span className="bad">Yours:</span> {m.p.choices ? <Content p={m.p} text={givenAnswer(m.p, m.given)} /> : <span className="typed">{givenAnswer(m.p, m.given)}</span>}</span>
-                        <span className="missedPill"><span className="ok">Correct:</span> <Content p={m.p} text={rightAnswer(m.p)} /></span>
-                      </div>
-                      <div className="solution"><Content p={m.p} text={m.p.solution} /></div>
-                    </>
-                  )}
-                </div>
-              ))}
+              <h2>Every problem ({answers.length})</h2>
+              {answers.map(item)}
+            </>
+          ) : (
+            <>
+              {missed.length > 0 && <><h2>Review missed ({missed.length})</h2>{missed.map(item)}</>}
+              {answers.length > missed.length && (
+                <details className="allItems">
+                  <summary>Every problem, with solutions ({answers.length})</summary>
+                  {answers.map(item)}
+                </details>
+              )}
             </>
           )}
         </div>
@@ -588,7 +872,10 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
 
   const secsLeft = timed ? Math.max(0, Math.ceil((deadline - now) / 1000)) : 0;
   const right = total(answers);
-  const pctProgress = timed ? (1 - secsLeft / timed) * 100 : ((idx + (feedback ? 1 : 0)) / problems.length) * 100;
+  const endless = endlessRun.current;
+  const pctProgress = timed ? (1 - secsLeft / timed) * 100 : endless ? 0 : exam ? (problems.filter((_, i) => isAnswered(i)).length / problems.length) * 100 : ((idx + (feedback ? 1 : 0)) / problems.length) * 100;
+  const unanswered = exam ? problems.map((_, i) => i).filter((i) => !isAnswered(i)) : [];
+  const passLeft = passMark && !exam && !endless && !isRedo.current && !timed ? Math.max(0, Math.ceil(passMark.pct * problems.length - 1e-9) - right) : null;
   const fbTone = feedback ? (feedback.ok ? "isRight" : feedback.score > 0 ? "isPart" : "isWrong") : "";
 
   return (
@@ -604,20 +891,25 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
             <span className="runTitle">{title}</span>
           </div>
 
-          <div className="examBarCenter" aria-label={timed ? `Problem ${answers.length + 1}` : `Problem ${idx + 1} of ${problems.length}`}>
+          <div className="examBarCenter" aria-label={timed || endless ? `Problem ${answers.length + 1}` : `Problem ${idx + 1} of ${problems.length}`}>
             <div className="examBarProgress" aria-hidden="true">
               <div style={{ width: `${Math.min(100, Math.max(0, pctProgress))}%` }} />
             </div>
-            <span>{timed ? `#${answers.length + 1}` : `${idx + 1} / ${problems.length}`}</span>
+            <span>{timed || endless ? `#${answers.length + (feedback ? 0 : 1)}` : `${idx + 1} / ${problems.length}`}</span>
           </div>
 
           <div className="examBarRight">
-            <span className="scorePill">{fmtScore(right)} right</span>
+            {exam ? (
+              <button type="button" className="toolBtn" aria-expanded={showNav} onClick={() => { stash(); setShowNav((v) => !v); }}>Problems</button>
+            ) : (
+              <span className="scorePill">{fmtScore(right)} right{passLeft ? ` · ${passLeft} more to pass` : ""}</span>
+            )}
             <button type="button" className="toolBtn endBtn" onClick={() => {
-              const left = timed ? 0 : problems.length - answers.length;
+              if (exam) { stash(); setSubmitView(true); setShowNav(false); return; }
+              const left = timed || endless ? 0 : problems.length - answers.length;
               if (left > 0 && !window.confirm(`End the test with ${left} ${left === 1 ? "problem" : "problems"} unanswered? ${answers.length < Math.ceil(problems.length / 2) ? "With fewer than half answered it won't change your levels." : "Unanswered problems don't count."}`)) return;
               finish();
-            }}>End test</button>
+            }}>{exam ? "Submit" : "End test"}</button>
             {timed ? (
               <button
                 type="button"
@@ -647,8 +939,31 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
 
       <div className={`examWorkspace${showScratch ? " withScratch" : ""}`}>
         <div className="runnerCard" ref={cardRef}>
+          {exam && (showNav || submitView) && (
+            <nav className="examNav" aria-label="Problems">
+              {submitView && <>
+                <h2 style={{ marginTop: 0 }}>Submit your answers?</h2>
+                <p>{unanswered.length ? `${unanswered.length} unanswered (they count as wrong)` : "Every problem is answered"}{flags.length ? `, ${flags.length} flagged to check` : ""}. After submitting you see every problem with its solution.</p>
+              </>}
+              <ol className="navGrid">
+                {problems.map((_, i) => (
+                  <li key={i}><button type="button" onClick={() => go(i)} aria-current={i === idx ? "step" : undefined}
+                    className={`${isAnswered(i) ? "done" : ""}${flags.includes(i) ? " flagged" : ""}`}
+                    aria-label={`Problem ${i + 1}: ${isAnswered(i) ? "answered" : "not answered"}${flags.includes(i) ? ", flagged" : ""}`}>
+                    {i + 1}{flags.includes(i) ? <span aria-hidden="true">⚑</span> : null}
+                  </button></li>
+                ))}
+              </ol>
+              <p className="muted small navKey"><span className="navSw done" /> answered <span className="navSw" /> not answered <span className="navSw flagged" /> flagged</p>
+              {submitView && <div className="row">
+                <button className="primary" onClick={submitExam}>Submit answers</button>
+                <button onClick={() => setSubmitView(false)}>Back to the test</button>
+              </div>}
+            </nav>
+          )}
           {note && <p className="muted small noteLine" role="status">{note}</p>}
-          {p?.origin && <p className="origin">{skillName(p.origin)}{p.fresh ? " · same kind of problem, new numbers" : ""}</p>}
+          {p?.origin ? <p className="origin">{skillName(p.origin)}{p.fresh ? " · same kind of problem, new numbers" : ""}</p>
+            : p?.fresh ? <p className="origin">Same kind of problem, new numbers</p> : null}
           <div className="prompt" data-bigfrac="">{p && <Content p={p} text={p.prompt.trim()} />}</div>
           {p?.image && <div className="mediaStage"><img className="qimg" src={p.image} alt="Picture for this question" /></div>}
           {p?.graph && <div className="mediaStage"><FunctionGraph spec={p.graph} /></div>}
@@ -790,7 +1105,15 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
 
           <div className="runnerActions">
             <div className="runnerActionsLeft">
-              {!feedback ? (
+              {exam ? (
+                <>
+                  <button className="primary" onClick={check}>{idx + 1 < problems.length ? "Next" : "Review and submit"}</button>
+                  {idx > 0 && <button type="button" onClick={() => go(idx - 1)}>Previous</button>}
+                  <button type="button" aria-pressed={flags.includes(idx)} onClick={() => setFlags((f) => f.includes(idx) ? f.filter((x) => x !== idx) : [...f, idx])}>
+                    {flags.includes(idx) ? "⚑ Flagged" : "Flag to check later"}
+                  </button>
+                </>
+              ) : !feedback ? (
                 <button className="primary" onClick={check}>Check answer</button>
               ) : (
                 <>
@@ -804,7 +1127,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
               )}
             </div>
             <p className="kbdHint">
-              {p?.board ? "Tab & Space to pair · " : p?.choices && !feedback ? `${p.answerIndices ? "Letters A–" : "A–"}${String.fromCharCode(64 + p.choices.length)} to choose · Right-click or ✕ to cross out · ` : ""}Enter to {feedback ? "continue" : "check"}
+              {p?.board ? "Tab & Space to pair · " : p?.choices && !feedback ? `${p.answerIndices ? "Letters A–" : "A–"}${String.fromCharCode(64 + p.choices.length)} to choose · Right-click or ✕ to cross out · ` : ""}Enter to {exam ? "go on" : feedback ? "continue" : "check"}
             </p>
           </div>
         </div>

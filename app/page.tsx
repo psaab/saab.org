@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CATALOG, type Entry } from "@/lib/catalog";
-import { LEVELS as STAGES, levelCount, type Level } from "@/lib/levels";
+import { LEVELS as STAGES, levelCount, levelOf, type Level } from "@/lib/levels";
 import { loadResults, type Result } from "@/lib/progress";
 import { dueItems, dueLabel, loadLearning, nextDue, LEVELS, type Skill } from "@/lib/learning";
 
@@ -33,9 +33,13 @@ export default function Home() {
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const want = new URLSearchParams(window.location.search).get("level") ?? (() => { try { return localStorage.getItem(LEVEL_KEY); } catch { return null; } })();
-    if (want && STAGES.some((l) => l.id === want)) setStage(want);
     const rows = loadResults();
+    // The level shown: a /?level= link, else the one picked last in this browser, else the level
+    // of the most recent test taken here (a calculus student isn't sent to Grade 3), else Grade 3.
+    const want = new URLSearchParams(window.location.search).get("level")
+      ?? (() => { try { return localStorage.getItem(LEVEL_KEY); } catch { return null; } })()
+      ?? rows.map((r) => levelOf.get(r.suite)).find(Boolean);
+    if (want && STAGES.some((l) => l.id === want)) setStage(want);
     const m: Record<string, number> = {};
     const seen = new Set<string>();
     const rec: Result[] = [];
@@ -66,6 +70,14 @@ export default function Home() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // Phones show the levels as one scrolling row: keep the chosen one in view (sideways only).
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>('.levelTiles [aria-pressed="true"]'), row = el?.parentElement;
+    if (!el || !row || row.scrollWidth <= row.clientWidth) return;
+    const r = el.getBoundingClientRect(), box = row.getBoundingClientRect();
+    if (r.left < box.left || r.right > box.right) row.scrollLeft += r.left - box.left - 16;
+  }, [stage]);
 
   const pick = (id: string) => {
     setStage(id);
@@ -121,18 +133,23 @@ export default function Home() {
         </div>
       </section>
 
-      {review && !query && (
+      {/* The review strip always offers something to do, or isn't shown. */}
+      {review && !query && (review.due > 0 || review.queued > 0 || review.practiced >= 2) && (
         <div className="reviewStrip">
           <div>
-            <strong>{review.due ? `${review.due} ${review.due === 1 ? "problem" : "problems"} due for review` : "Review"}</strong>
+            <strong>{review.due ? `${review.due} ${review.due === 1 ? "problem" : "problems"} due for review`
+              : review.next ? `Next review: ${dueLabel(review.next)}` : "Nothing due — try a mixed review"}</strong>
             <span className="muted small">
               {review.due ? " Missed problems, back to check they stuck."
-                : review.next ? ` ${review.queued} waiting; the next comes back ${dueLabel(review.next)}.` : " Nothing waiting."}
+                : review.next ? ` ${review.queued} missed ${review.queued === 1 ? "problem is" : "problems are"} waiting.`
+                : " Problems from your topics, mixed together — harder than one topic at a time, which is what makes it stick."}
+              {review.practiced < 2 ? " Practice 2 topics to unlock mixed review." : ""}
             </span>
           </div>
           <div className="row">
-            {review.due > 0 && <Link className="btn primary" href="/review">Review now</Link>}
-            {review.practiced >= 2 && <Link className="btn" href="/review?mode=mixed">Mixed review</Link>}
+            {review.due > 0 ? <Link className="btn primary" href="/review">Review now</Link>
+              : review.next ? <Link className="btn" href="/review">See what&apos;s coming</Link> : null}
+            {review.practiced >= 2 && <Link className={review.due > 0 || review.next ? "btn" : "btn primary"} href="/review?mode=mixed">Mixed review</Link>}
           </div>
         </div>
       )}

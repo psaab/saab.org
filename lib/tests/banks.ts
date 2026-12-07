@@ -22,6 +22,8 @@ export const BANK_TESTS: TestDef[] = [
     },
   })),
   { id: "dmv", title: "California Written Driving Test", counts: [10, 20, 30, 40], recall: true,
+    passMark: { pct: 0.83, note: "83% passes: 30 right out of 36 on the usual adult written test. The length and pass mark depend on the applicant — check dmv.ca.gov." },
+    presets: [{ label: "Exam simulator", desc: "36 questions, answers shown at the end, 30 right to pass", n: 36, exam: true }],
     intro: "Questions from the California DMV written test, including road signs. No question repeats within a test.",
     gen: async (seed, n) => dmvTest(mulberry32(seed), await loadDmv(), n) },
 ];

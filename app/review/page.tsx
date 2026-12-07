@@ -7,10 +7,24 @@ import Link from "next/link";
 import Runner from "@/components/Runner";
 import { TESTS } from "@/lib/registry";
 import { CATALOG } from "@/lib/catalog";
-import { dueItems, dueLabel, loadLearning, nextDue, pickSession, skillName, SESSION_MAX, PER_SKILL, type Store } from "@/lib/learning";
+import { dueItems, dueLabel, loadLearning, nextDue, pickSession, skillName, SESSION_MAX, PER_SKILL, type Item, type Store } from "@/lib/learning";
 import { mixedProblems, reviewProblems } from "@/lib/review-gen";
 
 const CATEGORY = new Map(CATALOG.map((e) => [e.id, e.category]));
+
+/** The queue by the day items come due: [label, count, skills] for the next few days. */
+function upcoming(store: Store, now = Date.now(), days = 5): [string, number, string][] {
+  const by = new Map<string, { t: number; items: Item[] }>();
+  for (const it of [...store.items].sort((a, b) => a.due - b.due)) {
+    const k = new Date(it.due).toDateString(), g = by.get(k) ?? { t: it.due, items: [] };
+    g.items.push(it); by.set(k, g);
+  }
+  return [...by.values()].slice(0, days).map((g) => {
+    const names = [...new Set(g.items.map((it) => skillName(it)))];
+    const label = dueLabel(g.t, now);
+    return [label.charAt(0).toUpperCase() + label.slice(1), g.items.length, names.slice(0, 2).join(", ") + (names.length > 2 ? ` and ${names.length - 2} more` : "")];
+  });
+}
 
 export default function ReviewPage() {
   const [store, setStore] = useState<Store | null>(null);
@@ -47,14 +61,23 @@ export default function ReviewPage() {
         <h1>Review</h1>
         {tabs}
         <div className="card">
-          {store.items.length ? (
+          {store.items.length ? (<>
             <p style={{ marginTop: 0 }}>Nothing is due right now. The next {store.items.length === 1 ? "problem comes" : `of ${store.items.length} problems comes`} back {dueLabel(next!)}.</p>
-          ) : (
+            {/* What's coming, by day: a preview, not an empty queue. */}
+            <div className="dueList">
+              <h3>Coming up</h3>
+              <ul>
+                {upcoming(store).map(([day, n, names]) => (
+                  <li key={day}><span>{day}<span className="muted small"> · {names}</span></span><span className="muted">{n}</span></li>
+                ))}
+              </ul>
+            </div>
+          </>) : (
             <p style={{ marginTop: 0 }}>No problems to review yet. Problems you miss in a test come back here the next day, then after 3, 7, 16 and 35 days, until you have got them right at every step.</p>
           )}
           {practiced.length >= 2
             ? <button className="primary" onClick={() => switchTo("mixed")}>Try a mixed review</button>
-            : <Link className="btn primary" href="/">Take a test</Link>}
+            : <><p className="muted small">Practice 2 topics to unlock mixed review.</p><Link className="btn primary" href="/">Take a test</Link></>}
         </div>
       </main>
     );
@@ -86,7 +109,8 @@ export default function ReviewPage() {
       <h1>Mixed review</h1>
       {tabs}
       <div className="card">
-        <p style={{ marginTop: 0 }}>A mixed review draws problems from several skills you have practiced, mixed together. That is how a skill becomes <strong>Mastered</strong>. Practice at least two skills first (two topics, or two lessons of a topic).</p>
+        <p style={{ marginTop: 0 }}>A mixed review draws problems from several skills you have practiced, mixed together. That is how a skill becomes <strong>Mastered</strong>.</p>
+        <p><strong>Practice 2 topics to unlock it</strong> (two topics, or two lessons of a topic){practiced.length === 1 ? " — you have practiced 1 so far" : ""}.</p>
         <Link className="btn primary" href="/">Take a test</Link>
       </div>
     </main>
@@ -97,8 +121,11 @@ export default function ReviewPage() {
       key="mixed" id="mixed-review" title="Mixed review" track="mixed" shareable={false}
       counts={[6, 10, 16]}
       options={cats.length > 1 ? [{ label: "From", choices: scopes }] : []}
-      intro="Two problems from each of several skills you have practiced, mixed together: skills still to master first, then mastered ones to check they stuck. Right answers here count toward Mastered (3, on at least 2 days, once a skill is Proficient); missing all of a skill's problems moves it down a level."
-      setupExtra={tabs}
+      intro={`Two problems from each of several skills you have practiced (you have ${practiced.length}), mixed together: skills still to master first, kinds that are easy to confuse side by side. Each session can move up to ${Math.min(practiced.length, 8)} of them up or down a level: right answers count toward Mastered (3, on at least 2 days, once a skill is Proficient); missing all of a skill's problems moves it down one.`}
+      setupExtra={<>
+        {tabs}
+        <p className="muted small mixedNote">Mixed review feels harder and scores lower than practicing one topic — that's expected, and it's what makes it stick.</p>
+      </>}
       gen={async (seed, n, o) => {
         const scope = o[0] ? scopes[o[0]] : undefined;
         const skills = loadLearning().skills.filter((s) => s.level > 0 && (!scope || (CATEGORY.get(s.t) ?? "Other") === scope));

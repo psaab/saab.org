@@ -1,7 +1,8 @@
 // Local-only progress (no accounts, nothing leaves the browser).
 // correct may be fractional (partial credit: puzzle boards, the factor drill).
 // o/n: options + count, to retake the same test. partial: ended with fewer than half the problems answered.
-export interface Result { suite: string; title: string; total: number; correct: number; when: number; seed: number; kind?: string; o?: string; n?: number; partial?: boolean }
+// timed: a timed drill (total = problems answered before time ran out).
+export interface Result { suite: string; title: string; total: number; correct: number; when: number; seed: number; kind?: string; o?: string; n?: number; partial?: boolean; timed?: boolean }
 const KEY = "saab-progress-v1";
 const MAX_RESULTS = 500;
 export function loadResults(): Result[] {
@@ -42,6 +43,7 @@ export function importResults(jsonText: string): { ok: true; added: number; rows
       ...(typeof r.o === "string" ? { o: r.o } : {}),
       ...(typeof r.n === "number" ? { n: r.n } : {}),
       ...(r.partial === true ? { partial: true } : {}),
+      ...(r.timed === true ? { timed: true } : {}),
     });
     added++;
   }

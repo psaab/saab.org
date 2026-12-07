@@ -19,4 +19,11 @@ export interface TestDef {
   // Fact recall (vocabulary, road rules, fixed quiz items): review asks the
   // same item again rather than a variant.
   recall?: boolean;
+  // Pass/fail audiences (P1-3): the share of right answers that passes, and where the
+  // figure comes from. Results then show PASS / NOT YET instead of a bare percent.
+  passMark?: { pct: number; note: string };
+  // Shown beside every score of this test (e.g. "a practice score doesn't predict an exam pass").
+  scoreNote?: string;
+  // Named setups shown above the options (e.g. a DMV exam simulator: 36 questions, answers at the end).
+  presets?: { label: string; desc: string; n: number; exam?: boolean }[];
 }

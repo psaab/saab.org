@@ -127,6 +127,7 @@ export interface SuiteConfig {
    *  `block` = problems per choice (1 = "Start at problem i"); `only` = no random choice. */
   inOrder?: { size: number; block?: number; only?: boolean };
   counts?: number[];
+  scoreNote?: string;
 }
 
 /** A TestDef from a suite configuration. */
@@ -150,7 +151,7 @@ export function suite(c: SuiteConfig): TestDef {
   // An in-order-only suite (one-by-one sets) asks where to start first.
   if (c.inOrder?.only) { addWhich(); addAnswer(); } else { addAnswer(); addWhich(); }
   return {
-    id: c.id, title: c.title, intro: c.intro, counts: c.counts ?? [5, 10, 15, 20, 25, 30], options,
+    id: c.id, title: c.title, intro: c.intro, counts: c.counts ?? [5, 10, 15, 20, 25, 30], options, ...(c.scoreNote ? { scoreNote: c.scoreNote } : {}),
     variant: async (seed, opts, at, typed) => {
       const k = c.kinds[slot.kind !== undefined ? opts[slot.kind] ?? 0 : 0];
       // typed: recall the answer rather than recognise it among choices, where the suite offers typing

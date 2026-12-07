@@ -1042,3 +1042,99 @@ input.tqBlank{border:2px dashed var(--field-border);background:var(--surface2)}
   .elimBtn{min-width:44px;min-height:44px;opacity:.75}
   .unpair{min-width:44px;min-height:44px}
 }
+
+/* Read by screen readers, not shown (graph value tables, P1-9). */
+.srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* P1-7 / home */
+/* Test descriptions: two lines instead of one truncated line. */
+.testRowDesc{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mixedNote{margin:-.4rem 0 1rem}
+/* Phones: level tiles become one scrolling row of chips, so test links show above the fold. */
+@media (max-width:600px){
+  .homeHero{padding:0 0 .8rem;gap:.7rem}
+  .homeHero h1{font-size:1.6rem;margin-bottom:.2rem}
+  .homeHero .lede{font-size:.9rem}
+  .homeQ{margin:.1rem 0 .45rem}
+  .levelTiles{display:flex;grid-template-columns:none;overflow-x:auto;gap:.4rem;margin:0 -1rem 1rem;padding:0 1rem .2rem;scrollbar-width:none}
+  .levelTiles::-webkit-scrollbar{display:none}
+  button.levelTile,button.levelTile:last-child:nth-child(odd){flex:0 0 auto;height:auto;padding:.5rem .85rem;border-radius:999px;grid-column:auto;min-height:44px;justify-content:center}
+  button.levelTile strong{font-size:.88rem;white-space:nowrap}
+  .levelTileCount,.levelTileBlurb{display:none}
+  .levelPanel>h2{display:none}
+  .reviewStrip{padding:.6rem .8rem;margin-bottom:.8rem}
+  .recentRow{margin-bottom:.8rem}
+  .testGroup{margin-top:.7rem}
+}
+@media (max-width:600px){ .wrap.home{padding-top:1rem} }
+
+/* ---------------------------------------------------------------- P1: setup, exam mode, results, print/present, worked example */
+.presetRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.6rem;margin-bottom:1rem}
+button.presetCard{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem;text-align:left;white-space:normal;
+  padding:.8rem 1rem;border-radius:var(--radius);border:1px solid var(--primary-border);background:var(--primary-soft);color:var(--ink);font-weight:400}
+button.presetCard strong{color:var(--primary);font-size:1rem}
+button.presetCard span{font-size:.85rem;color:var(--ink-soft)}
+.setupSummary{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem 1rem;flex-wrap:wrap;
+  padding:.6rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--surface2);margin-bottom:1rem}
+.setupMeta{margin:.7rem 0 0}
+.samplePreview{margin:.7rem 0 0;padding:.8rem 1rem;border:1px dashed var(--line-strong);border-radius:10px}
+.sampleChoices{margin:.5rem 0 0;padding-left:1.4rem;list-style:upper-alpha}
+.sampleChoices li{margin:.2rem 0}
+.passBanner{display:inline-block;margin:.1rem 0 .5rem;padding:.3rem .7rem;border-radius:8px;font-weight:700}
+.passBanner.isPass{color:var(--good);background:var(--good-bg);border:1px solid var(--good-border)}
+.passBanner.isFail{color:var(--bad);background:var(--bad-bg);border:1px solid var(--bad-border)}
+.nextStep{display:flex;align-items:center;justify-content:space-between;gap:.6rem 1rem;flex-wrap:wrap;margin:1rem 0 0;
+  padding:.8rem 1rem;border-radius:10px;border:1px solid var(--primary-border);background:var(--primary-soft)}
+.nextStep p{margin:0}
+.nextLabel{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--primary);margin-right:.4rem}
+.retryBox{margin:1rem 0 0;padding:.8rem 1rem;border:1px solid var(--line);border-radius:10px}
+.retryBox .row{margin-top:.4rem}
+.retryQ{margin:0}
+.skillTable{margin:1rem 0}
+.skillTable td:nth-child(2),.skillTable td:nth-child(3){white-space:nowrap}
+.allItems{margin-top:1.2rem}
+.allItems>summary{cursor:pointer;font-weight:650;padding:.4rem 0}
+.itemHead{margin:0 0 .3rem;font-size:.85rem;font-weight:650;color:var(--ink-soft)}
+.missed.wasRight{border-left-color:var(--good-border)}
+.examNav{margin:0 0 1rem;padding:.8rem;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}
+.navGrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(2.75rem,1fr));gap:.35rem}
+.navGrid button{width:100%;min-height:2.6rem;padding:.2rem;font-weight:650;background:var(--surface);border:1px dashed var(--line-strong);color:var(--ink-soft)}
+.navGrid button.done{border-style:solid;border-color:var(--primary-border);background:var(--primary-soft);color:var(--primary)}
+.navGrid button.flagged{box-shadow:0 0 0 2px var(--amber) inset}
+.navGrid button[aria-current]{outline:2px solid var(--ink);outline-offset:1px}
+.navGrid button span{font-size:.7rem;margin-left:.1rem;color:var(--amber)}
+.navKey{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin:.6rem 0 0}
+.navSw{display:inline-block;width:.9rem;height:.9rem;border-radius:3px;border:1px dashed var(--line-strong);background:var(--surface);margin-left:.5rem}
+.navSw.done{border:1px solid var(--primary-border);background:var(--primary-soft)}
+.navSw.flagged{box-shadow:0 0 0 2px var(--amber) inset}
+.exampleCard .exampleTag{display:inline-block;margin:0 0 .6rem;font-size:.75rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--primary)}
+/* present mode: one problem in big type */
+.presentShell{min-height:100vh;display:flex;flex-direction:column;padding:1rem clamp(1rem,4vw,3rem)}
+.presentBar{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.presentStage{flex:1;max-width:60rem;width:100%;margin:2rem auto;font-size:clamp(1.3rem,2.6vw,2rem);line-height:1.5}
+.presentStage .pvChoices{font-size:.9em}
+.presentStage .mediaStage img{max-height:45vh;width:auto}
+.presentNav{display:flex;justify-content:center;gap:.8rem;flex-wrap:wrap}
+/* printable test */
+.pvSheet h2{margin:.4rem 0}
+.pvInstr{margin:.2rem 0 1rem;font-style:italic}
+.pvList{padding-left:1.6rem;margin:0}
+.pvItem{margin:0 0 1.1rem;break-inside:avoid;page-break-inside:avoid}
+.pvRoom .pvItem{margin-bottom:1.6rem}
+.pvChoices{list-style:upper-alpha;padding-left:1.6rem;margin:.4rem 0}
+.pvChoices li{margin:.15rem 0}
+.pvBoard{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.pvLines{margin:.5rem 0}
+.pvWork{height:6.5rem}
+.pvAnswer{margin:.4rem 0;padding:.4rem .6rem;border-left:3px solid var(--good-border)}
+.pvAnswer .solution{margin-top:.3rem;font-size:.92em}
+.pvRef{margin-top:1rem;word-break:break-all}
+@media print{
+  .pvSheet{border:none;padding:0;margin:0;background:#fff;color:#000;box-shadow:none}
+  .pvSheet .muted{color:#444}
+  .pvKey{break-before:page;page-break-before:always}
+  .pvSheet .figure,.pvSheet img{background:#fff}
+}
+.pvSheet img,.presentStage img{max-width:100%!important;height:auto}
+.toggleRow input[type="checkbox"]{width:1.25rem;height:1.25rem;flex:none}
+@media (pointer:coarse){.toggleRow{min-height:44px}.toggleRow input[type="checkbox"]{width:1.5rem;height:1.5rem}}

@@ -154,10 +154,26 @@ export function interleave<T>(lists: T[][]): T[] {
   return out;
 }
 
-/** Skills for a mixed review: those still to master first, then mastered ones (retention), then attempted. */
+/** Skills for a mixed review: those still to master first, then mastered ones (retention), then attempted.
+ *  Interleaving helps most between kinds that are easy to confuse, so after the first skill the
+ *  pick prefers other kinds of the same test (up to two thirds of the session, at least 2 skills),
+ *  then fills up from other tests. */
 export function pickMixed(skills: Skill[], k: number, shuffleFn: <T>(xs: T[]) => T[]): Skill[] {
   const tier = (s: Skill) => (s.level === 2 || s.level === 3 ? 0 : s.level === 4 ? 1 : 2);
-  return [0, 1, 2].flatMap((t) => shuffleFn(skills.filter((s) => s.level > 0 && tier(s) === t))).slice(0, k);
+  const ordered = [0, 1, 2].flatMap((t) => shuffleFn(skills.filter((s) => s.level > 0 && tier(s) === t)));
+  if (!ordered.length) return [];
+  const first = ordered[0], cap = Math.max(2, Math.ceil((k * 2) / 3));
+  const same = ordered.slice(1).filter((s) => s.t === first.t).slice(0, cap - 1);
+  const picked = [first, ...same];
+  return [...picked, ...ordered.filter((s) => !picked.includes(s))].slice(0, k);
+}
+
+/** A weekly rhythm (gentler than a streak): of the last 7 days, including today, how many had a review. */
+export function rhythm(store: Store, now: number): { days: number; of: number } {
+  const done = new Set(store.days ?? []), d = new Date(now);
+  let n = 0;
+  for (let i = 0; i < 7; i++) if (done.has(dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - i).getTime()))) n++;
+  return { days: n, of: 7 };
 }
 
 /** What a Proficient skill still needs for Mastered, in words ("" otherwise). */
