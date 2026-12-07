@@ -25,7 +25,12 @@ app was changed.
 >   refused if the file changed on disk since it was loaded, if a live/retired id or variant
 >   would disappear, or if a live/retired item has errors (drafts may be saved half-written).
 >   It never runs git.
-> - Next: phase 4 (CSV import), phase 5 (CI).
+> - Phase 4 is built, in TypeScript rather than the Python sketched in §3d, so it shares the
+>   validator, grading and MathJax checks: `lib/canned-csv.ts` (one row per version, lists one
+>   per line in a cell, merge by id, never deletes, errors by row; export round-trips exactly),
+>   `npm run import-canned -- <csv|Google Sheet URL> <bank> [--write]`, and Import / Export CSV
+>   on `/admin/canned`.
+> - Next: phase 5 (CI).
 
 ## Executive summary
 

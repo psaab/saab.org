@@ -38,6 +38,53 @@ templates (`data/banks/`, regenerated from the original Perl) and the generators
 
    Then commit and deploy.
 
+## From a spreadsheet
+
+Many problems at once can come from a spreadsheet (Google Sheets, Excel, LibreOffice) saved
+as CSV. The quickest start is to export a bank and copy its layout:
+**Export CSV** on `/admin/canned`, or `npm run import-canned -- --export word-problems out.csv`.
+
+**One row per version of a problem.** `variant` is blank or `0` for the problem as written, and
+`1`, `2`, … for its variants, in rows with the same `id`. On a variant row, a blank cell means
+"the same as the problem as written" (as in the editor). **Lists go one per line inside a cell**
+(Alt+Enter / Ctrl+Enter in a spreadsheet): accepted answers, choices, wrong answers, steps.
+
+| Column | What goes in it |
+|---|---|
+| `id` | permanent id: lowercase letters, digits, dashes |
+| `variant` | blank or 0 = as written; 1, 2, … = variants |
+| `status` | `draft`, `live` or `retired`; blank keeps the bank's, or `draft` for a new problem |
+| `skill`, `difficulty`, `tags` | the kind it belongs to; 1–3; comma-separated |
+| `prompt`, `hint`, `solution` | text with `$…$` math (money as `\$3`, one backslash) |
+| `answer_type` | `number`, `fraction`, `text`, `choices` or `fields`; blank = worked out from the answer |
+| `answer` | a number (`55`), a fraction (`3/4`, `1 1/2`), accepted words one per line, or for `fields` one `label = number` per line (`x = 3 ± 0.1`) |
+| `unit`, `tol`, `exact` | for numbers: unit and margin; for fractions: `yes` = only lowest terms. On a variant row `-` means "none" |
+| `choices`, `correct` | multiple choice: one choice per line; the right letter(s): `B`, or `A, C` for select-all |
+| `why_wrong` | one line per wrong choice: `B: You added instead of multiplying.` |
+| `distractors` | wrong answers so a typed problem can also be multiple choice, one per line |
+| `steps` | a hint ladder, one step per line |
+| `image`, `image_alt` | `/canned/<bank>/<file>.svg` and its description |
+| `author`, `created`, `origin`, `basis`, `license`, `attribution` | provenance (problem rows only; required) |
+
+**Importing.** Either:
+- `/admin/canned` → **Import CSV** on a bank (or **or create it from a CSV** for a new bank): it
+  shows what would be new or changed and every error by spreadsheet row; **Apply to the page**,
+  check the problems, then **Save**;
+- `npm run import-canned -- <file.csv> <bank> [--title "Title"]` for a dry-run report (it also
+  parses every formula in MathJax), then the same with `--write` to save. The source can be a
+  Google Sheet link: "File → Share → Publish to the web → CSV", or a sheet shared "anyone with
+  the link". The script fetches it; the site never does.
+
+Rules: problems are matched by `id`; a row **replaces** the whole problem, with exactly the
+variants the sheet gives; problems not in the sheet stay as they are (an import never deletes).
+The editor's rules hold: a problem that has been live keeps its id and its variants, and errors
+are allowed only in drafts. Then run `npm test` as usual.
+
+**Spreadsheet pitfalls.** Spreadsheets turn `1/2` into a date and drop leading zeros: format the
+answer columns as plain text before typing (Google Sheets: Format → Number → Plain text; when
+importing a CSV into Sheets, untick "Convert text to numbers, dates"). The import says so when
+a fraction has become a date.
+
 ## An item
 
 ```jsonc

@@ -248,7 +248,9 @@ missing solutions or pictures, duplicate prompts within a bank, throws).
 - `/admin/canned`: canned banks read fresh from disk, with drafts and validator output, and an
   editor (form or JSON, live preview) that saves a bank through `POST /api/admin/canned`:
   localhost/same-origin only, atomic write, refused on an mtime conflict, on a lost live id or
-  variant (`checkEdit`), or on errors in live items. It never runs git.
+  variant (`checkEdit`), or on errors in live items. It never runs git. **Import CSV** / **Export
+  CSV** there, or `npm run import-canned -- <csv|URL> <bank> [--write]` (`lib/canned-csv.ts`):
+  one row per version, merged by id, never deletes, errors reported by row (docs/CANNED.md).
 
 It is kept out of production by file name: admin pages are `*.dev.tsx` and the API is
 `route.dev.ts`, and `next.config.mjs` only adds those extensions under `next dev`. A

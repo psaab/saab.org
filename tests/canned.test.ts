@@ -153,3 +153,50 @@ test("canned editor rules: permanent ids and variants, tidy output, stable file 
     assert.deepEqual(b.items.map(tidyItem), b.items, `${f}: the editor's tidy-up changes nothing in it`);
   }
 });
+
+test("canned spreadsheets: every bank survives export → CSV → import unchanged", async () => {
+  const { bankToRows, importRows, parseCsv, toCsv } = await import("../lib/canned-csv.js");
+  for (const b of BANKS) {
+    const bank = load(b), csv = toCsv(bankToRows(bank));
+    assert.deepEqual(parseCsv(csv), bankToRows(bank), `${b}: CSV text round-trips`);
+    const r = importRows(b, bank, parseCsv(csv));
+    assert.deepEqual(r.errors, []);
+    assert.deepEqual(r.rows.filter((x) => x.errors.length), [], `${b}: no row errors`);
+    assert.deepEqual([r.added, r.changed], [[], []], `${b}: nothing added or changed`);
+    // Into an empty bank: the same items, the same file.
+    const fresh = importRows(b, null, parseCsv(csv), bank.title);
+    assert.equal(bankJson(fresh.bank), bankJson(bank), `${b}: a fresh import writes the same file`);
+  }
+});
+
+test("canned spreadsheets: merge rules, inference and row-numbered errors", async () => {
+  const { importRows, parseCsv } = await import("../lib/canned-csv.js");
+  const before = load("word-problems");
+  const csv = [
+    "ID,Variant,Skill,Prompt,Answer,Choices,Correct,Why wrong,Distractors,Solution,Author,Created,Origin,Basis,License",
+    `new-one,,Money,"A pen costs \\$2, a pad \\$3. How much for both?",5,,,,"$4$\n$6$",$2 + 3 = 5$.,me,2026-12-06,original,written here,site`,
+    `new-one,1,,"A pen costs \\$4, a pad \\$3. How much for both?",7,,,,"$6$\n$8$",$4 + 3 = 7$.,,,,,`,
+    `pick,,Money,Which is a coin?,,"dime\nbill",A,B: Paper money,,A dime is a coin.,me,2026-12-06,original,x,site`,
+    `half,,Fractions in stories,Half of a pie?,2-Jan,,,,,$\\frac{1}{2}$,me,2026-12-06,original,x,site`,
+    `half,,,,1/2,,,,,,,,,,`,
+  ].join("\n");
+  const r = importRows("word-problems", before, parseCsv(csv));
+  assert.deepEqual(r.added, ["new-one", "pick"].concat(r.added.includes("half") ? ["half"] : []));
+  const one = r.bank.items.find((x) => x.id === "new-one")!;
+  assert.equal(one.status, "draft", "a new item without a status is a draft");
+  assert.deepEqual(one.answer, { number: 5 });
+  assert.deepEqual(one.variants?.[0].answer, { number: 7 });
+  const pick = r.bank.items.find((x) => x.id === "pick")!;
+  assert.deepEqual(pick.answer, { choices: ["dime", "bill"], correct: 0 });
+  assert.deepEqual(pick.whyWrong, [null, "Paper money"]);
+  assert.equal(r.bank.items.length, before.items.length + r.added.length, "nothing in the bank is dropped");
+  const half = r.rows.filter((x) => x.id === "half");
+  assert.match(half[0].errors.join(), /date/, "a fraction the spreadsheet turned into a date is explained");
+  assert.match(half[1].errors.join(), /twice|without gaps/);
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.blocking, [], "errors only in drafts don't block a save");
+  // Live items: replacing one with fewer variants is refused, on its row.
+  const live = importRows("word-problems", before, parseCsv(`id,prompt,answer,solution\nbags-of-marbles,Mia has bags.,55,$3 \\times 24 = 72$.`));
+  assert.ok(live.blocking.some((e) => /row 2 \(bags-of-marbles\).*variants/.test(e)), live.blocking.join("\n"));
+  assert.match(importRows("x", null, parseCsv("id,question\na,b")).errors.join(), /unknown columns: question/);
+});

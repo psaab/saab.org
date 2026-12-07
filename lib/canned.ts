@@ -12,10 +12,12 @@
 //   - once a bank is live, only append items, and only in kinds/tests of its own;
 //   - every item says where it came from (provenance): content must be original or licensed.
 // Math is LaTeX in $…$ (currency \$), like the Grade 3 generators — never HTML.
-import { shuffle, type Rng } from "./rng";
+import { mulberry32, shuffle, type Rng } from "./rng";
 import type { Problem } from "./problem";
 import type { AnswerMode, Source, Sources } from "./suite";
 import { lowestTermsCheck } from "./tests/timed";
+import { grade } from "./grade";
+import { rightInput } from "./rightinput";
 import { texFrac } from "./tools";
 
 // ---------------------------------------------------------------- the format
@@ -264,4 +266,24 @@ export function tidyItem(it: CannedItem): CannedItem {
   if (out.tags) { const t = out.tags.map((x) => x.trim()).filter(Boolean); if (t.length) out.tags = t; else delete out.tags; }
   if (out.variants) { if (out.variants.length) out.variants = out.variants.map((v) => body(v, true)); else delete out.variants; }
   return out;
+}
+
+/** Grading checks for one item, every version in every answer mode it can be asked in: the
+ *  right answer grades right and (single-answer) wrong choices grade wrong. Messages are
+ *  "<bank>/<id>[ variant k]: …", like validateBank's. */
+export function gradeItem(bank: string, it: CannedItem): string[] {
+  const out: string[] = [];
+  for (let k = 0; k <= (it.variants?.length ?? 0); k++) {
+    const at = `${bank}/${it.id}${k ? ` variant ${k}` : ""}`;
+    const body = bodyAt(it, k);
+    const modes: AnswerMode[] = ["original", ...(canChoose(body) ? ["mc" as const] : []), ...(canType(body) ? ["typed" as const] : [])];
+    for (const mode of modes) {
+      let p: Problem;
+      try { p = cannedProblem(bank, it, k, mode, mulberry32(1)); } catch (e) { out.push(`${at}: can't be built (${(e as Error).message})`); continue; }
+      const how = mode === "original" ? "" : mode === "mc" ? " as multiple choice" : " typed";
+      try { if (!grade(p, rightInput(p))) out.push(`${at}: the right answer doesn't grade right${how}`); } catch (e) { out.push(`${at}: grading fails${how} (${(e as Error).message})`); }
+      if (p.choices && !p.answerIndices) p.choices.forEach((c, i) => { try { if (i !== p.answerIndex && grade(p, { picked: i })) out.push(`${at}: the wrong choice "${c}" grades right${how}`); } catch { /* reported above */ } });
+    }
+  }
+  return [...new Set(out)];
 }

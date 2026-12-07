@@ -46,3 +46,7 @@ button.adminSrc.hasFlag{border-left:4px solid var(--bad)}
 .cedVariant{border-left:3px solid var(--line);padding:.2rem 0 .4rem .8rem;margin:.6rem 0}
 .cedVariant summary{cursor:pointer;font-size:.9rem}
 .cedDelete{margin-top:.6rem;color:var(--bad)}
+.cedFile{display:inline-flex;align-items:center;cursor:pointer;padding:.45rem .9rem;border:1px solid var(--line-strong);border-radius:8px;font-weight:600;font-size:.92rem;background:var(--surface)}
+.cedFile:focus-within{outline:2px solid var(--primary)}
+.cedFile input{position:absolute;width:1px;height:1px;opacity:0}
+.cedFile.isOff{opacity:.5;cursor:default}

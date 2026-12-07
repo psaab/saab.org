@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { newItem, tidyItem, validateBank, type CannedBank, type CannedItem } from "@/lib/canned";
 import { TESTS } from "@/lib/registry";
+import { bankToRows, importRows, parseCsv, toCsv, type ImportReport } from "@/lib/canned-csv";
 import CannedEditor, { Preview } from "./CannedEditor.dev";
 
 type Loaded = { name: string; mtime: number | null; bank?: CannedBank; error?: string };
@@ -13,6 +14,30 @@ const today = () => new Date().toISOString().slice(0, 10);
 const same = (a?: CannedBank, b?: CannedBank) => JSON.stringify(a) === JSON.stringify(b);
 /** The messages about one item ("bank/id: …", "bank/id variant 2: …"). */
 const about = (bank: string, id: string, list: string[]) => list.filter((m) => m.startsWith(`${bank}/${id}:`) || m.startsWith(`${bank}/${id} variant `));
+
+/** What importing a spreadsheet would do, row by row, before it is applied to the page. */
+function ImportPanel({ name, file, rep, onApply, onCancel }: { name: string; file: string; rep: ImportReport; onApply: () => void; onCancel: () => void }) {
+  const bad = rep.rows.filter((r) => r.errors.length), advice = rep.rows.filter((r) => r.advice.length);
+  const where = (r: ImportReport["rows"][number]) => `Row ${r.row} · ${r.id || "(no id)"}${r.variant ? ` variant ${r.variant}` : ""}`;
+  return (
+    <div className="card cedCard">
+      <h3 style={{ marginTop: 0 }}>Import {file} into {name}</h3>
+      <p>{rep.added.length} new, {rep.changed.length} changed, {rep.unchanged.length} unchanged. Items not in the sheet stay as they are.
+        {rep.added.length > 0 && <><br /><span className="small">New: {rep.added.join(", ")}</span></>}
+        {rep.changed.length > 0 && <><br /><span className="small">Changed (replaced by the sheet&apos;s version): {rep.changed.join(", ")}</span></>}</p>
+      {rep.errors.map((e, i) => <p key={i} className="adminFlag">✗ {e}</p>)}
+      {bad.length > 0 && <ul className="small">{bad.flatMap((r) => r.errors.map((e, i) => <li key={`${r.row}-${i}`} className="bad"><strong>{where(r)}</strong>: {e}</li>))}</ul>}
+      {advice.length > 0 && <details className="small"><summary>Advice ({advice.reduce((n, r) => n + r.advice.length, 0)})</summary><ul>{advice.flatMap((r) => r.advice.map((a, i) => <li key={`${r.row}-${i}`}><strong>{where(r)}</strong>: {a}</li>))}</ul></details>}
+      {rep.ok ? <p className="ok small">✓ No errors.</p> : rep.blocking.length ? <p className="warn small">{rep.blocking.length} of these errors are in live or retired items (or the sheet itself): fix them in the sheet and import again.</p>
+        : <p className="warn small">The errors are all in drafts: you can apply and fix them here, but <code>npm test</code> fails until they are fixed.</p>}
+      <div className="row">
+        <button type="button" className="primary" disabled={rep.blocking.length > 0 || !(rep.added.length + rep.changed.length)} onClick={onApply}>Apply to the page</button>
+        <button type="button" onClick={onCancel}>Cancel</button>
+        <span className="muted small">Applying changes this page only; then check the items and Save.</span>
+      </div>
+    </div>
+  );
+}
 
 function Item({ bank, it, servedBy, onEdit, onDuplicate }: { bank: string; it: CannedItem; servedBy: string[]; onEdit: () => void; onDuplicate: () => void }) {
   return (
@@ -40,6 +65,18 @@ export default function CannedAdmin() {
   const [served, setServed] = useState<Map<string, string[]>>(new Map());
   const [show, setShow] = useState<"all" | "live" | "draft" | "retired">("all");
   const [newBank, setNewBank] = useState({ name: "", title: "" });
+  const [imp, setImp] = useState<{ name: string; file: string; rep: ImportReport } | null>(null);
+  const readCsv = (f: File, then: (table: string[][]) => void) => {
+    if (f.size > 2_000_000) { window.alert("That file is over 2 MB."); return; }
+    f.text().then((t) => then(parseCsv(t)));
+  };
+  const exportCsv = (bank: CannedBank) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + toCsv(bankToRows(bank))], { type: "text/csv;charset=utf-8" }));
+    a.download = `${bank.bank}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
 
   const load = () => fetch("/api/admin/canned", { cache: "no-store" }).then((r) => r.json()).then((x) => setDisk(x.banks)).catch(() => setDisk([]));
   useEffect(() => { load(); }, []);
@@ -109,9 +146,13 @@ export default function CannedAdmin() {
                 <button type="button" className="primary" disabled={!dirty(b)} onClick={() => save(b)}>Save {b.name}.json</button>
                 <button type="button" disabled={!dirty(b)} onClick={() => { const { [b.name]: _, ...rest } = edits; void _; setEdits(rest); setEditing(null); }}>Discard changes</button>
                 {bank && <button type="button" onClick={() => add(b.name, newItem(freshId(bank, "new-item"), skills[0] ?? "", today()))}>+ New item</button>}
+                {bank && <button type="button" onClick={() => exportCsv(bank)}>Export CSV</button>}
+                {bank && <label className="cedFile">Import CSV<input type="file" accept=".csv,.tsv,text/csv" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) readCsv(f, (t) => setImp({ name: b.name, file: f.name, rep: importRows(b.name, current(b) ?? null, t) })); }} /></label>}
                 {dirty(b) && <span className="warn small">Unsaved changes</span>}
               </div>
             </div>
+            {imp?.name === b.name && <ImportPanel name={b.name} file={imp.file} rep={imp.rep} onCancel={() => setImp(null)}
+              onApply={() => { setEdits({ ...edits, [b.name]: imp.rep.bank }); setMsg({ ...msg, [b.name]: { ok: `Applied ${imp.file}: ${imp.rep.added.length} new, ${imp.rep.changed.length} changed. Not saved yet.` } }); setImp(null); setEditing(null); }} />}
             {m.ok && <p className="ok small">✓ {m.ok}</p>}
             {m.errors?.map((e, i) => <p key={i} className="adminFlag">Not saved: {e}</p>)}
             {m.conflict && <p className="small"><button type="button" onClick={() => { if (!window.confirm(`Drop your unsaved changes to ${b.name}.json and load the version on disk?`)) return; const { [b.name]: _, ...rest } = edits; void _; setEdits(rest); setEditing(null); setMsg({ ...msg, [b.name]: {} }); load(); }}>Load the version on disk (drops your changes)</button> <span className="muted">Or copy what you need from “Edit as JSON” first.</span></p>}
@@ -151,12 +192,17 @@ export default function CannedAdmin() {
       {disk && (
         <section className="card">
           <h2 style={{ marginTop: 0 }}>Start a new bank</h2>
-          <p className="muted small">A bank is one file, <code>data/canned/&lt;name&gt;.json</code>. Students get its items once a test uses it (<code>lib/tests/canned.ts</code>, then <code>lib/catalog.ts</code> and <code>lib/levels.ts</code> for a new test).</p>
+          <p className="muted small">A bank is one file, <code>data/canned/&lt;name&gt;.json</code>. A spreadsheet has one row per version of a problem; <strong>Export CSV</strong> on a bank above gives you the columns to start from (<code>docs/CANNED.md</code>). Students get its items once a test uses it (<code>lib/tests/canned.ts</code>, then <code>lib/catalog.ts</code> and <code>lib/levels.ts</code> for a new test).</p>
           <div className="row">
             <label>File name <input value={newBank.name} placeholder="fractions-stories" onChange={(e) => setNewBank({ ...newBank, name: e.target.value.toLowerCase() })} /></label>
             <label>Title <input value={newBank.title} placeholder="Fraction stories" onChange={(e) => setNewBank({ ...newBank, title: e.target.value })} style={{ width: "20rem" }} /></label>
             <button type="button" disabled={!/^[a-z0-9][a-z0-9-]*$/.test(newBank.name) || banks.some((x) => x.name === newBank.name) || !newBank.title.trim()}
               onClick={() => { setEdits({ ...edits, [newBank.name]: { bank: newBank.name, title: newBank.title.trim(), items: [newItem("first-item", "", today())] } }); setEditing({ bank: newBank.name, i: 0 }); setNewBank({ name: "", title: "" }); }}>Create</button>
+            <label className={`cedFile${!/^[a-z0-9][a-z0-9-]*$/.test(newBank.name) || banks.some((x) => x.name === newBank.name) || !newBank.title.trim() ? " isOff" : ""}`}>or create it from a CSV
+              <input type="file" accept=".csv,.tsv,text/csv" disabled={!/^[a-z0-9][a-z0-9-]*$/.test(newBank.name) || banks.some((x) => x.name === newBank.name) || !newBank.title.trim()}
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const { name, title } = newBank; readCsv(f, (t) => {
+                  const rep = importRows(name, null, t, title.trim());
+                  setEdits((x) => ({ ...x, [name]: { bank: name, title: title.trim(), items: [] } })); setImp({ name, file: f.name, rep }); setNewBank({ name: "", title: "" }); }); }} /></label>
           </div>
         </section>
       )}
