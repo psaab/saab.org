@@ -39,12 +39,20 @@ export async function whoAmI(gh: GitHub): Promise<Who> {
   return { login: u.login, canPush: !!repo.permissions?.push, main: repo.default_branch };
 }
 
-/** An open pull request made by this editor (its branch starts with "cms/"). */
+/** Work in progress from this editor: an open pull request from a cms/… branch, or such a branch
+ *  without one yet (number 0; url = GitHub's page to open the pull request). */
 export interface Session { number: number; title: string; branch: string; url: string; author: string }
-export async function openSessions(gh: GitHub): Promise<Session[]> {
-  const prs = await gh.req<{ number: number; title: string; html_url: string; user: { login: string }; head: { ref: string; repo: { full_name: string } | null } }[]>("GET", `/repos/${REPO}/pulls?state=open&per_page=50`);
-  return prs.filter((p) => p.head.ref.startsWith("cms/") && p.head.repo?.full_name === REPO)
+export const compareUrl = (main: string, branch: string) => `https://github.com/${REPO}/compare/${main}...${branch}?expand=1`;
+export async function openSessions(gh: GitHub, main: string): Promise<Session[]> {
+  const [prs, refs] = await Promise.all([
+    gh.req<{ number: number; title: string; html_url: string; user: { login: string }; head: { ref: string; repo: { full_name: string } | null } }[]>("GET", `/repos/${REPO}/pulls?state=open&per_page=50`),
+    gh.req<{ ref: string }[]>("GET", `/repos/${REPO}/git/matching-refs/heads/cms/`).catch(() => []),
+  ]);
+  const open = prs.filter((p) => p.head.ref.startsWith("cms/") && p.head.repo?.full_name === REPO)
     .map((p) => ({ number: p.number, title: p.title, branch: p.head.ref, url: p.html_url, author: p.user.login }));
+  const loose = refs.map((r) => r.ref.replace(/^refs\/heads\//, "")).filter((b) => !open.some((s) => s.branch === b))
+    .map((b) => ({ number: 0, title: `Branch ${b} (no pull request yet)`, branch: b, url: compareUrl(main, b), author: b.replace(/^cms\/|-\d{12}$/g, "") }));
+  return [...open, ...loose];
 }
 
 type File = { name: string; path: string; sha: string; type: string };
@@ -87,7 +95,7 @@ export function describe(before: CannedBank | undefined, after: CannedBank): str
  *  `sha` is the file's blob sha the editor loaded (null: a new bank); GitHub refuses the commit
  *  with 409 if the file changed since. */
 export async function saveBank(gh: GitHub, who: Who, session: Session | null, o: { name: string; bank: CannedBank; sha: string | null; before?: CannedBank; base: CannedBank | null }):
-  Promise<{ session: Session; commit: string } | { errors: string[]; conflict?: boolean }> {
+  Promise<{ session: Session; commit: string; warning?: string } | { errors: string[]; conflict?: boolean }> {
   const errors = saveGate(o.name, o.base, o.bank);
   if (errors.length) return { errors };
   let s = session;
@@ -96,7 +104,7 @@ export async function saveBank(gh: GitHub, who: Who, session: Session | null, o:
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
     const branch = `cms/${who.login.toLowerCase().replace(/[^a-z0-9-]/g, "-")}-${stamp}`;
     await gh.req("POST", `/repos/${REPO}/git/refs`, { ref: `refs/heads/${branch}`, sha: head.object.sha });
-    s = { number: 0, title: "", branch, url: "", author: who.login };
+    s = { number: 0, title: `Branch ${branch}`, branch, url: compareUrl(who.main, branch), author: who.login };
   }
   const message = `${o.name}: ${describe(o.before, o.bank)}\n\nMade with the saab.org web editor (/cms).`;
   let commit: { commit: { html_url: string } };
@@ -106,7 +114,10 @@ export async function saveBank(gh: GitHub, who: Who, session: Session | null, o:
     if (e instanceof GitHubError && (e.status === 409 || e.status === 422)) return { errors: [`${o.name}.json changed on GitHub since you loaded it (another editor, or a commit to the branch): load it again, then redo your change`], conflict: true };
     throw e;
   }
-  if (!s.number) {
+  // The commit is in; a pull request that can't be opened (a token without Pull requests: write)
+  // leaves the work on the branch, with GitHub's page to open the pull request by hand.
+  let warning: string | undefined;
+  if (!s.number) try {
     const pr = await gh.req<{ number: number; html_url: string; title: string }>("POST", `/repos/${REPO}/pulls`, {
       title: `Canned problems from the web editor (${who.login})`, head: s.branch, base: who.main,
       body: [
@@ -117,6 +128,8 @@ export async function saveBank(gh: GitHub, who: Who, session: Session | null, o:
       ].join("\n"),
     });
     s = { ...s, number: pr.number, url: pr.html_url, title: pr.title };
+  } catch (e) {
+    warning = `The pull request couldn't be opened (${(e as Error).message.replace(/^GitHub: /, "")}). Your commits are safe on ${s.branch}: open the pull request on GitHub (the link above), or give the token Pull requests: write.`;
   }
-  return { session: s, commit: commit.commit.html_url };
+  return { session: s, commit: commit.commit.html_url, ...(warning ? { warning } : {}) };
 }

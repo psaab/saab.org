@@ -27,7 +27,7 @@ export default function Cms() {
       if (!w.canPush) throw new Error(`Signed in as ${w.login}, but that account can't write to ${REPO}.`);
       (keep ? localStorage : sessionStorage).setItem(KEY, t.trim());
       setGh(g); setWho(w); setToken("");
-      setSessions(await openSessions(g));
+      setSessions(await openSessions(g, w.main));
     } catch (e) { setErr((e as Error).message); sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); }
     setBusy(false);
   };
@@ -43,11 +43,12 @@ export default function Cms() {
     async save(b, bank) {
       const r = await saveBank(gh, who, sessionRef.current, { name: b.name, bank, sha: (b.version as string | null) ?? null, before: b.bank, base: (b.base === undefined ? b.bank : b.base) as CannedBank | null });
       if ("errors" in r) return r;
-      const first = !sessionRef.current;
+      const opened = !sessionRef.current?.number && r.session.number > 0;
       sessionRef.current = r.session; setSession(r.session);
-      return { ok: `${first ? `Opened pull request #${r.session.number} and committed` : "Committed"} ${b.name}.json to ${r.session.branch}. CI is checking it.` };
+      if (r.warning) return { ok: `Committed ${b.name}.json to ${r.session.branch}. ${r.warning}` };
+      return { ok: `${opened ? `Opened pull request #${r.session.number} and committed` : "Committed"} ${b.name}.json to ${r.session.branch}. CI is checking it.` };
     },
-    saveLabel: (name) => (sessionRef.current ? `Commit ${name}.json` : `Commit ${name}.json and open a pull request`),
+    saveLabel: (name) => (sessionRef.current?.number ? `Commit ${name}.json` : `Commit ${name}.json and open a pull request`),
     reloadLabel: "Load the version on GitHub (drops your changes)",
     intro: null,
   } : null;
@@ -71,9 +72,10 @@ export default function Cms() {
         <>
           <div className="adminBar" style={{ borderRadius: 10, margin: ".5rem 0 1rem" }}>
             <span>Signed in as <strong>{who.login}</strong></span>
-            {session ? <span>Editing pull request <a href={session.url} target="_blank" rel="noreferrer">#{session.number}</a> (<code>{session.branch}</code>)</span>
+            {session?.number ? <span>Editing pull request <a href={session.url} target="_blank" rel="noreferrer">#{session.number}</a> (<code>{session.branch}</code>)</span>
+              : session ? <span>Editing branch <code>{session.branch}</code>: <a href={session.url} target="_blank" rel="noreferrer">open its pull request on GitHub</a></span>
               : session === null ? <span>New edits from <code>{who.main}</code>: the first commit opens a pull request</span> : null}
-            {session !== undefined && <button type="button" onClick={() => { if (window.confirm("Leave this editing session? Unsaved changes are lost.")) { setSession(undefined); openSessions(gh!).then(setSessions); } }}>Switch</button>}
+            {session !== undefined && <button type="button" onClick={() => { if (window.confirm("Leave this editing session? Unsaved changes are lost.")) { setSession(undefined); openSessions(gh!, who.main).then(setSessions); } }}>Switch</button>}
             <button type="button" onClick={signOut}>Sign out</button>
           </div>
           {session === undefined ? (
@@ -81,8 +83,8 @@ export default function Cms() {
               <h2 style={{ marginTop: 0 }}>What do you want to work on?</h2>
               <p><button type="button" className="primary" onClick={() => choose(null)}>Start new edits</button> <span className="muted small">from the problems on <code>{who.main}</code>; your first commit opens a pull request</span></p>
               {sessions === null ? <p className="muted">Looking for open pull requests…</p> : sessions.length > 0 && <>
-                <p>Or continue an open pull request from this editor:</p>
-                <ul>{sessions.map((s) => <li key={s.number}><button type="button" className="link" onClick={() => choose(s)}>#{s.number} {s.title}</button> <span className="muted small">{s.author} · <code>{s.branch}</code> · <a href={s.url} target="_blank" rel="noreferrer">on GitHub</a></span></li>)}</ul>
+                <p>Or continue work from this editor:</p>
+                <ul>{sessions.map((s) => <li key={s.branch}><button type="button" className="link" onClick={() => choose(s)}>{s.number ? `#${s.number} ` : ""}{s.title}</button> <span className="muted small">{s.author} · <code>{s.branch}</code> · <a href={s.url} target="_blank" rel="noreferrer">on GitHub</a></span></li>)}</ul>
               </>}
               <p className="muted small">Pictures can&apos;t be uploaded here: add them to <code>public/canned/&lt;bank&gt;/</code> in the repository. A new kind or test for a new skill needs a code change (<code>lib/tests/canned.ts</code>).</p>
             </section>
