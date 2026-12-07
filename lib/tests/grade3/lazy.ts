@@ -17,4 +17,5 @@ export const GRADE3_TESTS: TestDef[] = (META as Meta[]).map((m) => ({
   ...m,
   gen: async (seed, n, opts) => (await load())[m.id].gen(seed, n, opts),
   variant: async (seed, opts, slot, typed) => (await load())[m.id].variant?.(seed, opts, slot, typed) ?? null,
+  inspect: async () => (await load())[m.id].inspect?.() ?? null,
 }));

@@ -4,6 +4,14 @@
 // light); tests/registry.test.ts checks the two agree.
 import type { Problem } from "../problem";
 export interface OptionGroup { label: string; choices: string[]; default?: number; notes?: (string | undefined)[] }
+/** What a bank-backed test is made of, for the local admin browser (app/admin, dev only). */
+export interface InspectSource { size: number; id?: string; bank?: string; keepSlot?: boolean; skill?: string }
+export interface Inspect {
+  kinds: { label: string; mixed: boolean; note?: string; sources: () => Promise<InspectSource[]> }[];
+  answers: string[];
+  /** Source `src` of kind `kind`, stored variant / slot `k`, in an answer mode, numbers from `seed`. */
+  sample: (kind: number, src: number, k: number, mode: string, seed: number) => Promise<Problem | null>;
+}
 export interface TestDef {
   id: string;
   title: string;
@@ -19,6 +27,8 @@ export interface TestDef {
   // Fact recall (vocabulary, road rules, fixed quiz items): review asks the
   // same item again rather than a variant.
   recall?: boolean;
+  // Suites describe their kinds and sources for the admin browser; other tests are sampled with gen().
+  inspect?: () => Promise<Inspect | null>;
   // Pass/fail audiences (P1-3): the share of right answers that passes, and where the
   // figure comes from. Results then show PASS / NOT YET instead of a bare percent.
   passMark?: { pct: number; note: string };

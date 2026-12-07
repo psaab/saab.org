@@ -44,13 +44,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <footer className="site">
           <div className="footerInner">
-            <span>Free math tests, drills &amp; worked solutions — no account, no tracking.<br />
-              <span className="footerCredit">The original saab.org tests were written by Elias Saab.</span></span>
+            <span>Free math tests, drills &amp; worked solutions — no account, no tracking.</span>
             <div className="footerLinks">
               <Link href="/">Tests</Link>
               <Link href="/tools">Tools</Link>
               <Link href="/worksheet">Worksheet</Link>
               <Link href="/progress">Progress</Link>
+              <Link href="/about">About</Link>
             </div>
           </div>
         </footer>

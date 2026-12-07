@@ -7,6 +7,14 @@ Research date: 2026-12-06. Counts below were computed from the working tree
 (`data/banks/`, the compiled registry) with read-only scripts; nothing in the
 app was changed.
 
+> **Status (Dec 2026): phases 0 and 1 are built.**
+> - `npm run content-report` writes the inventory and quality flags. On the current content it
+>   finds 7,941 templates and generator slots, 31,700 stored variants, about 103,000 problems
+>   checked, about 128,000 formulas, 0 MathJax errors and 139 duplicate prompts within a bank.
+> - `npm run admin` serves the dev-only browser (`/admin`, `/admin/t/<id>`, `/admin/qa`).
+> - Next: phase 2, the canned format (`data/canned/*.json`, a `canned()` source, a validator in
+>   `npm test`, and a pilot bank).
+
 ## Executive summary
 
 - **"Everything" is large and mostly not hand-authored.** 93 catalog entries / 90

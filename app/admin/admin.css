@@ -1,0 +1,26 @@
+/* ---------------------------------------------------------------- local admin (dev only) */
+.adminBar{display:flex;align-items:center;gap:.5rem 1.2rem;flex-wrap:wrap;padding:.5rem clamp(1rem,3vw,2rem);background:var(--amber-bg);border-bottom:1px solid var(--amber-border)}
+.adminBar nav{display:flex;gap:1rem}
+.adminWrap{max-width:1200px}
+.adminSearch{max-width:28rem;margin:.6rem 0 1rem}
+.adminTable caption{text-align:left;font-weight:700;padding:.6rem 0 .3rem}
+.adminTable tr.isSel td{background:var(--primary-soft)}
+.adminSources{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:.4rem;margin:.4rem 0}
+button.adminSrc{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;text-align:left;padding:.45rem .6rem;font-weight:400;white-space:normal;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+button.adminSrc span{font-size:.78rem;color:var(--muted)}
+button.adminSrc.isSel{border-color:var(--primary);background:var(--primary-soft)}
+button.adminSrc.hasFlag{border-left:4px solid var(--bad)}
+.adminVariants{margin-top:1rem;border-top:1px solid var(--line);padding-top:.8rem}
+.adminCard{border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem;margin:.8rem 0;background:var(--surface)}
+.adminCard.hasFlag{border-left:4px solid var(--bad)}
+.adminCardHead{display:flex;flex-wrap:wrap;gap:.35rem .5rem;align-items:center;margin-bottom:.5rem}
+.adminTag{font-size:.74rem;padding:.1rem .45rem;border-radius:999px;border:1px solid var(--line);color:var(--ink-soft);background:var(--surface2)}
+.adminTag.good{color:var(--good);border-color:var(--good-border);background:var(--good-bg)}
+.adminTag.bad{color:var(--bad);border-color:var(--bad-border);background:var(--bad-bg)}
+.adminFlag{margin:.2rem 0;color:var(--bad);font-size:.88rem}
+.adminChoices{padding-left:1.6rem}
+.adminChoices li.right{font-weight:650}
+.adminFacts{display:grid;grid-template-columns:max-content 1fr;gap:.2rem .8rem;margin:.6rem 0;font-size:.92rem}
+.adminFacts dt{color:var(--muted)}
+.adminFacts dd{margin:0}
+.adminTable th,.adminTable td{text-align:left}

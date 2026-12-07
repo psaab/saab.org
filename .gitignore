@@ -18,3 +18,5 @@ next-env.d.ts
 /.claude/worktrees/
 __pycache__/
 /.claude/settings.local.json
+/.cache/
+/.next-dev/

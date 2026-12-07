@@ -24,14 +24,14 @@ import { loadBank, toProblem, type BankItem } from "./legacy";
 /** One problem source: `size` stored variants (or generator slots); make(r, k, mode) builds variant k. */
 /** keepSlot: k picks a sub-kind (ported generators: new numbers come from r), so a variant keeps k;
  *  otherwise k is a stored parameter set (imported templates) and a variant takes another one. */
-export interface Source { size: number; make: (r: Rng, k: number, mode: AnswerMode) => Problem; skill?: string; keepSlot?: boolean }
+export interface Source { size: number; make: (r: Rng, k: number, mode: AnswerMode) => Problem; skill?: string; keepSlot?: boolean; id?: string; bank?: string }
 /** "original": typed where the original template asked for a typed answer, else multiple choice. */
 export type AnswerMode = "original" | "mc" | "typed";
 
 /** A stored template from an imported bank. */
-export function itemSource(item: BankItem, hint?: string): Source {
+export function itemSource(item: BankItem, hint?: string, bankName?: string): Source {
   return {
-    size: item.v.length,
+    size: item.v.length, id: item.id, ...(bankName ? { bank: bankName } : {}),
     make: (r, k, mode) => {
       const v = item.v[k], typed = mode === "typed" || (mode === "original" && !!v.g);
       const p = toProblem(r, { ...item, v: [v] }, typed ? "typed" : "mc");
@@ -49,12 +49,12 @@ export type Sources = () => Promise<Source[]>;
 export function bank(name: string, o: { ids?: (string | number)[]; hints?: Record<string, string>; filter?: (it: BankItem) => boolean } = {}): Sources {
   return async () => {
     const items = await loadBank(name);
-    if (!o.ids) return items.filter((it) => !o.filter || o.filter(it)).map((it) => itemSource(it, o.hints?.[it.id]));
+    if (!o.ids) return items.filter((it) => !o.filter || o.filter(it)).map((it) => itemSource(it, o.hints?.[it.id], name));
     const byId = new Map(items.map((i) => [i.id, i]));
     return o.ids.map((raw) => {
       const id = typeof raw === "number" ? `p${raw}` : raw, it = byId.get(id);
       if (!it) throw new Error(`${name}/${id} is not in the imported bank`);
-      return itemSource(it, o.hints?.[id]);
+      return itemSource(it, o.hints?.[id], name);
     });
   };
 }
@@ -64,7 +64,7 @@ export function refs(index: string, key: string, prefix = ""): Sources {
     const list = ((await loadBank(index)) as unknown as Record<string, [string, string][]>)[key] ?? [];
     const banks = new Map<string, Map<string, BankItem>>();
     for (const b of new Set(list.map(([b]) => b))) banks.set(b, new Map((await loadBank(prefix + b)).map((i) => [i.id, i])));
-    return list.flatMap(([b, id]) => { const it = banks.get(b)!.get(id); return it ? [itemSource(it)] : []; });
+    return list.flatMap(([b, id]) => { const it = banks.get(b)!.get(id); return it ? [itemSource(it, undefined, prefix + b)] : []; });
   };
 }
 /** Every source of several kinds, each tagged with its kind's label as the
@@ -167,6 +167,17 @@ export function suite(c: SuiteConfig): TestDef {
       const p = made(s, r, at.src, kk, mode);
       return k.mixed || c.kinds.length < 2 || p.skill ? p : { ...p, skill: k.label };
     },
+    inspect: async () => ({
+      kinds: c.kinds.map((k) => ({ label: k.label, mixed: !!k.mixed, ...(k.note ? { note: k.note } : {}),
+        sources: async () => (await k.sources()).map((s) => ({ size: s.size, id: s.id, bank: s.bank, keepSlot: s.keepSlot, skill: s.skill })) })),
+      answers,
+      sample: async (ki, src, kk, mode, seed) => {
+        const k = c.kinds[ki], s = k ? (await k.sources())[src] : undefined;
+        if (!s || kk < 0 || kk >= s.size) return null;
+        const p = made(s, mulberry32(seed), src, kk, mode as AnswerMode);
+        return k.mixed || c.kinds.length < 2 || p.skill ? p : { ...p, skill: k.label };
+      },
+    }),
     gen: async (seed, n, opts) => {
       const k = c.kinds[slot.kind !== undefined ? opts[slot.kind] ?? 0 : 0];
       const mode = answers[slot.answer !== undefined ? opts[slot.answer] ?? 0 : 0];

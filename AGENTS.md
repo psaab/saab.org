@@ -32,6 +32,8 @@ app/            Next.js App Router pages
   worksheet/      worksheet generator (online-scored or printable)
   progress/       local progress (localStorage): results, skill levels, backup/restore, opt-in streak/milestones
     report/       printable / shareable report (lib/report.ts; the share link's data is in the #fragment)
+  about/          About saab.org and Elias Saab
+  admin/          local admin browser (*.dev.tsx, dev only; see "Local admin")
   review/         spaced review queue and mixed review (lib/learning.ts, lib/review-gen.ts)
 components/
   Runner.tsx      setup → run → results → try again; option groups, retries, timed mode (timer can be
@@ -214,6 +216,27 @@ Load these on-demand runbooks for recurring multi-step workflows:
 | [math-content-qa](.agents/skills/math-content-qa/SKILL.md) | Auditing sampled prompts, answers, distractors, LaTeX hygiene, and SVG diagrams |
 | [legacy-bank-import](.agents/skills/legacy-bank-import/SKILL.md) | Fixing imported Perl/JS bank content or re-importing vocabulary, DMV, or dictionary data |
 | [browser-verify](.agents/skills/browser-verify/SKILL.md) | Running headless Chrome sweeps, dark-mode reload checks, and screenshot inspection |
+
+## Local admin (dev only)
+
+`npm run content-report` (about 1½ minutes) walks every test, kind, template and stored variant
+(each answer mode) plus samples of every generator, and writes `.cache/content-report.json`
+(git-ignored): inventory counts and quality flags (right answer doesn't grade, MathJax errors,
+missing solutions or pictures, duplicate prompts within a bank, throws).
+`npm run admin` (`next dev` on 127.0.0.1) then serves:
+
+- `/admin`: every test by level and subject, with what it is made of and its flag count;
+- `/admin/t/<id>`: options, kinds, every source (template / generator slot), every variant with
+  its answer, accepted forms, hints, solution and a grading self-check, plus samples of `gen()`
+  for any options and seed (deep links `?kind=&src=&k=` and `?seed=&o=`);
+- `/admin/qa`: the flags, filterable, each linked to its problem.
+
+It is kept out of production by file name: admin pages are `*.dev.tsx` and the API is
+`route.dev.ts`, and `next.config.mjs` only adds those extensions under `next dev`. A
+production build never compiles them, so `/admin` is a 404 on the live site. The report API also
+answers only to localhost. `next dev` builds into `.next-dev`, so it never clobbers a production
+build in `.next`. Suites describe themselves for the browser via `TestDef.inspect()`, which
+`suite()` provides. Keep admin styles in `app/admin/admin.css`, not in `globals.css`.
 
 ## Deploy
 

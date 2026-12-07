@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "module": "nodenext", "moduleResolution": "nodenext", "noEmit": false, "allowImportingTsExtensions": false, "outDir": ".test-build", "incremental": false, "jsx": "react-jsx", "types": ["node"] },
-  "include": ["lib/**/*.ts", "tests/**/*.ts"]
+  "include": ["lib/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"]
 }

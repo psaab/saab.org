@@ -1,9 +1,11 @@
 # saab.org — Online Tests (modern replacement)
 
-*The tests on this site were written by **Elias Saab**, author of the
-original saab.org (1999–2026): the problem banks, templates, worked
-solutions and drills here are his. This rewrite only modernises how they
-are delivered.*
+*saab.org is the brainchild of **Elias Saab, PhD** (Professor Emeritus and
+former Chair of Mathematics, University of Missouri). He wrote the tests for
+his children, then for their high-school and college coursework, and later
+for his grandchildren. The problem banks, templates, worked solutions and
+drills here are his; this rewrite modernises how they are delivered. See
+the site's About page (`app/about/page.tsx`).*
 
 **Live: https://saab-weld.vercel.app**
 

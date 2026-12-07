@@ -123,7 +123,6 @@ export default function Home() {
         <div>
           <h1>Free math practice</h1>
           <p className="lede">Fresh problems every time, instant feedback and a worked solution for each one. No account needed.</p>
-          <p className="muted small homeCredit">The original saab.org tests are the work of Elias Saab.</p>
         </div>
         <div className="homeSearch">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
