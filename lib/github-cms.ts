@@ -1,0 +1,122 @@
+// The remote editor's GitHub side (app/cms): canned banks are read from the repository and
+// saved as commits to a branch with a pull request, never to main. CI checks the pull request
+// (npm test, including scripts/check-canned-edits.ts for permanent ids); merging and deploying
+// stay with the owner. Runs in the browser with the editor's own token; the only server it
+// talks to is api.github.com (the /cms CSP allows nothing else).
+import { bankJson, saveGate, type CannedBank } from "./canned";
+
+export const REPO = process.env.NEXT_PUBLIC_CMS_REPO || "psaab/saab.org";
+const API = "https://api.github.com";
+const DIR = "data/canned";
+
+export class GitHubError extends Error { constructor(public status: number, message: string) { super(message); } }
+
+const utf8ToB64 = (s: string) => { let bin = ""; for (const b of new TextEncoder().encode(s)) bin += String.fromCharCode(b); return btoa(bin); };
+const b64ToUtf8 = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+
+export class GitHub {
+  constructor(private token: string) {}
+  async req<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const r = await fetch(`${API}${path}`, {
+      method, cache: "no-store",
+      headers: { authorization: `Bearer ${this.token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", ...(body ? { "content-type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    if (!r.ok) {
+      const x = await r.json().catch(() => ({})) as { message?: string };
+      const why = r.status === 401 ? "the token was refused (expired or mistyped?)"
+        : r.status === 403 || r.status === 404 ? `the token can't ${method === "GET" ? "read" : "write"} ${REPO} (${x.message ?? r.status}): it needs Contents and Pull requests, read and write, on this repository`
+        : x.message ?? `HTTP ${r.status}`;
+      throw new GitHubError(r.status, `GitHub: ${why}`);
+    }
+    return r.status === 204 ? (undefined as T) : r.json() as Promise<T>;
+  }
+}
+
+export interface Who { login: string; canPush: boolean; main: string }
+export async function whoAmI(gh: GitHub): Promise<Who> {
+  const [u, repo] = await Promise.all([gh.req<{ login: string }>("GET", "/user"), gh.req<{ default_branch: string; permissions?: { push?: boolean } }>("GET", `/repos/${REPO}`)]);
+  return { login: u.login, canPush: !!repo.permissions?.push, main: repo.default_branch };
+}
+
+/** An open pull request made by this editor (its branch starts with "cms/"). */
+export interface Session { number: number; title: string; branch: string; url: string; author: string }
+export async function openSessions(gh: GitHub): Promise<Session[]> {
+  const prs = await gh.req<{ number: number; title: string; html_url: string; user: { login: string }; head: { ref: string; repo: { full_name: string } | null } }[]>("GET", `/repos/${REPO}/pulls?state=open&per_page=50`);
+  return prs.filter((p) => p.head.ref.startsWith("cms/") && p.head.repo?.full_name === REPO)
+    .map((p) => ({ number: p.number, title: p.title, branch: p.head.ref, url: p.html_url, author: p.user.login }));
+}
+
+type File = { name: string; path: string; sha: string; type: string };
+async function readBanks(gh: GitHub, ref: string): Promise<Map<string, { sha: string; bank?: CannedBank; error?: string }>> {
+  const list = await gh.req<File[]>("GET", `/repos/${REPO}/contents/${DIR}?ref=${encodeURIComponent(ref)}`);
+  const out = new Map<string, { sha: string; bank?: CannedBank; error?: string }>();
+  await Promise.all(list.filter((f) => f.type === "file" && f.name.endsWith(".json")).map(async (f) => {
+    const x = await gh.req<{ content: string; sha: string }>("GET", `/repos/${REPO}/contents/${f.path}?ref=${encodeURIComponent(ref)}`);
+    const name = f.name.replace(/\.json$/, "");
+    try { out.set(name, { sha: x.sha, bank: JSON.parse(b64ToUtf8(x.content)) }); } catch (e) { out.set(name, { sha: x.sha, error: `not valid JSON: ${(e as Error).message}` }); }
+  }));
+  return out;
+}
+
+/** Every bank on `ref` (a session's branch, or main), with main's version as the base for the
+ *  permanent-id rules. version = the file's blob sha on `ref`. */
+export async function loadBanks(gh: GitHub, ref: string, main: string) {
+  const [here, onMain] = await Promise.all([readBanks(gh, ref), ref === main ? null : readBanks(gh, main)]);
+  return [...here].sort(([a], [b]) => a.localeCompare(b)).map(([name, f]) => ({
+    name, version: f.sha, bank: f.bank, error: f.error,
+    base: onMain ? onMain.get(name)?.bank ?? null : f.bank,
+  }));
+}
+
+/** What changed, for the commit message: "add a, b; change c; retire d". */
+export function describe(before: CannedBank | undefined, after: CannedBank): string {
+  const old = new Map((before?.items ?? []).map((it) => [it.id, it]));
+  const add: string[] = [], change: string[] = [], retire: string[] = [];
+  for (const it of after.items) {
+    const was = old.get(it.id);
+    if (!was) add.push(it.id);
+    else if (JSON.stringify(was) !== JSON.stringify(it)) (it.status === "retired" && was.status !== "retired" ? retire : change).push(it.id);
+  }
+  const removed = [...old.keys()].filter((id) => !after.items.some((it) => it.id === id));
+  const parts = [add.length && `add ${add.join(", ")}`, change.length && `change ${change.join(", ")}`, retire.length && `retire ${retire.join(", ")}`, removed.length && `remove drafts ${removed.join(", ")}`, before && before.title !== after.title && "retitle"].filter(Boolean);
+  return parts.join("; ") || "no item changes";
+}
+
+/** Commit one bank. Without a session, first makes a branch from main and opens a pull request.
+ *  `sha` is the file's blob sha the editor loaded (null: a new bank); GitHub refuses the commit
+ *  with 409 if the file changed since. */
+export async function saveBank(gh: GitHub, who: Who, session: Session | null, o: { name: string; bank: CannedBank; sha: string | null; before?: CannedBank; base: CannedBank | null }):
+  Promise<{ session: Session; commit: string } | { errors: string[]; conflict?: boolean }> {
+  const errors = saveGate(o.name, o.base, o.bank);
+  if (errors.length) return { errors };
+  let s = session;
+  if (!s) {
+    const head = await gh.req<{ object: { sha: string } }>("GET", `/repos/${REPO}/git/ref/heads/${who.main}`);
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    const branch = `cms/${who.login.toLowerCase().replace(/[^a-z0-9-]/g, "-")}-${stamp}`;
+    await gh.req("POST", `/repos/${REPO}/git/refs`, { ref: `refs/heads/${branch}`, sha: head.object.sha });
+    s = { number: 0, title: "", branch, url: "", author: who.login };
+  }
+  const message = `${o.name}: ${describe(o.before, o.bank)}\n\nMade with the saab.org web editor (/cms).`;
+  let commit: { commit: { html_url: string } };
+  try {
+    commit = await gh.req("PUT", `/repos/${REPO}/contents/${DIR}/${o.name}.json`, { message, content: utf8ToB64(bankJson(o.bank)), branch: s.branch, ...(o.sha ? { sha: o.sha } : {}) });
+  } catch (e) {
+    if (e instanceof GitHubError && (e.status === 409 || e.status === 422)) return { errors: [`${o.name}.json changed on GitHub since you loaded it (another editor, or a commit to the branch): load it again, then redo your change`], conflict: true };
+    throw e;
+  }
+  if (!s.number) {
+    const pr = await gh.req<{ number: number; html_url: string; title: string }>("POST", `/repos/${REPO}/pulls`, {
+      title: `Canned problems from the web editor (${who.login})`, head: s.branch, base: who.main,
+      body: [
+        `Edits to \`${DIR}/\` made in the web editor (\`/cms\`) by ${who.login}. Each save is a commit on this branch.`,
+        "",
+        "- CI runs `npm test`: the validator, grading in every answer mode, MathJax, duplicates, every live item served by a test, and that no live id or variant was removed.",
+        "- To publish: merge, then deploy as usual (`npx vercel deploy --prod`).",
+      ].join("\n"),
+    });
+    s = { ...s, number: pr.number, url: pr.html_url, title: pr.title };
+  }
+  return { session: s, commit: commit.commit.html_url };
+}

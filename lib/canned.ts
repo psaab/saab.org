@@ -246,6 +246,14 @@ export function checkEdit(before: CannedBank | null, after: CannedBank): string[
   return errors;
 }
 
+/** What a save refuses (the local admin's API and the remote editor): lost permanent ids or
+ *  variants against `before` (what students can already have), and errors in anything but
+ *  drafts (drafts may be saved half-written; npm test still fails on them). */
+export function saveGate(name: string, before: CannedBank | null, after: CannedBank): string[] {
+  const gate = validateBank(name, { ...after, items: (after.items ?? []).filter((it) => it?.status !== "draft") });
+  return [...checkEdit(before, after), ...gate.errors];
+}
+
 /** A new draft, ready to fill in. */
 export function newItem(id: string, skill: string, today: string): CannedItem {
   return { id, status: "draft", skill, prompt: "", answer: { number: 0 }, hint: "", solution: "",

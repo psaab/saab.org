@@ -261,10 +261,25 @@ answers only to localhost. `next dev` builds into `.next-dev`, so it never clobb
 build in `.next`. Suites describe themselves for the browser via `TestDef.inspect()`, which
 `suite()` provides. Keep admin styles in `app/admin/admin.css`, not in `globals.css`.
 
+## Remote problem editor (`/cms`)
+
+`/cms` is the same canned-problem editor on the live site (`components/admin/CannedBanks.tsx`
+and `CannedEditor.tsx`, shared with `/admin/canned`), with GitHub as its backend
+(`lib/github-cms.ts`). An editor signs in with a fine-grained token (only this repository;
+Contents and Pull requests, read and write) that stays in their browser. Every save commits one
+bank to a `cms/<login>-<time>` branch; the first opens a pull request, and later sessions can
+continue an open one. Commits are refused with a conflict if the file changed on GitHub since it
+was loaded (blob sha), and the same save rules as the local admin apply (`saveGate` in
+lib/canned.ts, against `main`). Nothing reaches the site until the owner merges and deploys.
+Only `/cms` may connect to `https://api.github.com` (path-scoped CSP in next.config.mjs, plus
+`Referrer-Policy: no-referrer`); never widen the site-wide policy. Pictures can't be uploaded
+there, and a new skill still needs a kind in `lib/tests/canned.ts`.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes to `main`, pull requests and by hand, with three jobs:
-- **check** (required): `npm ci`, typecheck, `npm test`, `npm run build`;
+- **check** (required): `npm ci`, typecheck, `npm test`, the canned permanent-id rules against
+  the pull request's base or the previous push (`scripts/check-canned-edits.ts`), `npm run build`;
 - **browser**: the production build in headless Chrome, sweeping every test plus home and dark
   mode (`scripts/browser-sweep.mjs`; `CDP=host:port` picks the Chrome). Screenshots are
   uploaded when it fails;

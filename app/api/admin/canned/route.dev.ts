@@ -6,7 +6,7 @@
 //         half-written; npm test still fails on them). Writes atomically (temp file + rename).
 //         Never runs git.
 import { readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { bankJson, checkEdit, validateBank, type CannedBank } from "@/lib/canned";
+import { bankJson, saveGate, validateBank, type CannedBank } from "@/lib/canned";
 
 const DIR = "data/canned";
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
@@ -52,9 +52,7 @@ export async function POST(req: Request) {
     return Response.json({ errors: [now === null ? `${name}.json no longer exists on disk` : mtime == null ? `${name}.json already exists` : `${name}.json changed on disk since you loaded it (another editor, git checkout?): reload to get it, then redo your change`], conflict: true }, { status: 409 });
   let before: CannedBank | null = null;
   if (now !== null) try { before = JSON.parse(await readFile(path, "utf8")); } catch { before = null; }
-  // Drafts may be saved with errors; everything a student can get may not.
-  const gate = validateBank(name, { ...bank, items: (bank.items ?? []).filter((it) => it?.status !== "draft") });
-  const errors = [...checkEdit(before, bank), ...gate.errors];
+  const errors = saveGate(name, before, bank);
   if (errors.length) return Response.json({ errors }, { status: 422 });
   const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
   await writeFile(tmp, bankJson(bank));

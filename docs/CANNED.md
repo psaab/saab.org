@@ -38,6 +38,16 @@ templates (`data/banks/`, regenerated from the original Perl) and the generators
 
    Then commit and deploy.
 
+## From anywhere: the web editor
+
+`https://saab-weld.vercel.app/cms` is the same editor without a local checkout. Sign in with a
+GitHub [fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to
+the repository, with **Contents** and **Pull requests** read and write. Choose **Start new edits**
+(or continue an open pull request from the editor), edit, and press **Commit**: each commit goes
+to a `cms/…` branch, and the first one opens a pull request. CI checks it (`npm test`, and that
+no live id or variant was removed); then merge it and deploy. Import / Export CSV work there too.
+Pictures still have to be added to the repository (`public/canned/<bank>/`).
+
 ## From a spreadsheet
 
 Many problems at once can come from a spreadsheet (Google Sheets, Excel, LibreOffice) saved

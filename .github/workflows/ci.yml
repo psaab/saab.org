@@ -1,6 +1,7 @@
 # CI for saab.org (docs/ADMIN_RESEARCH.md, phase 5). Three jobs, in parallel:
 #   check    typecheck, npm test (every test × options × seeds, every bank variant graded,
-#            every canned item in every answer mode, MathJax), production build. Required.
+#            every canned item in every answer mode, MathJax), the canned permanent-id rules
+#            against the previous version (scripts/check-canned-edits.ts), production build.
 #   browser  the production build in headless Chrome: every test opened, started, answered and
 #            checked (scripts/browser-sweep.mjs), plus home and dark mode. Screenshots are
 #            uploaded when it fails.
@@ -39,6 +40,17 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Canned banks keep their permanent ids (against the PR's base or the previous push)
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then base="$PR_BASE"
+          elif [ "$EVENT" = push ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then base="$BEFORE"
+          else echo "nothing to compare with"; exit 0; fi
+          git fetch --no-tags --depth=1 origin "$base"
+          node .test-build/scripts/check-canned-edits.js "$base"
       - run: npm run build
 
   browser:

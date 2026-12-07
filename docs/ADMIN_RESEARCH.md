@@ -38,6 +38,13 @@ app was changed.
 >   CSV format, pasted rows or a canned bank's JSON in the browser, skips problems with errors
 >   (saying why), runs them with every Runner feature, and never records them. "Share this set"
 >   makes a link that carries the set, compressed, in its #fragment, which never reaches a server.
+> - Remote editing (phase 6) is built, but not with Sveltia: by then the local editor existed, with
+>   the exact preview, the validator and the permanent-id rules, which a generic CMS can't express
+>   (variable answer forms, select-all) without changing the file format. `/cms` is that editor on
+>   the live site with a GitHub backend (`lib/github-cms.ts`): fine-grained token sign-in in the
+>   browser, commits to a `cms/…` branch with a pull request, blob-sha conflict checks, CSP widened
+>   for `/cms` only (`connect-src https://api.github.com`). CI also checks permanent ids against
+>   the base (`scripts/check-canned-edits.ts`), whatever made the edit.
 
 ## Executive summary
 
