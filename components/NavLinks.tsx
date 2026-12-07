@@ -6,7 +6,8 @@ import { dueItems, loadLearning } from "@/lib/learning";
 
 const ITEMS = [
   { href: "/", label: "Tests", match: (p: string) => p === "/" || p.startsWith("/test/") },
-  { href: "/tools", label: "Tools", match: (p: string) => p.startsWith("/tools") || p.startsWith("/worksheet") },
+  { href: "/worksheet", label: "Worksheets", match: (p: string) => p.startsWith("/worksheet") },
+  { href: "/tools", label: "Tools", match: (p: string) => p.startsWith("/tools") },
   { href: "/review", label: "Review", match: (p: string) => p.startsWith("/review") },
   { href: "/progress", label: "Progress", match: (p: string) => p.startsWith("/progress") },
 ];

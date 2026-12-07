@@ -22,7 +22,9 @@ import { loadBank, toProblem, type BankItem } from "./legacy";
 
 // ---------------------------------------------------------------- sources
 /** One problem source: `size` stored variants (or generator slots); make(r, k, mode) builds variant k. */
-export interface Source { size: number; make: (r: Rng, k: number, mode: AnswerMode) => Problem; skill?: string }
+/** keepSlot: k picks a sub-kind (ported generators: new numbers come from r), so a variant keeps k;
+ *  otherwise k is a stored parameter set (imported templates) and a variant takes another one. */
+export interface Source { size: number; make: (r: Rng, k: number, mode: AnswerMode) => Problem; skill?: string; keepSlot?: boolean }
 /** "original": typed where the original template asked for a typed answer, else multiple choice. */
 export type AnswerMode = "original" | "mc" | "typed";
 
@@ -38,7 +40,7 @@ export function itemSource(item: BankItem, hint?: string): Source {
   };
 }
 /** A ported generator: `size` distinct slots (e.g. sub-kinds), make(r, k) for slot k. */
-export const generator = (size: number, make: (r: Rng, k: number, mode: AnswerMode) => Problem): Source => ({ size, make });
+export const generator = (size: number, make: (r: Rng, k: number, mode: AnswerMode) => Problem): Source => ({ size, make, keepSlot: true });
 
 /** What a kind serves: resolved lazily, so a test page loads only the banks it uses. */
 export type Sources = () => Promise<Source[]>;
@@ -78,6 +80,7 @@ export function mixOf(kinds: Kind[]): Sources {
   };
 }
 const withSkill = (p: Problem, s: Source): Problem => (s.skill && !p.skill ? { ...p, skill: s.skill } : p);
+const made = (s: Source, r: Rng, i: number, k: number, mode: AnswerMode): Problem => ({ ...withSkill(s.make(r, k, mode), s), slot: { src: i, k } });
 /** Several source lists, one after the other. */
 export const union = (...parts: Sources[]): Sources => async () => (await Promise.all(parts.map((p) => p()))).flat();
 export const fixed = (srcs: Source[]): Sources => async () => srcs;
@@ -91,13 +94,13 @@ export function serveRandom(r: Rng, n: number, mode: AnswerMode, srcs: Source[])
   const order: [number, number][] = [];
   for (let k = 0; k < Math.max(...srcs.map((s) => s.size)); k++)
     for (const i of shuffle(r, srcs.map((_, j) => j))) if (k < srcs[i].size) order.push([i, perms[i][k]]);
-  return Array.from({ length: n }, (_, j) => { const [i, k] = order[j % order.length]; return withSkill(srcs[i].make(r, k, mode), srcs[i]); });
+  return Array.from({ length: n }, (_, j) => { const [i, k] = order[j % order.length]; return made(srcs[i], r, i, k, mode); });
 }
 /** In order from `start` (0-based, wrapping), numbered "Problem i of N", each with a random parameter set. */
 export function serveInOrder(r: Rng, n: number, mode: AnswerMode, srcs: Source[], start: number): Problem[] {
   if (!srcs.length) throw new Error("No problems of this kind.");
   return Array.from({ length: n }, (_, j) => {
-    const i = (start + j) % srcs.length, s = srcs[i], p = withSkill(s.make(r, Math.floor(r() * s.size), mode), s);
+    const i = (start + j) % srcs.length, s = srcs[i], p = made(s, r, i, Math.floor(r() * s.size), mode);
     const tag = `Problem ${i + 1} of ${srcs.length}.`;
     return { ...p, prompt: p.html ? `<b>${tag}</b> ${p.prompt}` : `${tag} ${p.prompt}` };
   });
@@ -148,6 +151,17 @@ export function suite(c: SuiteConfig): TestDef {
   if (c.inOrder?.only) { addWhich(); addAnswer(); } else { addAnswer(); addWhich(); }
   return {
     id: c.id, title: c.title, intro: c.intro, counts: c.counts ?? [5, 10, 15, 20, 25, 30], options,
+    variant: async (seed, opts, at) => {
+      const k = c.kinds[slot.kind !== undefined ? opts[slot.kind] ?? 0 : 0];
+      const mode = answers[slot.answer !== undefined ? opts[slot.answer] ?? 0 : 0];
+      const s = (await k.sources())[at.src];
+      if (!s) return null;
+      const r = mulberry32(seed);
+      const kk = s.keepSlot ? at.k : s.size > 1 ? (at.k + 1 + Math.floor(r() * (s.size - 1))) % s.size : -1;
+      if (kk < 0) return null; // one stored version only: nothing new to ask
+      const p = made(s, r, at.src, kk, mode);
+      return k.mixed || c.kinds.length < 2 || p.skill ? p : { ...p, skill: k.label };
+    },
     gen: async (seed, n, opts) => {
       const k = c.kinds[slot.kind !== undefined ? opts[slot.kind] ?? 0 : 0];
       const mode = answers[slot.answer !== undefined ? opts[slot.answer] ?? 0 : 0];

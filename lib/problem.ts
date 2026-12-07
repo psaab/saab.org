@@ -34,6 +34,10 @@ export interface Problem {
   // `ref` and `origin` are set by the Runner / review page, never by tests.
   skill?: string;
   ref?: ItemRef;
+  // Which template made it: source `src` of the kind, parameter set / slot `k`
+  // (set by lib/suite.ts), so review can ask the same kind with new numbers.
+  slot?: { src: number; k: number };
+  fresh?: boolean;         // a review variant: same kind of problem, new numbers
   origin?: { title: string; label: string }; // the test and skill, shown above review problems
   // On-screen symbol keys for typed answers (see components/SymbolBar.tsx);
   // default: inferred from the problem's answer type and placeholder.

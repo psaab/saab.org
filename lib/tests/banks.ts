@@ -12,7 +12,7 @@ const blocks = (n: number) => ["Random words from the whole list", ...Array.from
 
 export const BANK_TESTS: TestDef[] = [
   ...Object.entries(VOCAB_META).map(([id, m]): TestDef => ({
-    id, title: m.title, counts: [10, 20, 30, 40, 50],
+    id, title: m.title, counts: [10, 20, 30, 40, 50], recall: true,
     intro: "Pick the meaning of each word. Practice the whole list at random, or learn it 30 words at a time.",
     options: [{ label: "Which words?", choices: blocks(VOCAB_ROWS[id]) }],
     gen: async (seed, n, [b]) => {
@@ -21,7 +21,7 @@ export const BANK_TESTS: TestDef[] = [
       return vocabTest(r, pick, b === 0 ? n : Math.min(n, pick.length), VOCAB_LANG[id], rows);
     },
   })),
-  { id: "dmv", title: "California Written Driving Test", counts: [10, 20, 30, 40],
+  { id: "dmv", title: "California Written Driving Test", counts: [10, 20, 30, 40], recall: true,
     intro: "Questions from the California DMV written test, including road signs. No question repeats within a test.",
     gen: async (seed, n) => dmvTest(mulberry32(seed), await loadDmv(), n) },
 ];

@@ -16,4 +16,5 @@ const load = () => (real ??= importIndex().then((m) => Object.fromEntries(m.GRAD
 export const GRADE3_TESTS: TestDef[] = (META as Meta[]).map((m) => ({
   ...m,
   gen: async (seed, n, opts) => (await load())[m.id].gen(seed, n, opts),
+  variant: async (seed, opts, slot) => (await load())[m.id].variant?.(seed, opts, slot) ?? null,
 }));

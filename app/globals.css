@@ -981,10 +981,11 @@ a.testRow:hover .testRowArrow{opacity:1;color:var(--primary);transform:translate
   .toolLinks{grid-template-columns:1fr}
   .homeSearch{width:100%}
 }
-/* Header: four links that fit on a phone (Worksheets live under Tools on the home page). */
+/* Header: all five links fit on a 360 px phone. */
 @media (max-width:600px){
-  .siteNav{overflow:visible;justify-content:space-between}
-  .siteNav a{padding:.36rem .55rem;font-size:.86rem}
+  .siteNav{overflow:visible;justify-content:space-between;gap:0}
+  .siteNav a{padding:.36rem .4rem;font-size:.84rem}
+  .navBadge{margin-left:.2rem;min-width:1.05rem;padding:0 .25rem}
 }
 /* Keyboard hints mean nothing on a touch screen. */
 @media (pointer:coarse){ .kbdHint{display:none} }
@@ -1003,3 +1004,8 @@ input[type="file"]{min-height:44px;padding:.45rem;cursor:pointer}
 /* maths-online graph tiles are navy-backed GIFs: light in the light theme (red curves stay red) */
 html:not([data-theme="dark"]) img[src*="/banks/moe/fun"][src*="/images/"],
 html:not([data-theme="dark"]) img[src*="/banks/moe/diff"][src*="/images_"]{filter:invert(1) hue-rotate(180deg)}
+.siteNav a{white-space:nowrap;display:inline-flex;align-items:center}
+@media (max-width:400px){
+  .siteNav a{padding:.34rem .32rem;font-size:.82rem}
+  .navBadge{font-size:0;min-width:0;width:7px;height:7px;padding:0;margin-left:.15rem;align-self:flex-start}
+}

@@ -64,7 +64,7 @@ export default function ReviewPage() {
       <Runner
         key="due" id="review" title="Review" track="review" shareable={false}
         counts={[5, 10, SESSION_MAX]}
-        intro={`Problems you missed, brought back to see what stuck. A right answer moves a problem to a longer gap (1, 3, 7, 16, then 35 days); a miss brings it back tomorrow. At most ${PER_SKILL} of one skill per session, mixed together.`}
+        intro={`Problems you missed, brought back to see what stuck. The first time it's the same problem; after that, the same kind of problem with new numbers. A right answer moves it to a longer gap (1, 3, 7, 16, then 35 days); a miss brings it back tomorrow. At most ${PER_SKILL} of one skill per session, mixed together.`}
         setupExtra={<>
           {tabs}
           <div className="card dueList">
@@ -97,7 +97,7 @@ export default function ReviewPage() {
       key="mixed" id="mixed-review" title="Mixed review" track="mixed" shareable={false}
       counts={[6, 10, 16]}
       options={cats.length > 1 ? [{ label: "From", choices: scopes }] : []}
-      intro="Two problems from each of several skills you have practiced, mixed together: skills still to master first, then mastered ones to check they stuck. Getting every problem of a Proficient skill right here, on a later day than you reached Proficient, makes it Mastered; missing all of them moves it down."
+      intro="Two problems from each of several skills you have practiced, mixed together: skills still to master first, then mastered ones to check they stuck. Right answers here count toward Mastered (3, on at least 2 days, once a skill is Proficient); missing all of a skill's problems moves it down a level."
       setupExtra={tabs}
       gen={async (seed, n, o) => {
         const scope = o[0] ? scopes[o[0]] : undefined;

@@ -13,4 +13,10 @@ export interface TestDef {
   counts?: number[];          // problem-count choices (default 5/10/15/20/30)
   // Must be deterministic in (seed, n, opts). May be async to lazy-load a bank.
   gen: (seed: number, n: number, opts: number[]) => Problem[] | Promise<Problem[]>;
+  // The same template as a generated problem (Problem.slot), with new numbers;
+  // null when the template has no other version. Suites provide it.
+  variant?: (seed: number, opts: number[], slot: { src: number; k: number }) => Promise<Problem | null>;
+  // Fact recall (vocabulary, road rules, fixed quiz items): review asks the
+  // same item again rather than a variant.
+  recall?: boolean;
 }

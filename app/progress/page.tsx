@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { loadResults, clearResults, importResults, type Result } from "@/lib/progress";
 import { fmtScore } from "@/lib/grade";
-import { LEVELS, clearLearning, dueItems, loadLearning, loadRewards, mergeStores, milestones, parseStore, saveLearning, saveRewards, skillKey, streak, type Store } from "@/lib/learning";
+import { LEVELS, clearLearning, dueItems, loadLearning, loadRewards, mergeStores, milestones, parseStore, saveLearning, saveRewards, skillKey, streakInfo, toMastered, type Store } from "@/lib/learning";
 
 const REVIEW_IDS = new Set(["review", "mixed-review"]);
 
@@ -59,7 +59,7 @@ export default function Progress() {
   for (const k of skills) skillsByTest.set(k.t, [...(skillsByTest.get(k.t) ?? []), k]);
   const retakeHref = (r: Result) => REVIEW_IDS.has(r.suite) ? "/review" : r.suite === "worksheet"
     ? `/worksheet?seed=${r.seed}${r.o ? `&${r.o}` : ""}${r.n ? `&n=${r.n}` : ""}&mode=online`
-    : `/test/${r.suite}?seed=${r.seed}${r.o ? `&o=${r.o}` : ""}${r.n ? `&n=${r.n}` : ""}`;
+    : `/test/${r.suite}?p=${r.seed.toString(36)}${r.o ? `.${r.o}` : ""}${r.n ? `-${r.n}` : ""}`; // lib/sharelink.ts format
 
   return (
     <main className="wrap">
@@ -84,7 +84,7 @@ export default function Progress() {
             <div><strong>{fmtScore(totalC)} / {totalQ}</strong><span>Solved</span></div>
             <div><strong>{masteredCount} / {skills.length}</strong><span>Skills mastered</span></div>
             <div><strong><Link href="/review">{dueCount}</Link></strong><span>Due for review</span></div>
-            {rewards && <div><strong>{streak(learn, Date.now())}</strong><span>Review streak (days)</span></div>}
+            {rewards && <div><strong>{streakInfo(learn, Date.now()).days}</strong><span>Review streak (days){streakInfo(learn, Date.now()).freezes ? " · 1 freeze" : ""}</span></div>}
             <div><strong>{rows.length}</strong><span>Sessions</span></div>
           </div>
 
@@ -93,7 +93,7 @@ export default function Progress() {
               <h2 style={{ marginTop: 0 }}>Skills</h2>
               <p className="muted small">
                 Each topic or lesson has a level. All right in a test of that skill: <strong>Proficient</strong> (70% or more: <strong>Familiar</strong>).
-                All of a Proficient skill right in a later <Link href="/review?mode=mixed">mixed review</Link>: <strong>Mastered</strong>.
+                Then 3 right answers in <Link href="/review">reviews</Link> or <Link href="/review?mode=mixed">mixed reviews</Link>, on at least 2 days: <strong>Mastered</strong>.
                 Misses move a level down.
               </p>
               {[...skillsByTest].map(([t, ks]) => (
@@ -104,6 +104,7 @@ export default function Progress() {
                       <li key={skillKey(k.t, k.label)}>
                         <span className={`lvl lvl${k.level}`}>{LEVELS[k.level]}</span>
                         <Link className="skillName" href={`/test/${k.t}${k.o ? `?o=${k.o}` : ""}`}>{k.label || "Whole test"}</Link>
+                        {k.level === 3 && <span className="muted small">{toMastered(k)}</span>}
                         <span className="muted small">{fmtScore(k.right)}/{k.seen} right</span>
                       </li>
                     ))}
@@ -119,7 +120,7 @@ export default function Progress() {
               <input type="checkbox" checked={rewards} onChange={(e) => { setRewards(e.target.checked); saveRewards(e.target.checked); }} />
               Show a review streak and milestones
             </label>
-            <p className="muted small">Off unless you want it. The streak counts days with a review done, not tests started; milestones come from skills going up a level, never from how much you do.</p>
+            <p className="muted small">Off unless you want it. The streak counts days with a review done, not tests started; every 7 days in a row earns a freeze that covers one missed day. Milestones come from skills going up a level, never from how much you do.</p>
             {rewards && (
               <ul className="milestones">
                 {milestones(learn.skills).map((m) => (

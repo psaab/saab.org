@@ -74,7 +74,7 @@ export default function ReportPage() {
           <>
             <p className="muted small">
               {counts.filter(([, n]) => n).map(([l, n]) => `${n} ${LEVELS[l].toLowerCase()}`).join(" · ")}.
-              {" "}Proficient: all right in a test of that skill. Mastered: all right again in a later mixed review. Misses move a level down.
+              {" "}Proficient: all right in a test of that skill. Mastered: then 3 right answers in reviews, on at least 2 days. Misses move a level down.
             </p>
             {[...byTest].map(([test, ks]) => (
               <div key={test} className="skillGroup">

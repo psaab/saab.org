@@ -122,6 +122,9 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   within a test while the bank has others (`sampleIdx`). New tests return
   `Problem` (see lib/problem.ts) and are covered by `npm test`, which grades
   the right answer for every option combination and many seeds.
+  Links: the address bar stays clean (`/test/<id>`); "Copy link" makes one
+  short parameter, `?p=<seed base 36>[.<options>][-<count>]` with defaults
+  left out (lib/sharelink.ts). Old `?seed=&o=&n=` links still work.
 - **Math is LaTeX, rendered by MathJax 4** (TeX → SVG, like the original's
   MathJax 2). Write real LaTeX for math — `\frac`, `\int`, `\sqrt`,
   exponents (doubled backslashes inside TS strings) — never `3/4` or `x^2`
@@ -177,6 +180,13 @@ should get an `aria-label` within a second.
   page (`"review"` / `"mixed"`). It never records redo runs or custom vocabulary.
 - If a new mixed kind is added to an existing suite, append it to the kind list, so older links
   keep their meaning.
+- Review variants: at step 0 review asks the identical problem; from step 1 the same template with
+  new numbers. Suites stamp `Problem.slot = {src, k}` and provide `TestDef.variant(seed, opts, slot)`
+  (another parameter set for imported templates, new numbers for ported generators); other tests
+  use the same position of a new seed. Mark fact-recall tests `recall: true` (vocabulary, DMV,
+  maths-online) so they keep asking the same item.
+- Levels (lib/learning.ts): a one-skill test needs ≥4 of its problems (`MIN_TEST`) to set a level;
+  Mastered = 3 right review answers on ≥2 days while Proficient (`MASTER_RIGHT`, `MASTER_DAYS`).
 
 ## Workspace skills (`.agents/skills/`)
 

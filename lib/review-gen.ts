@@ -9,17 +9,32 @@ import { interleave, pickMixed, type Item, type Skill } from "./learning";
 
 const opts = (o: string) => (o ? o.split(".").map(Number) : []);
 
-/** The stored problems, regenerated (in the given order). Ones that no longer exist are left out. */
+/** A seed for an item's variant at its current step: the same review session asks the same variant. */
+const variantSeed = (it: Item) => (((it.s % 2_147_483_647) * 31 + it.i * 104_729 + (it.step + 1) * 15_485_863) % 2_147_483_647) || 1;
+
+/** The stored problems, regenerated (in the given order). Ones that no longer exist are left out.
+ *  Step 0 (the next day) asks the identical problem, to correct the error. From step 1 on it asks
+ *  the same template with new numbers, so remembering "it was B" or "7/4" doesn't pass review —
+ *  except for fact recall (vocabulary, road rules, fixed quiz items), which asks the same item. */
 export async function reviewProblems(items: Item[], tests: Record<string, TestDef>): Promise<Problem[]> {
   const runs = new Map<string, Promise<Problem[] | null>>();
+  const run = (t: TestDef, s: number, n: number, o: string) => {
+    const k = `${t.id}|${s}|${o}|${n}`;
+    if (!runs.has(k)) runs.set(k, Promise.resolve().then(() => t.gen(s, n, opts(o))).catch(() => null));
+    return runs.get(k)!;
+  };
   const out: Problem[] = [];
   for (const it of items) {
     const t = tests[it.t];
     if (!t || t.timed) continue;
-    const k = `${it.t}|${it.s}|${it.o}|${it.n}`;
-    if (!runs.has(k)) runs.set(k, Promise.resolve().then(() => t.gen(it.s, it.n, opts(it.o))).catch(() => null));
-    const p = (await runs.get(k))?.[it.i];
+    let p = (await run(t, it.s, it.n, it.o))?.[it.i];
     if (!p) continue;
+    if (it.step >= 1 && !t.recall) {
+      const sd = variantSeed(it);
+      const v = t.variant ? (p.slot ? await t.variant(sd, opts(it.o), p.slot).catch(() => null) : null)
+        : (await run(t, sd, it.n, it.o))?.[it.i] ?? null; // tests without templates: the same position of a new set
+      if (v && v.prompt !== p.prompt) p = { ...v, fresh: true };
+    }
     out.push({ ...p, skill: it.label || undefined, ref: { t: it.t, s: it.s, o: it.o, n: it.n, i: it.i }, origin: { title: it.title, label: it.label } });
   }
   return out;

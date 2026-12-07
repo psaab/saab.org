@@ -42,15 +42,20 @@ problem", opt-in review streak and level-up milestones.
     "oder"/"und" in the maths-online set definitions);
   - the audit's F1 (silent Check), F12 and F13 (below).
 
-**Where the passes disagree — decisions owed:**
+**Where the passes disagreed — resolved (all adopted, Dec 2026):**
 
-| Topic | Pass A (shipped) | Pass B (recommends) | Suggested resolution |
-|---|---|---|---|
-| What review re-serves | the identical missed problem at every step | identical at step 0; a fresh variant of the same template (new numbers) from step 1 on (P0-5) | adopt B: identical problems can be passed by remembering "B" |
-| Minimum items before a level moves | 2 per skill per run | 4; Mastered = ≥3 right variants on ≥2 days | adopt B's floor with clear "2 more, on another day" copy |
-| A weak single-skill test | Mastered drops to Familiar (older Khan pages) | one step down (current Khan) | adopt B (one step) |
-| Streak | opt-in, strict | add one earned freeze (Brilliant) | adopt B if the streak stays |
-| Worksheet in the top nav | removed to fit phones | restore (F6) | restore with a nav that fits five |
+| Topic | Pass A (was) | Now (Pass B's recommendation, implemented) |
+|---|---|---|
+| What review re-serves | the identical missed problem at every step | step 0 (next day): the identical problem; from step 1: the same template with new numbers (`TestDef.variant`, `Problem.slot`), labelled "same kind of problem, new numbers". Fact recall (vocabulary, DMV, maths-online items: `TestDef.recall`) still asks the same item |
+| Minimum items before a level moves | 2 per skill per run | a test of one skill sets the level only with ≥4 of its problems (`MIN_TEST`); mixed/review runs move a skill with ≥2 (`MIN_MIXED`), up to Proficient at most |
+| Mastered | all right in a mixed run on a later day | while Proficient, 3 right answers in reviews or mixed reviews on ≥2 days (`MASTER_RIGHT`, `MASTER_DAYS`); a miss there restarts the count; progress shown as "2 more right in reviews for Mastered" |
+| A weak single-skill test | Mastered dropped to Familiar | one level down at most |
+| Streak | opt-in, strict | opt-in; every 7 days in a row earns a freeze (max 1) that covers one missed day |
+| Worksheets in the top nav | removed to fit phones | restored; five links fit a 360 px phone |
+
+Pass B's P0-5 also proposed a second, fresh same-skill probe before an item
+advances; not adopted (the variant from step 1 already tests the skill
+rather than the remembered answer).
 
 Both passes agree on what **not** to do (§5): no leaderboards or XP, no
 live losable score, no accounts or paywalls, no video library, keys by

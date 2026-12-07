@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import "./helpers.js";
 import { registerBank } from "../lib/legacy.js";
 import { DMV_SOURCE } from "../lib/banks.js";
-import { streak, milestones, dayKey, type Skill, DAY, STEPS, MIN_ITEMS, empty, recordRun, dueItems, pickSession, parseStore, mergeStores, itemKey, type Outcome, type Store } from "../lib/learning.js";
+import { streak, streakInfo, toMastered, milestones, dayKey, type Skill, DAY, STEPS, MIN_TEST, empty, recordRun, dueItems, pickSession, parseStore, mergeStores, itemKey, type Outcome, type Store } from "../lib/learning.js";
 import { reviewProblems, mixedProblems } from "../lib/review-gen.js";
 import { TESTS } from "../lib/registry.js";
 import { KIND_GROUP } from "../lib/suite.js";
@@ -16,6 +16,7 @@ import { makeReport, encodeReport, decodeReport } from "../lib/report.js";
 import type { Problem } from "../lib/problem.js";
 
 const fsLoad = (f: string) => async () => ({ default: JSON.parse(readFileSync(f, "utf8")) });
+registerBank("moe", fsLoad("data/banks/moe.json"), true);
 for (const s of ["calculus", "hsm"])
   for (const f of readdirSync(`data/banks/${s}`)) registerBank(`${s}/${f.replace(/\.json$/, "")}`, fsLoad(`data/banks/${s}/${f}`), true);
 
@@ -58,28 +59,71 @@ test("a miss in review goes back to step 0; coming back late lengthens the next 
   assert.equal(recordRun(empty(), [out(0.5)], "test", T0).queued, 1);
 });
 
-test("levels: a test of one skill (Khan's exercise rule)", () => {
+test("levels: a test of one skill (Khan's exercise rule), at least 4 problems, one level down at most", () => {
   const lvl = (scores: number[], from?: Store) => recordRun(from ?? empty(), scores.map((s) => out(s, "A")), "test", T0).store;
-  assert.equal(lvl([1, 1, 1]).skills[0].level, 3, "all right: Proficient");
+  assert.equal(lvl([1, 1, 1, 1]).skills[0].level, 3, "all right: Proficient");
   assert.equal(lvl([1, 1, 1, 0]).skills[0].level, 2, "75%: Familiar");
-  assert.equal(lvl([1, 0, 0]).skills[0].level, 1, "33%: Attempted");
-  assert.equal(lvl([1]).skills[0].level, 1, `fewer than ${MIN_ITEMS} problems: only Attempted`);
-  const mastered: Store = { ...lvl([1, 1]), skills: [{ ...lvl([1, 1]).skills[0], level: 4 }] };
-  assert.equal(lvl([1, 1, 1, 0], mastered).skills[0].level, 4, "Familiar-range score keeps Mastered");
-  assert.equal(lvl([0, 0, 1], mastered).skills[0].level, 2, "below 70% drops Mastered to Familiar");
+  assert.equal(lvl([1, 0, 0, 0]).skills[0].level, 1, "25%: Attempted");
+  assert.equal(lvl([1, 1, 1]).skills[0].level, 1, `fewer than ${MIN_TEST} problems: only Attempted`);
+  const at = (level: 0 | 1 | 2 | 3 | 4): Store => { const st = lvl([1, 1, 1, 1]); return { ...st, skills: [{ ...st.skills[0], level }] }; };
+  assert.equal(lvl([1, 1, 1, 0], at(4)).skills[0].level, 4, "Familiar-range score keeps Mastered");
+  assert.equal(lvl([0, 0, 0, 1], at(4)).skills[0].level, 3, "below 70%: Mastered drops one level, to Proficient");
+  assert.equal(lvl([0, 0, 0, 1], at(3)).skills[0].level, 2, "below 70%: Proficient to Familiar");
+  assert.equal(lvl([0, 0, 0, 1], at(2)).skills[0].level, 2, "Familiar stays");
 });
 
-test("levels: Mastered only in a mixed or review run, on a later day than Proficient", () => {
-  const prof = recordRun(empty(), [out(1, "A"), out(1, "A")], "test", T0);
-  assert.equal(prof.store.skills[0].level, 3);
-  const mix = (store: Store, now: number, a: number[], kind: "test" | "mixed" = "test") =>
-    recordRun(store, [...a.map((s) => out(s, "A")), out(1, "B"), out(1, "B")], kind, now);
-  assert.equal(mix(prof.store, T0 + 3_600_000, [1, 1]).store.skills.find((s) => s.label === "A")!.level, 3, "same day: still Proficient");
-  const later = mix(prof.store, T0 + DAY, [1, 1]);
-  assert.equal(later.store.skills.find((s) => s.label === "A")!.level, 4, "a later day, all right: Mastered");
-  assert.deepEqual(later.changes.map((c) => [c.label, c.from, c.to]), [["A", 3, 4], ["B", 0, 2]]);
-  assert.equal(mix(later.store, T0 + 2 * DAY, [0, 0], "mixed").store.skills.find((s) => s.label === "A")!.level, 3, "all missed: one level down");
-  assert.equal(mix(later.store, T0 + 2 * DAY, [1, 0], "mixed").store.skills.find((s) => s.label === "A")!.level, 4, "mixed result: unchanged");
+test("levels: Mastered takes 3 right answers in reviews on at least 2 days; a miss starts the count again", () => {
+  const prof = recordRun(empty(), [1, 1, 1, 1].map((x) => out(x, "A")), "test", T0).store;
+  assert.equal(prof.skills[0].level, 3);
+  assert.match(toMastered(prof.skills[0]), /3 more right/);
+  const rev = (st: Store, now: number, scores: number[]) => recordRun(st, scores.map((x) => out(x, "A")), "review", now);
+  let st = rev(prof, T0 + 3_600_000, [1, 1, 1]).store;
+  assert.equal(st.skills[0].level, 3, "3 right but all on one day: not yet");
+  assert.match(toMastered(st.skills[0]), /another day/);
+  const later = rev(st, T0 + DAY, [1]);
+  assert.equal(later.store.skills[0].level, 4, "one more right on another day: Mastered");
+  assert.deepEqual(later.changes.map((c) => [c.from, c.to]), [[3, 4]]);
+  st = rev(prof, T0 + DAY, [1, 1]).store;
+  st = rev(st, T0 + 2 * DAY, [0]).store;
+  assert.equal(st.skills[0].level, 3);
+  assert.deepEqual(st.skills[0].proofs, [], "a miss in review starts the count again");
+  // a mixed run moves other skills up at most to Proficient, and all-missed down one
+  const mixed = recordRun(empty(), [out(1, "B"), out(1, "B"), out(1, "C"), out(1, "C")], "mixed", T0);
+  assert.deepEqual(mixed.store.skills.map((k) => k.level), [2, 2]);
+  const down = recordRun(later.store, [out(0, "A"), out(0, "A")], "mixed", T0 + 3 * DAY).store;
+  assert.equal(down.skills[0].level, 3, "all missed in a mixed review: one level down");
+});
+
+test("variants: review asks the same template with new numbers from step 1; recall tests ask the same item", async () => {
+  const cases = ["calculus", "grade3-ch7", "grade3-2020a-4", "hsm", "lcmgcd", "dmv", "moe-poldiff"];
+  let fresh = 0, total = 0;
+  for (const t of cases) {
+    const def = TESTS[t], opts = (def.options ?? []).map(() => 0).join(".");
+    const ps = await def.gen(77, 10, opts ? opts.split(".").map(Number) : []);
+    for (const i of [0, 3, 6]) {
+      const base = { t, s: 77, o: opts, n: 10, i, title: def.title, label: ps[i].skill ?? "", due: 0, last: 0 };
+      const [same] = await reviewProblems([{ ...base, step: 0 }], TESTS);
+      assert.equal(same.prompt, ps[i].prompt, `${t}: step 0 is the identical problem`);
+      const [v] = await reviewProblems([{ ...base, step: 2 }], TESTS);
+      assert.equal(itemKey(v.ref!), itemKey(base), "a variant still updates the missed item");
+      assert.equal(v.skill ?? "", base.label, `${t}: same skill`);
+      if (def.recall) assert.equal(v.prompt, ps[i].prompt, `${t}: recall tests ask the same item`);
+      else { total++; if (v.fresh) { fresh++; assert.notEqual(v.prompt, ps[i].prompt); } }
+      assert.deepEqual((await reviewProblems([{ ...base, step: 2 }], TESTS))[0].prompt, v.prompt, "deterministic");
+    }
+  }
+  assert.ok(fresh >= total * 0.8, `most non-recall review items get new numbers (${fresh}/${total})`);
+});
+
+test("streak: a freeze is earned every 7 days in a row (at most 1) and covers one missed day", () => {
+  const D = (i: number) => dayKey(T0 + i * DAY);
+  const st = (ds: number[]): Store => ({ ...empty(), days: ds.map(D) });
+  assert.deepEqual(streakInfo(st([0, 1, 2]), T0 + 2 * DAY), { days: 3, freezes: 0 });
+  assert.equal(streakInfo(st([0, 1, 2, 4]), T0 + 4 * DAY).days, 1, "no freeze yet: a missed day resets");
+  const week = [0, 1, 2, 3, 4, 5, 6];
+  assert.deepEqual(streakInfo(st(week), T0 + 6 * DAY), { days: 7, freezes: 1 });
+  assert.deepEqual(streakInfo(st([...week, 8]), T0 + 8 * DAY), { days: 8, freezes: 0 }, "day 7 missed: the freeze covers it");
+  assert.equal(streakInfo(st([...week, 9]), T0 + 9 * DAY).days, 1, "two missed days: one freeze isn't enough");
 });
 
 test("a review session takes the most overdue first, at most 3 per skill, interleaved", () => {
@@ -205,4 +249,18 @@ test("a progress report round-trips through its link, and damaged or hostile lin
   assert.equal(decodeReport(encodeReport({ ...r, v: 2 } as unknown as typeof r)), null);
   const hostile = decodeReport(encodeReport({ ...r, skills: [...r.skills, { test: 1, skill: "x", level: 9 }] } as unknown as typeof r));
   assert.equal(hostile?.skills.length, r.skills.length, "invalid entries dropped");
+});
+
+test("share links: one short parameter, defaults left out, old links still read", async () => {
+  const { encodeRun, decodeRun } = await import("../lib/sharelink.js");
+  const d = { o: [0, 0], n: 10 };
+  assert.equal(encodeRun(111946857, [0, 0], 10, d), "1uneqx");
+  assert.equal(encodeRun(111946857, [2, 0], 15, d), "1uneqx.2.0-15");
+  assert.equal(encodeRun(111946857, [0, 0], undefined, d), "1uneqx", "timed tests carry no count");
+  const q = (s: string) => decodeRun(new URLSearchParams(s));
+  assert.deepEqual(q("p=1uneqx"), { seed: 111946857 });
+  assert.deepEqual(q("p=1uneqx.2.0-15"), { seed: 111946857, o: [2, 0], n: 15 });
+  assert.deepEqual(q("seed=111946857&o=0.1&n=10"), { seed: 111946857, o: [0, 1], n: 10 }, "old links");
+  assert.deepEqual(q("o=3.0"), { o: [3, 0] }, "practice links: options only");
+  assert.deepEqual(q("p=<script>"), {}, "malformed: ignored");
 });

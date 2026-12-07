@@ -70,9 +70,7 @@ export default function Home() {
   const pick = (id: string) => {
     setStage(id);
     try { localStorage.setItem(LEVEL_KEY, id); } catch { /* storage blocked */ }
-    const url = new URL(window.location.href);
-    url.searchParams.set("level", id);
-    window.history.replaceState(null, "", url);
+    // Remembered in this browser; the address bar stays clean (/?level=… links still work).
   };
 
   const query = q.trim().toLowerCase();

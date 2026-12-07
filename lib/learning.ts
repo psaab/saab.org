@@ -14,8 +14,11 @@ export const STEPS = [1, 3, 7, 16, 35];
 /** A session serves at most this many problems, and at most PER_SKILL of one skill. */
 export const SESSION_MAX = 15, PER_SKILL = 3;
 const MAX_ITEMS = 400;
-/** A skill's level changes only when a run has at least this many of its problems. */
-export const MIN_ITEMS = 2;
+/** A test of one skill sets its level only with at least MIN_TEST of its problems; in a
+ *  mixed or review run a skill moves with at least MIN_MIXED of its problems. */
+export const MIN_TEST = 4, MIN_MIXED = 2;
+/** Mastered: while Proficient, MASTER_RIGHT right answers in reviews / mixed reviews, on at least MASTER_DAYS days. */
+export const MASTER_RIGHT = 3, MASTER_DAYS = 2;
 
 export const LEVELS = ["Not started", "Attempted", "Familiar", "Proficient", "Mastered"] as const;
 export type Level = 0 | 1 | 2 | 3 | 4;
@@ -23,7 +26,8 @@ export type Level = 0 | 1 | 2 | 3 | 4;
 /** A missed problem waiting for review. step = index into STEPS of the next gap. */
 export interface Item extends ItemRef { title: string; label: string; step: number; due: number; last: number }
 /** A skill: test t, kind label ("" = the whole test), and options o that practice just it. */
-export interface Skill { t: string; title: string; label: string; o: string; level: Level; seen: number; right: number; last: number; prof?: number }
+/** proofs: days ("2026-12-06") of right answers in reviews while Proficient (toward Mastered). */
+export interface Skill { t: string; title: string; label: string; o: string; level: Level; seen: number; right: number; last: number; prof?: number; proofs?: string[] }
 /** days: local dates ("2026-12-06") with a review or mixed review done (the optional streak). */
 export interface Store { v: 1; items: Item[]; skills: Skill[]; days?: string[] }
 export const empty = (): Store => ({ v: 1, items: [], skills: [] });
@@ -40,7 +44,6 @@ export type RunKind = "test" | "review" | "mixed";
 export interface Change { t: string; title: string; label: string; from: Level; to: Level }
 export interface RunResult { store: Store; changes: Change[]; queued: number; retired: number }
 
-const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 // A little slack so "tomorrow" is tomorrow even when the learner comes back a bit earlier in the day.
 const dueIn = (now: number, days: number) => now + days * DAY - 4 * 3_600_000;
 
@@ -79,21 +82,31 @@ export function recordRun(store: Store, outcomes: Outcome[], kind: RunKind, now:
     if (kind === "test") s.o = first.o; // the newest way to practice just this skill
     const from = s.level;
     let to: Level = from;
-    if (os.length >= MIN_ITEMS) {
-      const pct = got / os.length, all = os.every((o) => o.score >= 1), none = os.every((o) => o.score <= 0);
-      if (!mixedRun) {
-        // A test of this skill alone (Khan Academy's exercise rule).
-        if (all) to = Math.max(from, 3) as Level;
-        else if (pct >= 0.7) to = Math.max(from, 2) as Level;
-        else to = from === 4 ? 2 : (Math.max(from, 1) as Level);
-      } else if (all) {
-        // In a mixed or review run: one level up; Mastered only from a
-        // Proficient reached on an earlier day (retained, not just practiced).
-        to = from < 2 ? 2 : from === 2 ? 3 : from === 3 && s.prof !== undefined && !sameDay(s.prof, now) ? 4 : from;
-      } else if (none) to = Math.max(1, from - 1) as Level;
+    const pct = got / os.length, all = os.every((o) => o.score >= 1), none = os.every((o) => o.score <= 0);
+    if (!mixedRun && os.length >= MIN_TEST) {
+      // A test of this skill alone (Khan Academy's exercise rule); a weak
+      // result costs one level, never two.
+      if (all) to = Math.max(from, 3) as Level;
+      else if (pct >= 0.7) to = Math.max(from, 2) as Level;
+      else to = from >= 3 ? ((from - 1) as Level) : (Math.max(from, 1) as Level);
+    } else if (mixedRun && os.length >= MIN_MIXED) {
+      // Mixed or review run: up one level, at most to Proficient (Mastered is
+      // earned below); everything missed: down one.
+      if (all && from < 3) to = (from < 2 ? 2 : 3) as Level;
+      else if (none) to = Math.max(1, from - 1) as Level;
       else if (from === 0) to = 1;
     } else if (from === 0) to = 1;
-    if (to === 3 && from < 3) s.prof = now;
+    // Toward Mastered: right answers in reviews and mixed reviews while
+    // Proficient, on more than one day; any miss there starts the count again.
+    if (mixedRun && to === 3 && from === 3) {
+      if (os.some((o) => o.score < 1)) s.proofs = [];
+      else {
+        s.proofs = [...(s.proofs ?? []), ...os.map(() => dayKey(now))];
+        if (s.proofs.length >= MASTER_RIGHT && new Set(s.proofs).size >= MASTER_DAYS) to = 4;
+      }
+    }
+    if (to !== 3) delete s.proofs;
+    if (to === 3 && from < 3) { s.prof = now; s.proofs = []; }
     s.level = to;
     skills.set(k, s);
     if (to !== from) changes.push({ t: s.t, title: s.title, label: s.label, from, to });
@@ -146,14 +159,34 @@ export function pickMixed(skills: Skill[], k: number, shuffleFn: <T>(xs: T[]) =>
   return [0, 1, 2].flatMap((t) => shuffleFn(skills.filter((s) => s.level > 0 && tier(s) === t))).slice(0, k);
 }
 
-/** Consecutive days with a review, ending today (or yesterday, if today's is still to do). */
-export function streak(store: Store, now: number): number {
-  const days = new Set(store.days ?? []);
-  let t = now, n = 0;
-  if (!days.has(dayKey(t))) t -= DAY;
-  while (days.has(dayKey(t))) { n++; t -= DAY; }
-  return n;
+/** What a Proficient skill still needs for Mastered, in words ("" otherwise). */
+export function toMastered(s: Skill): string {
+  if (s.level !== 3) return "";
+  const got = s.proofs ?? [], need = Math.max(0, MASTER_RIGHT - got.length), days = new Set(got).size;
+  if (need > 0) return `${need} more right in reviews${days < MASTER_DAYS && got.length + need >= MASTER_RIGHT ? ", on more than one day" : ""} for Mastered`;
+  return "1 more right in a review, on another day, for Mastered";
 }
+
+/** The review streak: days in a row with a review, ending today (or yesterday, if today's is
+ *  still to do). Every 7 days in a row earns a freeze (at most 1 kept), which covers one missed
+ *  day by itself — Brilliant's streak charge, so one busy day doesn't wipe out weeks. */
+export function streakInfo(store: Store, now: number): { days: number; freezes: number } {
+  const done = new Set(store.days ?? []);
+  if (!done.size) return { days: 0, freezes: 0 };
+  const today = dayKey(now), first = [...done].sort()[0];
+  const [y, m, d] = first.split("-").map(Number);
+  let n = 0, f = 0;
+  for (let i = 0; ; i++) {
+    const k = dayKey(new Date(y, m - 1, d + i).getTime()); // calendar days, safe across DST
+    if (k > today) break;
+    if (done.has(k)) { n++; if (n % 7 === 0) f = Math.min(1, f + 1); }
+    else if (k === today) continue; // today's review is still to do
+    else if (n > 0 && f > 0) f--;   // a freeze covers the missed day
+    else n = 0;
+  }
+  return { days: n, freezes: f };
+}
+export const streak = (store: Store, now: number) => streakInfo(store, now).days;
 
 /** Milestones: earned by levels going up, never by how much is done (P8). */
 export interface Milestone { id: string; title: string; detail: string; earned: boolean }
@@ -193,7 +226,8 @@ export function parseStore(x: unknown): Store {
   const skills = (Array.isArray(r.skills) ? r.skills : []).filter((s): s is Skill => {
     const o = s as Record<string, unknown>;
     return !!o && isStr(o.t) && isStr(o.title) && isStr(o.label) && isStr(o.o) && [0, 1, 2, 3, 4].includes(o.level as number)
-      && isNum(o.seen) && isNum(o.right) && isNum(o.last);
+      && isNum(o.seen) && isNum(o.right) && isNum(o.last)
+      && (o.proofs === undefined || (Array.isArray(o.proofs) && o.proofs.length <= 50 && o.proofs.every((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d))));
   });
   const days = (Array.isArray(r.days) ? r.days : []).filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(-400);
   return { v: 1, items, skills, ...(days.length ? { days } : {}) };

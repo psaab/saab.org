@@ -99,7 +99,7 @@ function coordProblems(r: Rng, n: number): Problem[] {
 export const MOE_TESTS: TestDef[] = LIST.map(([key, title, format, size]): TestDef => {
   const id = "moe-" + key;
   return {
-    id, title: `${title} — maths online`, intro: INTRO[format],
+    id, title: `${title} — maths online`, intro: INTRO[format], recall: true, // fixed quiz items
     // Puzzles: the count is the number of boards (several only for the random-pool ones).
     counts: format === "coords" ? [5, 10, 20] : key === "erkennen" || key === "termumformen" || key === "ablerkennen" ? [1, 2, 3, 5]
       : format === "match-pairs" ? [1] : [size],

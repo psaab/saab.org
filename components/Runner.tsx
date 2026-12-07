@@ -15,11 +15,12 @@ import Scratchpad from "@/components/Scratchpad";
 import SymbolBar, { useCoarsePointer } from "@/components/SymbolBar";
 import { answerKeys, numericAnswer } from "@/lib/keys";
 import { levelOf } from "@/lib/levels";
+import { decodeRun, encodeRun, RUN_KEYS } from "@/lib/sharelink";
 
 // Young learners' whole-number answers need no minus or fraction keys.
 const YOUNG = new Set(["grade3", "elementary"]);
 import { KIND_GROUP } from "@/lib/suite";
-import { LEVELS, loadLearning, loadRewards, milestones, recordRun, saveLearning, skillKey, streak, type Change, type Outcome, type RunKind, type Skill, skillName } from "@/lib/learning";
+import { LEVELS, loadLearning, loadRewards, milestones, recordRun, saveLearning, skillKey, streakInfo, toMastered, type Change, type Outcome, type RunKind, type Skill, skillName } from "@/lib/learning";
 import { TESTS } from "@/lib/registry";
 
 export type Gen = (seed: number, count: number, opts: number[]) => Problem[] | Promise<Problem[]>;
@@ -99,7 +100,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
   const keyTarget = useRef<HTMLInputElement | null>(null); // the answer box the symbol keys type into
   const coarse = useCoarsePointer();
   const [skills, setSkills] = useState<Skill[]>([]);
-  const [learned, setLearned] = useState<null | { changes: Change[]; queued: number; retired: number; streak?: number; earned?: string[] }>(null);
+  const [learned, setLearned] = useState<null | { changes: Change[]; queued: number; retired: number; streak?: { days: number; freezes: number }; earned?: string[]; toward?: string[] }>(null);
   const [similarBusy, setSimilarBusy] = useState(false);
   const tracking = !!track && !timed;
   useEffect(() => { if (tracking) setSkills(loadLearning().skills.filter((s) => s.t === id)); }, [tracking, id, phase]);
@@ -115,15 +116,18 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
   }, [phase]);
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const s = Number(q.get("seed")), n = Number(q.get("n"));
-    setSeed(Number.isInteger(s) && s > 0 ? s : newSeed());
-    const o = (q.get("o") ?? q.get("kind") ?? "").split(".").map(Number);
-    if (q.get("o") || q.get("kind")) {
-      if (o.length <= groups.length && o.every((v, i) => Number.isInteger(v) && v >= 0 && v < groups[i].choices.length))
-        setOpts(groups.map((g, i) => i < o.length ? o[i] : g.default ?? 0));
+    // A shared link's problem set (lib/sharelink.ts), read once; the address
+    // bar is then left clean (/test/<id>) — "Copy link" makes a link on demand.
+    const url = new URL(window.location.href);
+    const { seed: s, o, n } = decodeRun(url.searchParams);
+    setSeed(s ?? newSeed());
+    if (o && o.length <= groups.length && o.every((v, i) => v < groups[i].choices.length))
+      setOpts(groups.map((g, i) => i < o.length ? o[i] : g.default ?? 0));
+    if (n !== undefined && countList.includes(n)) setCount(n);
+    if (RUN_KEYS.some((k) => url.searchParams.has(k))) {
+      RUN_KEYS.forEach((k) => url.searchParams.delete(k));
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     }
-    if (countList.includes(n)) setCount(n);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -140,25 +144,19 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
     setPhase("run");
   };
 
-  const shareUrl = (s: number, o: number[], n: number) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set("seed", String(s));
-    url.searchParams.delete("kind");
-    if (groups.length) url.searchParams.set("o", o.join(".")); else url.searchParams.delete("o");
-    if (!timed) url.searchParams.set("n", String(n)); else url.searchParams.delete("n");
-    return url;
-  };
+  // One short parameter: ?p=<seed base 36>[.<options>][-<count>], defaults left out.
+  const shareUrl = (s: number, o: number[], n: number) =>
+    `${window.location.origin}${window.location.pathname}?p=${encodeRun(s, o, timed ? undefined : n, { o: groups.map((g) => g.default ?? 0), n: countList[1] ?? countList[0] })}`;
   const copyLink = async (s: number, o: number[], n: number) => {
-    try {
-      await navigator.clipboard.writeText(shareUrl(s, o, n).toString());
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch { /* clipboard unavailable */ }
+    const link = shareUrl(s, o, n);
+    try { await navigator.clipboard.writeText(link); }
+    catch { window.prompt("Copy this link:", link); return; }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   const start = async (s: number, o = opts) => {
     setErr(""); setPhase("loading"); setSeed(s); runOpts.current = o;
-    window.history.replaceState(null, "", shareUrl(s, o, count));
     try {
       const n = timed ? TIMED_BATCH : count, ps = await gen(s, n, o);
       // Where each problem came from, so a missed one can be brought back for review.
@@ -196,7 +194,8 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
       const rewards = loadRewards(), had = new Set(milestones(before.skills).filter((m) => m.earned).map((m) => m.id));
       setLearned({
         ...res,
-        streak: rewards && track !== "test" ? streak(res.store, now) : undefined,
+        streak: rewards && track !== "test" ? streakInfo(res.store, now) : undefined,
+        toward: res.store.skills.filter((k) => k.level === 3 && outcomes.some((o) => o.ref.t === k.t && o.label === k.label) && track !== "test").map((k) => `${k.label || k.title}: ${toMastered(k)}.`),
         earned: rewards ? milestones(res.store.skills).filter((m) => m.earned && !had.has(m.id)).map((m) => m.title) : undefined,
       });
     }
@@ -375,12 +374,12 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
             {[...skills].sort((a, b) => a.label.localeCompare(b.label)).map((sk) => (
               <li key={skillKey(sk.t, sk.label)}>
                 <span className={`lvl lvl${sk.level}`}>{LEVELS[sk.level]}</span>
-                <span className="skillName">{sk.label || "Whole test"}</span>
+                <span className="skillName">{sk.label || "Whole test"}{sk.level === 3 && <span className="muted small"> · {toMastered(sk)}</span>}</span>
                 {groups.length > 0 && sk.label && <button type="button" className="link" onClick={() => practice(sk)}>Practice</button>}
               </li>
             ))}
           </ul>
-          <p className="muted small">Levels go up with right answers and down with misses. <strong>Mastered</strong> takes a later mixed review: see <Link href="/review">Review</Link>.</p>
+          <p className="muted small">Levels go up with right answers and down with misses. <strong>Mastered</strong> takes 3 right answers in <Link href="/review">reviews</Link>, on at least 2 days.</p>
         </div>
       )}
     </main>
@@ -434,7 +433,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
             <p className="muted small">Partly right problems count their share{answers.some((a) => a.p.board) ? " (the fraction of pairs right)" : " (factors found yourself)"} and are listed below.</p>
           )}
           {saveWarn && <p role="alert" className="warn">Could not save this result to browser storage.</p>}
-          {learned && (learned.changes.length > 0 || learned.queued > 0 || learned.retired > 0 || !!learned.streak || !!learned.earned?.length) && (
+          {learned && (learned.changes.length > 0 || learned.queued > 0 || learned.retired > 0 || !!learned.streak?.days || !!learned.earned?.length || !!learned.toward?.length) && (
             <div className="learnedBox" role="status">
               {learned.changes.map((c) => (
                 <p key={skillKey(c.t, c.label)}>
@@ -444,7 +443,8 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
               ))}
               {learned.queued > 0 && <p className="muted small">{learned.queued === 1 ? "1 missed problem comes" : `${learned.queued} missed problems come`} back for <Link href="/review">review</Link> tomorrow, then after 3, 7, 16 and 35 days while you get it right.</p>}
               {learned.earned?.map((t) => <p key={t}><span className="badge">★ {t}</span> <Link className="small" href="/progress#milestones">Milestones</Link></p>)}
-              {learned.streak ? <p className="muted small">Review streak: {learned.streak} {learned.streak === 1 ? "day" : "days"}.</p> : null}
+              {learned.toward?.map((t) => <p key={t} className="muted small">{t}</p>)}
+              {learned.streak?.days ? <p className="muted small">Review streak: {learned.streak.days} {learned.streak.days === 1 ? "day" : "days"}{learned.streak.freezes ? " · 1 freeze saved (it covers a missed day)" : " · every 7 days in a row earns a freeze"}.</p> : null}
               {learned.retired > 0 && <p className="muted small">{learned.retired === 1 ? "1 problem" : `${learned.retired} problems`} passed every review step and left the queue.</p>}
             </div>
           )}
@@ -532,7 +532,7 @@ export default function Runner({ id, title, gen, timed, options, counts, intro, 
 
       <div className={`examWorkspace${showScratch ? " withScratch" : ""}`}>
         <div className="runnerCard" ref={cardRef}>
-          {p?.origin && <p className="origin">{skillName(p.origin)}</p>}
+          {p?.origin && <p className="origin">{skillName(p.origin)}{p.fresh ? " · same kind of problem, new numbers" : ""}</p>}
           <div className="prompt" data-bigfrac="">{p && <Content p={p} text={p.prompt.trim()} />}</div>
           {p?.image && <div className="mediaStage"><img className="qimg" src={p.image} alt="Picture for this question" /></div>}
           {p?.graph && <div className="mediaStage"><FunctionGraph spec={p.graph} /></div>}
