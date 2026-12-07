@@ -30,7 +30,9 @@ app was changed.
 >   per line in a cell, merge by id, never deletes, errors by row; export round-trips exactly),
 >   `npm run import-canned -- <csv|Google Sheet URL> <bank> [--write]`, and Import / Export CSV
 >   on `/admin/canned`.
-> - Next: phase 5 (CI).
+> - Phase 5 is built: `.github/workflows/ci.yml` runs typecheck, `npm test` and the build
+>   (required), the browser sweep of every test against the production build, and the content
+>   report as an informational job with a run summary and artifact.
 
 ## Executive summary
 

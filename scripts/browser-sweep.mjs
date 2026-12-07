@@ -8,7 +8,7 @@
 // Example:
 //   node scripts/browser-sweep.mjs http://172.18.0.1:3100 grade3,calculus /tmp/shots --home --dark
 //
-// Needs Chrome with CDP on 127.0.0.1:9222 (see AGENTS.md) and Node >= 22.
+// Needs Chrome with CDP on 127.0.0.1:9222 (see AGENTS.md; CDP=host:port to change it) and Node >= 22.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -42,7 +42,8 @@ const ids = [...new Set(idsArg.split(",").flatMap((tok) => {
   return [t];
 }))];
 
-const tab = await (await fetch("http://127.0.0.1:9222/json/new?about:blank", { method: "PUT" })).json();
+const CDP = process.env.CDP || "127.0.0.1:9222";
+const tab = await (await fetch(`http://${CDP}/json/new?about:blank`, { method: "PUT" })).json();
 const ws = new WebSocket(tab.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r, { once: true }));
 let seq = 0; const pending = new Map(); const logs = [];
@@ -158,7 +159,7 @@ for (const tid of ids) {
   if (!ok) failures.push(tid);
 }
 
-await fetch(`http://127.0.0.1:9222/json/close/${tab.id}`);
+await fetch(`http://${CDP}/json/close/${tab.id}`);
 if (failures.length) {
   console.error(`FAILED (${failures.length}): ${failures.join(", ")}`);
   process.exit(1);

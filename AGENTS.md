@@ -259,6 +259,21 @@ answers only to localhost. `next dev` builds into `.next-dev`, so it never clobb
 build in `.next`. Suites describe themselves for the browser via `TestDef.inspect()`, which
 `suite()` provides. Keep admin styles in `app/admin/admin.css`, not in `globals.css`.
 
+## CI
+
+`.github/workflows/ci.yml` runs on pushes to `main`, pull requests and by hand, with three jobs:
+- **check** (required): `npm ci`, typecheck, `npm test`, `npm run build`;
+- **browser**: the production build in headless Chrome, sweeping every test plus home and dark
+  mode (`scripts/browser-sweep.mjs`; `CDP=host:port` picks the Chrome). Screenshots are
+  uploaded when it fails;
+- **content** (informational, never fails the run): `npm run content-report`, with totals and
+  flag counts in the run summary and the report as an artifact (copy it to `.cache/` to browse it
+  in `/admin/qa`).
+
+CI only checks; deploys stay manual (below). The GitHub token in the workspace can't push
+workflow files (it lacks the `workflow` permission), so changes to `.github/workflows/` have to be
+pushed by the owner.
+
 ## Deploy
 
 ```bash
