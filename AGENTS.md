@@ -217,6 +217,21 @@ Load these on-demand runbooks for recurring multi-step workflows:
 | [legacy-bank-import](.agents/skills/legacy-bank-import/SKILL.md) | Fixing imported Perl/JS bank content or re-importing vocabulary, DMV, or dictionary data |
 | [browser-verify](.agents/skills/browser-verify/SKILL.md) | Running headless Chrome sweeps, dark-mode reload checks, and screenshot inspection |
 
+## Canned problems (hand-written, as data)
+
+Fixed, hand-authored problems live in `data/canned/<bank>.json` (`lib/canned.ts`; how to write
+them: `docs/CANNED.md`). A test uses a bank as a suite source:
+`kind("Money", canned("word-problems", { skill: "Money" }))` (`lib/tests/canned.ts`). Items have
+permanent ids (never reuse or delete; retire with `"status": "retired"`) and required provenance
+(original or licensed only). `npm test` (`tests/canned.test.ts`) checks:
+- the validator passes;
+- grading is right in every answer mode;
+- the math parses in MathJax, the pictures exist, and no prompt is duplicated;
+- every live item is served by a test.
+
+Canned problems carry `cid` = `<bank>/<item>#<variant>`, which the review queue
+and the problem log use instead of positions. Preview drafts at `/admin/canned`.
+
 ## Local admin (dev only)
 
 `npm run content-report` (about 1½ minutes) walks every test, kind, template and stored variant
@@ -229,7 +244,8 @@ missing solutions or pictures, duplicate prompts within a bank, throws).
 - `/admin/t/<id>`: options, kinds, every source (template / generator slot), every variant with
   its answer, accepted forms, hints, solution and a grading self-check, plus samples of `gen()`
   for any options and seed (deep links `?kind=&src=&k=` and `?seed=&o=`);
-- `/admin/qa`: the flags, filterable, each linked to its problem.
+- `/admin/qa`: the flags, filterable, each linked to its problem;
+- `/admin/canned`: canned banks read fresh from disk, with drafts and validator output.
 
 It is kept out of production by file name: admin pages are `*.dev.tsx` and the API is
 `route.dev.ts`, and `next.config.mjs` only adds those extensions under `next dev`. A

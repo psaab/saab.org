@@ -40,6 +40,7 @@ export const CATALOG: Entry[] = [
   { id: "probability", title: "Probability Problems", category: "MathDrills", desc: "Probability word problems, answers as fractions in lowest terms." },
   { id: "base", title: "Number Bases", category: "MathDrills", desc: "Convert whole numbers between bases 2 to 10." },
   { id: "coordinate-plot", title: "Coordinate Plane: Plot Points", category: "MathDrills", desc: "Place points and draw lines on the grid: plot a point, find the point on a line, reflect a point, draw y = mx + b." },
+  { id: "word-problems", title: "Word Problems: Everyday Math", category: "Elementary", desc: "Two-step problems, money and fractions in stories, with hints and worked solutions." },
   { id: "fraction-attack", title: "Fraction Attack", category: "MathDrills", desc: "Add, subtract, multiply or divide fractions; answers in lowest terms." },
   { id: "arithmattack", title: "ArithmAttack", category: "Timed", desc: "How many arithmetic problems in 2 minutes? Pick the operation and range." },
   { id: "arithmattack-original", title: "ArithmAttack — Original (60 seconds)", category: "Timed", desc: "The original 60-second attack with numbers from 0 to 12." },

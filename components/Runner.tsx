@@ -269,7 +269,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
       runN.current = n;
       if (saving) clearRun(id);
       // Where each problem came from, so a missed one can be brought back for review.
-      let run = ps.map((p, i) => (p.ref ? p : { ...p, ref: { t: id, s, o: o.join("."), n, i } }));
+      let run = ps.map((p, i) => (p.ref ? p : { ...p, ref: { t: id, s, o: o.join("."), n, i, ...(p.cid ? { cid: p.cid } : {}) } }));
       // Grouped order (exam simulations): the bank's order, so related templates come together.
       if (isExam && orderChoice && grouped) run = run.map((p, i) => ({ p, i })).sort((a, b) => ((a.p.slot?.src ?? 0) - (b.p.slot?.src ?? 0)) || ((a.p.slot?.k ?? 0) - (b.p.slot?.k ?? 0)) || a.i - b.i).map(({ p }) => p);
       // A worked example first (P1-1): two unscored problems from another seed, not part of the run.

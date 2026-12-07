@@ -1,0 +1,128 @@
+// Canned banks (data/canned/*.json, lib/canned.ts): every bank is valid, every item grades
+// right in every answer mode it can be asked in, its math parses, its pictures exist, no prompt
+// repeats another bank's, every live item is served by some test, and review finds canned
+// problems by their permanent id.
+import test from "node:test";
+import assert from "node:assert";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import "./helpers.js";
+import { rightInput } from "./helpers.js";
+import { canChoose, canType, cannedById, cannedProblem, loadCanned, validateBank, type CannedBank } from "../lib/canned.js";
+import { grade } from "../lib/grade.js";
+import { mulberry32 } from "../lib/rng.js";
+import { plainText } from "../lib/legacy.js";
+import { renderMath } from "../lib/mathrender.js";
+import { TESTS } from "../lib/registry.js";
+import { empty, recordRun } from "../lib/learning.js";
+import { reviewProblems } from "../lib/review-gen.js";
+import type { Problem } from "../lib/problem.js";
+
+import { registerBank } from "../lib/legacy.js";
+import { VOCAB_META, DMV_SOURCE } from "../lib/banks.js";
+const fsLoad = (f: string) => async () => ({ default: JSON.parse(readFileSync(f, "utf8")) });
+for (const [id, f] of Object.entries({ "vocab-sat": "satshuffled", "vocab-toefl": "tofelshuffled", "vocab-french": "french", "vocab-spanish": "spanish", "vocab-german": "german" })) VOCAB_META[id].load = fsLoad(`data/vocab-${f}.json`);
+DMV_SOURCE.load = fsLoad("data/dmv.json");
+for (const b of ["mathcounts", "mathcounts157", "moe"]) registerBank(b, fsLoad(`data/banks/${b}.json`), true);
+for (const s of ["calculus", "actuarial", "hsm", "elementary"]) for (const f of readdirSync(`data/banks/${s}`)) registerBank(`${s}/${f.replace(/\.json$/, "")}`, fsLoad(`data/banks/${s}/${f}`), true);
+
+const BANKS = readdirSync("data/canned").filter((f) => f.endsWith(".json")).map((f) => f.replace(/\.json$/, ""));
+const load = (b: string) => JSON.parse(readFileSync(`data/canned/${b}.json`, "utf8")) as CannedBank;
+const norm = (s: string) => plainText(s).replace(/\$/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+test("canned banks: valid (ids, answers, choices, provenance, LaTeX hygiene)", () => {
+  assert.ok(BANKS.length >= 1);
+  for (const b of BANKS) {
+    const { errors } = validateBank(b, load(b));
+    assert.deepEqual(errors, [], `${b}: ${errors.slice(0, 5).join("; ")}`);
+  }
+  // The validator catches the mistakes it should.
+  const bad = { bank: "x", title: "X", items: [
+    { id: "a", status: "live", skill: "S", prompt: "p", answer: { choices: ["1", "1"], correct: 3 }, solution: "s", provenance: { author: "a", created: "d", origin: "original", basis: "b", license: "l" } },
+    { id: "a", status: "live", skill: "S", prompt: "Costs $3.", answer: { number: 2 }, distractors: ["$2$"], solution: "", provenance: { author: "a", created: "d", origin: "licensed", basis: "b", license: "l" } },
+  ] };
+  const e = validateBank("x", bad).errors.join("\n");
+  for (const want of ["two choices are the same", "correct must point", "the id is used twice", "unmatched $", "no solution", "attribution", "at least 2 distractors"]) assert.match(e, new RegExp(want.replace(/\$/g, "\\$")), want);
+});
+
+test("canned items: the right answer grades right in every mode; wrong choices grade wrong; pictures exist", () => {
+  for (const b of BANKS) for (const it of load(b).items) {
+    for (let k = 0; k <= (it.variants?.length ?? 0); k++) {
+      const body = k ? { ...it, ...it.variants![k - 1] } : it;
+      const modes: ("original" | "mc" | "typed")[] = ["original", ...(canChoose(body) ? ["mc" as const] : []), ...(canType(body) ? ["typed" as const] : [])];
+      for (const mode of modes) for (const seed of [1, 2, 3]) {
+        const p = cannedProblem(b, it, k, mode, mulberry32(seed));
+        assert.ok(grade(p, rightInput(p)), `${b}/${it.id}#${k} ${mode}: the right answer doesn't grade right`);
+        p.choices?.forEach((_, i) => {
+          const right = p.answerIndices ? false : i === p.answerIndex;
+          if (!p.answerIndices) assert.equal(grade(p, { picked: i }), right, `${b}/${it.id}#${k} ${mode}: choice ${i}`);
+        });
+        if (p.whyWrong) assert.equal(p.whyWrong.length, p.choices!.length);
+        assert.equal(p.cid, `${b}/${it.id}#${k}`);
+      }
+      if (body.image) assert.ok(existsSync(`public${body.image}`), `${b}/${it.id}: missing ${body.image}`);
+    }
+  }
+});
+
+test("canned items: every formula parses in MathJax", async () => {
+  const MathJax = await require("mathjax").init({ loader: { load: ["input/tex"] }, tex: { packages: { "[-]": ["noundefined"] }, formatError: (_: unknown, err: Error) => { throw err; } } });
+  const SPAN = /<span class="mj" data-display="([01])">([\s\S]*?)<\/span>/g;
+  const unesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  const bad: string[] = [];
+  for (const b of BANKS) for (const it of load(b).items) for (const body of [it, ...(it.variants ?? [])]) {
+    const a = body.answer ?? it.answer;
+    const texts = [body.prompt, body.solution, body.hint, ...(body.steps ?? []), ...(body.distractors ?? []), ...((body.whyWrong ?? []).filter(Boolean) as string[]),
+      ...(a && "choices" in a ? a.choices : []), ...(a && "fields" in a ? a.fields.map((f) => f.label) : [])];
+    for (const s of texts) if (s) for (const m of renderMath(s).matchAll(SPAN)) {
+      try { await MathJax.tex2mmlPromise(unesc(m[2]), { display: m[1] === "1" }); } catch (e) { bad.push(`${b}/${it.id}: ${(e as Error).message} in ${unesc(m[2])}`); }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("canned items: no prompt repeats another item's, in any canned or imported bank", () => {
+  const seen = new Map<string, string>(), dups: string[] = [];
+  for (const b of BANKS) for (const it of load(b).items) for (const [k, body] of [it, ...(it.variants ?? [])].entries()) {
+    const key = norm(body.prompt ?? it.prompt);
+    if (seen.has(key)) dups.push(`${b}/${it.id}#${k} = ${seen.get(key)}`); else seen.set(key, `${b}/${it.id}#${k}`);
+  }
+  const imported = new Set<string>();
+  const walk = (dir: string) => { for (const f of readdirSync(dir, { withFileTypes: true })) {
+    if (f.isDirectory()) walk(`${dir}/${f.name}`);
+    else if (f.name.endsWith(".json")) { const x = JSON.parse(readFileSync(`${dir}/${f.name}`, "utf8")); if (Array.isArray(x)) for (const it of x) for (const v of it?.v ?? []) if (typeof v?.q === "string") imported.add(norm(v.q)); }
+  } };
+  walk("data/banks");
+  for (const [key, at] of seen) if (imported.has(key)) dups.push(`${at} repeats an imported problem`);
+  assert.deepEqual(dups, []);
+});
+
+test("canned items: every live item is served by a test; drafts and retired items are not", async () => {
+  const served = new Set<string>();
+  for (const t of Object.values(TESTS)) {
+    const insp = await t.inspect?.().catch(() => null);
+    if (!insp) continue;
+    for (const k of insp.kinds) for (const s of await k.sources()) if (s.bank?.startsWith("canned/")) served.add(`${s.bank.slice(7)}/${s.id}`);
+  }
+  for (const b of BANKS) for (const it of load(b).items)
+    assert.equal(served.has(`${b}/${it.id}`), it.status === "live", `${b}/${it.id} (${it.status})`);
+});
+
+test("canned problems in review: found by permanent id; later steps ask another variant", async () => {
+  const t = TESTS["word-problems"], ps: Problem[] = await t.gen(7, 10, [0, 2]);
+  const i = ps.findIndex((p) => p.cid?.endsWith("#0")), p = ps[i];
+  assert.ok(p, "a canned problem");
+  assert.equal((await cannedById(p.cid!, "typed", mulberry32(1)))?.prompt, p.prompt);
+  const ref = { t: "word-problems", s: 7, o: "0.2", n: 10, i, cid: p.cid };
+  let st = recordRun(empty(), [{ ref, title: "W", label: p.skill ?? "", o: "0.2", score: 0 }], "test", 0).store;
+  assert.equal(st.items[0].cid, p.cid, "the queue keeps the id");
+  // Positions can shift (an item appended to the bank): review still asks the same problem.
+  const moved = { ...st.items[0], i: (i + 1) % 10 };
+  assert.equal((await reviewProblems([moved], TESTS))[0]?.prompt, p.prompt);
+  const bank = await loadCanned(p.cid!.split("/")[0]);
+  const it = bank.items.find((x) => x.id === p.cid!.split("/")[1].split("#")[0])!;
+  if (it.variants?.length) {
+    st = recordRun(st, [{ ref, title: "W", label: p.skill ?? "", o: "0.2", score: 1 }], "review", 86_400_000).store;
+    const r = (await reviewProblems(st.items, TESTS))[0];
+    assert.ok(r.fresh && r.prompt !== p.prompt, "step 1: another variant");
+  }
+});

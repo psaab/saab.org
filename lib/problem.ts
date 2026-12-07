@@ -51,6 +51,9 @@ export interface Problem {
   // Which template made it: source `src` of the kind, parameter set / slot `k`
   // (set by lib/suite.ts), so review can ask the same kind with new numbers.
   slot?: { src: number; k: number };
+  // A canned problem's permanent id "<bank>/<item>#<variant>" (lib/canned.ts), so review and
+  // the problem log find it even after items are added to its bank.
+  cid?: string;
   fresh?: boolean;         // a review variant: same kind of problem, new numbers
   origin?: { title: string; label: string }; // the test and skill, shown above review problems
   // On-screen symbol keys for typed answers (see components/SymbolBar.tsx);
@@ -58,4 +61,4 @@ export interface Problem {
   keys?: string[];
 }
 /** Where a problem came from: TESTS[t].gen(s, n, o.split(".")) [i]. */
-export interface ItemRef { t: string; s: number; o: string; n: number; i: number }
+export interface ItemRef { t: string; s: number; o: string; n: number; i: number; cid?: string }

@@ -12,8 +12,14 @@ app was changed.
 >   finds 7,941 templates and generator slots, 31,700 stored variants, about 103,000 problems
 >   checked, about 128,000 formulas, 0 MathJax errors and 139 duplicate prompts within a bank.
 > - `npm run admin` serves the dev-only browser (`/admin`, `/admin/t/<id>`, `/admin/qa`).
-> - Next: phase 2, the canned format (`data/canned/*.json`, a `canned()` source, a validator in
->   `npm test`, and a pilot bank).
+> - Phase 2 is built:
+>   - `lib/canned.ts` defines the format, the `canned()` source and `validateBank`;
+>   - `tests/canned.test.ts` checks every bank in `npm test`;
+>   - permanent `cid`s are used in review and the problem log;
+>   - the pilot bank `data/canned/word-problems.json` is served as a new test, "Word Problems:
+>     Everyday Math";
+>   - `/admin/canned` previews it; the authoring guide is `docs/CANNED.md`.
+> - Next: phase 3, the dev-only editor (save from `/admin/canned`).
 
 ## Executive summary
 

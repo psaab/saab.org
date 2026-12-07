@@ -21,7 +21,7 @@ export function parseLog(x: unknown): LogEntry[] {
     return !!o && !!r && isStr(r.t) && isNum(r.s) && isStr(r.o) && isNum(r.n) && isNum(r.i)
       && typeof o.ok === "boolean" && isNum(o.score) && isNum(o.when) && isStr(o.title) && isStr(o.label)
       && (o.fresh === undefined || typeof o.fresh === "boolean");
-  }).map((e) => ({ ref: { t: e.ref.t, s: e.ref.s, o: e.ref.o, n: e.ref.n, i: e.ref.i }, ok: e.ok, score: e.score, when: e.when, title: e.title, label: e.label, ...(e.fresh ? { fresh: true } : {}) }));
+  }).map((e) => ({ ref: { t: e.ref.t, s: e.ref.s, o: e.ref.o, n: e.ref.n, i: e.ref.i, ...(typeof e.ref.cid === "string" && /^[a-z0-9-]+\/[a-z0-9-]+#\d+$/.test(e.ref.cid) ? { cid: e.ref.cid } : {}) }, ok: e.ok, score: e.score, when: e.when, title: e.title, label: e.label, ...(e.fresh ? { fresh: true } : {}) }));
 }
 /** Two logs as one: deduplicated by problem + time, newest first, at most LOG_MAX. Pure. */
 export function mergeLogs(a: LogEntry[], b: LogEntry[]): LogEntry[] {

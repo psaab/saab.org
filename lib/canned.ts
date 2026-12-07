@@ -1,0 +1,218 @@
+// Canned problems: fixed, hand-authored problems kept as data in data/canned/<bank>.json
+// (docs/ADMIN_RESEARCH.md §2). The third kind of content besides imported templates
+// (lib/legacy.ts) and generators (lib/tests/*). A bank plugs into a suite as a source:
+//
+//   kind("Two-step problems", canned("word-problems", { skill: "Two-step problems" }))
+//
+// Each live item is one source; its hand-written `variants` (other numbers) are the
+// source's other parameter sets, so review from step 1 asks another variant.
+// Rules that keep links and review stable (validateBank enforces them; tests/canned.test.ts
+// runs it on every bank):
+//   - ids are permanent: never reuse or delete one; retire with status "retired";
+//   - once a bank is live, only append items, and only in kinds/tests of its own;
+//   - every item says where it came from (provenance): content must be original or licensed.
+// Math is LaTeX in $…$ (currency \$), like the Grade 3 generators — never HTML.
+import { shuffle, type Rng } from "./rng";
+import type { Problem } from "./problem";
+import type { AnswerMode, Source, Sources } from "./suite";
+import { lowestTermsCheck } from "./tests/timed";
+import { texFrac } from "./tools";
+
+// ---------------------------------------------------------------- the format
+export type CannedAnswer =
+  | { number: number; tol?: number; unit?: string }              // a typed number
+  | { fraction: string; exact?: boolean }                        // "3/4", "1 1/2"; exact: lowest terms required
+  | { text: string[] }                                           // typed words: any of these (case/spacing ignored)
+  | { choices: string[]; correct: number | number[] }            // multiple choice (an array: select all)
+  | { fields: { label: string; number: number; tol?: number }[] }; // several numbers (x = …, y = …)
+
+/** The parts of an item a variant may change. */
+export interface CannedBody {
+  prompt: string;
+  answer: CannedAnswer;
+  distractors?: string[];       // wrong answers, so a typed item can also be asked as multiple choice
+  whyWrong?: (string | null)[]; // for `choices` answers: why each wrong choice is wrong (null for the right one)
+  hint?: string;
+  steps?: string[];             // a hint ladder; the solution is always the last step
+  solution: string;
+  image?: string;               // a picture under public/ (e.g. /canned/<bank>/<id>.svg)
+  imageAlt?: string;
+}
+export interface CannedItem extends CannedBody {
+  id: string;                   // permanent, lowercase letters, digits and dashes
+  status: "draft" | "live" | "retired";
+  skill: string;                // the kind (skill) it practices
+  variants?: Partial<CannedBody>[];
+  tags?: string[];
+  difficulty?: 1 | 2 | 3;
+  provenance: { author: string; created: string; origin: "original" | "legacy-saab" | "public-domain" | "licensed"; basis: string; license: string; attribution?: string };
+}
+export interface CannedBank { bank: string; title: string; items: CannedItem[] }
+
+// ---------------------------------------------------------------- loading
+// Every bank is its own lazy chunk. Tests and scripts register disk loaders (Node can't
+// import JSON without attributes), like registerBank in lib/legacy.ts.
+const LOADERS: Record<string, () => Promise<{ default: unknown }>> = {};
+export function registerCanned(name: string, load: () => Promise<{ default: unknown }>) { LOADERS[name] = load; cache.delete(name); }
+const cache = new Map<string, Promise<CannedBank>>();
+export function loadCanned(name: string): Promise<CannedBank> {
+  if (!cache.has(name)) {
+    const load = LOADERS[name] ?? (/^[a-z0-9][a-z0-9-]*$/.test(name) ? () => import(`../data/canned/${name}.json`) : undefined);
+    if (!load) return Promise.reject(new Error(`unknown canned bank ${name}`));
+    cache.set(name, load().then((m) => m.default as CannedBank));
+  }
+  return cache.get(name)!;
+}
+/** Items served to students: live ones (drafts too while previewing in the local admin). */
+const served = (it: CannedItem, drafts: boolean) => it.status === "live" || (drafts && it.status === "draft");
+
+// ---------------------------------------------------------------- building problems
+const bodyAt = (it: CannedItem, k: number): CannedBody => (k === 0 ? it : { ...it, ...it.variants![k - 1] });
+const fracValue = (s: string) => {
+  const m = s.trim().match(/^(-?)(?:(\d+) )?(\d+)\/(\d+)$/);
+  if (!m) return null;
+  const v = (+(m[2] ?? 0)) + +m[3] / +m[4];
+  return { value: m[1] ? -v : v, n: (m[1] ? -1 : 1) * ((+(m[2] ?? 0)) * +m[4] + +m[3]), d: +m[4] };
+};
+/** The answer as students see it ($…$ LaTeX). */
+export function answerText(a: CannedAnswer): string {
+  if ("number" in a) return `$${a.number}$${a.unit ? ` ${a.unit}` : ""}`;
+  if ("fraction" in a) { const f = fracValue(a.fraction); return f ? `$${texFrac(f.n, f.d)}$` : a.fraction; }
+  if ("text" in a) return a.text[0];
+  if ("choices" in a) return Array.isArray(a.correct) ? a.correct.map((i) => a.choices[i]).join("; ") : a.choices[a.correct];
+  return a.fields.map((f) => `${f.label} = $${f.number}$`).join(", ");
+}
+/** Can the item be asked as multiple choice / typed? */
+export const canChoose = (b: CannedBody) => "choices" in b.answer || (b.distractors?.length ?? 0) >= 2;
+export const canType = (b: CannedBody) => !("choices" in b.answer);
+
+/** Variant k of an item as a Problem, in an answer mode ("original": as written). */
+export function cannedProblem(bank: string, it: CannedItem, k: number, mode: AnswerMode, r: Rng): Problem {
+  const b = bodyAt(it, k), a = b.answer;
+  const asChoice = "choices" in a || (mode === "mc" && canChoose(b));
+  const base: Problem = {
+    prompt: b.prompt, solution: b.solution, skill: it.skill, cid: `${bank}/${it.id}#${k}`,
+    ...(b.hint ? { hint: b.hint } : {}), ...(b.steps?.length ? { steps: b.steps } : {}),
+    ...(b.image ? { image: b.image } : {}),
+  };
+  if (asChoice) {
+    // Choices in a seeded order; whyWrong follows them.
+    const list = "choices" in a ? a.choices.map((c, i) => ({ c, i, why: b.whyWrong?.[i] ?? undefined }))
+      : [{ c: answerText(a), i: 0, why: undefined }, ...b.distractors!.map((c, j) => ({ c, i: j + 1, why: undefined }))];
+    const order = shuffle(r, list);
+    const right = "choices" in a ? (Array.isArray(a.correct) ? a.correct : [a.correct]) : [0];
+    const at = right.map((i) => order.findIndex((x) => x.i === i));
+    const whyWrong = order.some((x) => x.why) ? order.map((x) => x.why ?? undefined) : undefined;
+    return { ...base, choices: order.map((x) => x.c), ...("choices" in a && Array.isArray(a.correct) ? { answerIndices: at } : { answerIndex: at[0] }), ...(whyWrong ? { whyWrong } : {}) };
+  }
+  if ("number" in a) return { ...base, answer: a.number, ...(a.tol ? { tolerance: a.tol } : {}), ...(a.unit ? { unit: a.unit } : {}) };
+  if ("fraction" in a) {
+    const f = fracValue(a.fraction)!;
+    return { ...base, answer: f.value, answerLabel: answerText(a), placeholder: "a fraction like 3/4", accept: [a.fraction.trim()],
+      ...(a.exact ? { check: lowestTermsCheck({ n: f.n, d: f.d }) } : { tolerance: 1e-9 }) };
+  }
+  if ("text" in a) return { ...base, accept: a.text, answerLabel: a.text[0] };
+  return { ...base, fields: a.fields.map((f) => ({ label: f.label, answer: f.number, ...(f.tol ? { tolerance: f.tol } : {}) })) };
+}
+
+/** A canned bank as suite sources: every live item (optionally of one skill) is a source. */
+export function canned(name: string, o: { skill?: string; ids?: string[]; drafts?: boolean } = {}): Sources {
+  return async () => {
+    const bank = await loadCanned(name);
+    const items = bank.items.filter((it) => served(it, !!o.drafts) && (!o.skill || it.skill === o.skill) && (!o.ids || o.ids.includes(it.id)));
+    return items.map((it): Source => ({
+      size: 1 + (it.variants?.length ?? 0), id: it.id, bank: `canned/${name}`, skill: it.skill,
+      make: (r, k, mode) => cannedProblem(name, it, k, mode, r),
+    }));
+  };
+}
+
+/** A canned problem by its id "<bank>/<item>#<variant>" (review, the problem log): links
+ *  survive items being added to a bank, unlike positions. Retired items still resolve. */
+export async function cannedById(cid: string, mode: AnswerMode, r: Rng): Promise<Problem | null> {
+  const m = cid.match(/^([a-z0-9-]+)\/([a-z0-9-]+)#(\d+)$/);
+  if (!m) return null;
+  const bank = await loadCanned(m[1]).catch(() => null);
+  const it = bank?.items.find((x) => x.id === m[2]);
+  if (!it || +m[3] > (it.variants?.length ?? 0)) return null;
+  return cannedProblem(m[1], it, +m[3], mode, r);
+}
+
+// ---------------------------------------------------------------- validation
+const ID = /^[a-z0-9][a-z0-9-]*$/;
+/** Text outside $…$ math: what LaTeX hygiene checks look at. */
+const outsideMath = (s: string) => s.replace(/\\\$/g, "").replace(/\$[^$]*\$/g, " ");
+
+/** Everything that can be checked from the JSON alone. Errors fail `npm test`; warnings are advice.
+ *  (Grading in every answer mode, MathJax, pictures on disk and duplicate prompts across
+ *  banks are checked in tests/canned.test.ts, which can see the rest of the site.) */
+export function validateBank(name: string, x: unknown): { errors: string[]; warnings: string[] } {
+  const errors: string[] = [], warnings: string[] = [];
+  const b = x as CannedBank;
+  if (!b || typeof b !== "object" || !Array.isArray(b.items)) return { errors: [`${name}: not a bank ({ bank, title, items: [] })`], warnings };
+  if (b.bank !== name) errors.push(`${name}: "bank" is "${b.bank}"; it must equal the file name`);
+  if (!b.title?.trim()) errors.push(`${name}: no title`);
+  const seen = new Set<string>();
+  for (const [n, it] of b.items.entries()) {
+    const at = `${name}/${it?.id ?? `#${n}`}`;
+    if (!it || typeof it !== "object") { errors.push(`${at}: not an item`); continue; }
+    if (!ID.test(it.id ?? "")) errors.push(`${at}: id must be lowercase letters, digits and dashes`);
+    if (seen.has(it.id)) errors.push(`${at}: the id is used twice`);
+    seen.add(it.id);
+    if (!["draft", "live", "retired"].includes(it.status)) errors.push(`${at}: status must be draft, live or retired`);
+    if (!it.skill?.trim()) errors.push(`${at}: no skill`);
+    const p = it.provenance;
+    if (!p?.author || !p.created || !p.basis || !p.license || !["original", "legacy-saab", "public-domain", "licensed"].includes(p.origin))
+      errors.push(`${at}: provenance needs author, created, origin (original / legacy-saab / public-domain / licensed), basis and license`);
+    else if (p.origin === "licensed" && !p.attribution) errors.push(`${at}: licensed content needs an attribution`);
+    const bodies: [string, Partial<CannedBody>][] = [["", it], ...(it.variants ?? []).map((v, i) => [` variant ${i + 1}`, { ...it, ...v }] as [string, Partial<CannedBody>])];
+    const kindOf = (a?: CannedAnswer) => (a ? Object.keys(a).find((k) => ["number", "fraction", "text", "choices", "fields"].includes(k)) : undefined);
+    for (const [v, body] of bodies) {
+      const where = at + v, a = body.answer;
+      if (!body.prompt?.trim()) errors.push(`${where}: no prompt`);
+      if (!body.solution?.trim()) errors.push(`${where}: no solution`);
+      const k = kindOf(a);
+      if (!a || !k) { errors.push(`${where}: answer must be one of number, fraction, text, choices, fields`); continue; }
+      if (v && k !== kindOf(it.answer)) errors.push(`${where}: a variant must keep the item's kind of answer (${kindOf(it.answer)})`);
+      if ("number" in a && !Number.isFinite(a.number)) errors.push(`${where}: answer.number is not a number`);
+      if ("fraction" in a && !fracValue(a.fraction)) errors.push(`${where}: answer.fraction must look like "3/4" or "1 1/2"`);
+      if ("text" in a && (!Array.isArray(a.text) || !a.text.length || a.text.some((t) => !t.trim()))) errors.push(`${where}: answer.text must be a non-empty list`);
+      if ("fields" in a && (!Array.isArray(a.fields) || !a.fields.length || a.fields.some((f) => !f.label || !Number.isFinite(f.number)))) errors.push(`${where}: answer.fields need a label and a number each`);
+      if ("choices" in a) {
+        const cs = a.choices ?? [], right = Array.isArray(a.correct) ? a.correct : [a.correct];
+        if (cs.length < 2 || cs.length > 6) errors.push(`${where}: 2 to 6 choices`);
+        if (new Set(cs.map((c) => c.trim().toLowerCase())).size !== cs.length) errors.push(`${where}: two choices are the same`);
+        if (!right.length || right.some((i) => !Number.isInteger(i) || i < 0 || i >= cs.length)) errors.push(`${where}: correct must point at a choice`);
+        if (body.whyWrong && (body.whyWrong.length !== cs.length || right.some((i) => body.whyWrong![i]))) errors.push(`${where}: whyWrong needs one entry per choice, null for the right one`);
+        if (body.distractors?.length) warnings.push(`${where}: distractors are ignored for a choices answer`);
+      } else {
+        const ds = body.distractors ?? [];
+        if (ds.length === 1) errors.push(`${where}: give at least 2 distractors, or none`);
+        if (ds.some((d) => d.trim() === answerText(a).trim())) errors.push(`${where}: a distractor equals the answer`);
+        if (new Set(ds.map((d) => d.trim())).size !== ds.length) errors.push(`${where}: two distractors are the same`);
+        if (body.whyWrong) errors.push(`${where}: whyWrong is only for choices answers`);
+      }
+      if (body.image && !/^\/canned\/[a-z0-9-]+\/[\w.-]+\.(svg|png)$/.test(body.image)) errors.push(`${where}: image must be /canned/<bank>/<file>.svg or .png`);
+      if (body.image && !body.imageAlt) warnings.push(`${where}: a picture needs imageAlt`);
+      for (const s of [body.prompt, body.solution, body.hint, ...(body.steps ?? [])]) {
+        if (!s) continue;
+        if (/<[a-z][^>]*>/i.test(s)) errors.push(`${where}: HTML in text (write math as $…$ and plain words)`);
+        if (((s.replace(/\\\$/g, "").match(/\$/g)?.length ?? 0) % 2)) errors.push(`${where}: an unmatched $ (write money as \\$)`);
+        const out = outsideMath(s);
+        if (/\b\d+\/\d+\b/.test(out) || /[a-z0-9]\^[\d{]/i.test(out)) warnings.push(`${where}: math outside $…$ ("${out.match(/\S*(\d+\/\d+|\^)\S*/)?.[0]}")`);
+      }
+    }
+    if (!it.hint && !it.steps?.length) warnings.push(`${at}: no hint`);
+  }
+  return { errors, warnings };
+}
+
+/** Review from step 1: another hand-written variant of the same item (null if it has none). */
+export async function cannedVariant(cid: string, step: number, mode: AnswerMode, r: Rng): Promise<Problem | null> {
+  const m = cid.match(/^([a-z0-9-]+)\/([a-z0-9-]+)#(\d+)$/);
+  if (!m) return null;
+  const bank = await loadCanned(m[1]).catch(() => null), it = bank?.items.find((x) => x.id === m[2]);
+  const size = 1 + (it?.variants?.length ?? 0);
+  if (!it || size < 2) return null;
+  return cannedProblem(m[1], it, (+m[3] + step) % size, mode, r);
+}

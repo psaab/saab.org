@@ -18,6 +18,7 @@ export const LEVELS: Level[] = [
     { name: "Fractions", ids: ["fractions-of-a-picture", "equivalent-fractions", "compare-fractions", "mixed-whole-fractions", "fraction-attack"] },
     { name: "Time and measurement", ids: ["reading-a-clock", "converting-time", "add-subtract-time", "time-number-line", "measurement"] },
     { name: "Geometry", ids: ["area-perimeter", "shapes", "parallel-perpendicular"] },
+    { name: "Word problems", ids: ["word-problems"] },
     { name: "Everything mixed", ids: ["elementary"] },
   ] },
   { id: "middle", name: "Middle & high school", blurb: "Pre-algebra to precalculus, plus MATHCOUNTS", groups: [

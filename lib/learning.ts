@@ -275,7 +275,8 @@ export function parseStore(x: unknown): Store {
   const items = (Array.isArray(r.items) ? r.items : []).filter((i): i is Item => {
     const o = i as Record<string, unknown>;
     return !!o && isStr(o.t) && isNum(o.s) && isStr(o.o) && isNum(o.n) && isNum(o.i) && isStr(o.title) && isStr(o.label)
-      && isNum(o.step) && (o.step as number) >= 0 && (o.step as number) < STEPS.length && isNum(o.due) && isNum(o.last);
+      && isNum(o.step) && (o.step as number) >= 0 && (o.step as number) < STEPS.length && isNum(o.due) && isNum(o.last)
+      && (o.cid === undefined || (isStr(o.cid) && /^[a-z0-9-]+\/[a-z0-9-]+#\d+$/.test(o.cid as string)));
   });
   const skills = (Array.isArray(r.skills) ? r.skills : []).filter((s): s is Skill => {
     const o = s as Record<string, unknown>;

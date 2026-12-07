@@ -6,6 +6,7 @@ import type { Problem } from "./problem";
 import type { TestDef } from "./tests/types";
 import { mulberry32, shuffle } from "./rng";
 import { interleave, pickMixed, type Item, type Skill } from "./learning";
+import { cannedById, cannedVariant } from "./canned";
 
 const opts = (o: string) => (o ? o.split(".").map(Number) : []);
 
@@ -28,14 +29,19 @@ export async function reviewProblems(items: Item[], tests: Record<string, TestDe
     const t = tests[it.t];
     if (!t || t.timed) continue;
     let p = (await run(t, it.s, it.n, it.o))?.[it.i];
+    // A canned problem is found by its permanent id: positions shift when items are added to a bank.
+    if (it.cid && p?.cid !== it.cid) p = (await cannedById(it.cid, p?.choices ? "mc" : "original", mulberry32(it.s)).catch(() => null)) ?? undefined;
     if (!p) continue;
-    if (it.step >= 1 && !t.recall) {
+    if (it.cid && it.step >= 1 && !t.recall) {
+      const v = await cannedVariant(it.cid, it.step, p.choices ? "mc" : "typed", mulberry32(variantSeed(it))).catch(() => null);
+      if (v) p = { ...v, fresh: true };
+    } else if (it.step >= 1 && !t.recall) {
       const sd = variantSeed(it);
       const v = t.variant ? (p.slot ? await t.variant(sd, opts(it.o), p.slot, true).catch(() => null) : null)
         : (await run(t, sd, it.n, it.o))?.[it.i] ?? null; // tests without templates: the same position of a new set
       if (v && v.prompt !== p.prompt) p = { ...v, fresh: true };
     }
-    out.push({ ...p, skill: it.label || undefined, ref: { t: it.t, s: it.s, o: it.o, n: it.n, i: it.i }, origin: { title: it.title, label: it.label } });
+    out.push({ ...p, skill: it.label || undefined, ref: { t: it.t, s: it.s, o: it.o, n: it.n, i: it.i, ...(it.cid ? { cid: it.cid } : {}) }, origin: { title: it.title, label: it.label } });
   }
   return out;
 }

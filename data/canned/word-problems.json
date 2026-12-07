@@ -1,0 +1,518 @@
+{
+  "bank": "word-problems",
+  "title": "Word problems (pilot canned bank)",
+  "items": [
+    {
+      "id": "bags-of-marbles",
+      "status": "live",
+      "skill": "Two-step problems",
+      "prompt": "Mia has $3$ bags with $24$ marbles in each bag. She gives away $17$ marbles. How many marbles does she have left?",
+      "answer": {
+        "number": 55
+      },
+      "distractors": [
+        "$89$",
+        "$79$",
+        "$45$"
+      ],
+      "steps": [
+        "First find how many marbles there are in all: $3 \\times 24$.",
+        "Then take away the $17$ she gives away."
+      ],
+      "variants": [
+        {
+          "prompt": "Mia has $4$ bags with $15$ marbles in each bag. She gives away $22$ marbles. How many marbles does she have left?",
+          "answer": {
+            "number": 38
+          },
+          "distractors": [
+            "$82$",
+            "$48$",
+            "$37$"
+          ],
+          "steps": [
+            "First find how many marbles there are in all: $4 \\times 15$.",
+            "Then take away the $22$ she gives away."
+          ],
+          "solution": "$4 \\times 15 = 60$ marbles in all, and $60 - 22 = 38$."
+        },
+        {
+          "prompt": "Mia has $5$ bags with $12$ marbles in each bag. She gives away $19$ marbles. How many marbles does she have left?",
+          "answer": {
+            "number": 41
+          },
+          "distractors": [
+            "$79$",
+            "$51$",
+            "$31$"
+          ],
+          "steps": [
+            "First find how many marbles there are in all: $5 \\times 12$.",
+            "Then take away the $19$ she gives away."
+          ],
+          "solution": "$5 \\times 12 = 60$ marbles in all, and $60 - 19 = 41$."
+        }
+      ],
+      "solution": "$3 \\times 24 = 72$ marbles in all, and $72 - 17 = 55$.",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    },
+    {
+      "id": "pages-left",
+      "status": "live",
+      "skill": "Two-step problems",
+      "prompt": "A book has $120$ pages. Sam reads $15$ pages a day for $6$ days. How many pages does he still have to read?",
+      "answer": {
+        "number": 30
+      },
+      "distractors": [
+        "$90$",
+        "$105$",
+        "$45$"
+      ],
+      "hint": "How many pages has he read so far?",
+      "variants": [
+        {
+          "prompt": "A book has $150$ pages. Sam reads $12$ pages a day for $8$ days. How many pages does he still have to read?",
+          "answer": {
+            "number": 54
+          },
+          "distractors": [
+            "$96$",
+            "$138$",
+            "$64$"
+          ],
+          "solution": "In $8$ days he reads $8 \\times 12 = 96$ pages, so $150 - 96 = 54$ pages are left."
+        }
+      ],
+      "solution": "In $6$ days he reads $6 \\times 15 = 90$ pages, so $120 - 90 = 30$ pages are left.",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    },
+    {
+      "id": "empty-seats",
+      "status": "live",
+      "skill": "Two-step problems",
+      "prompt": "A bus has $9$ rows of $4$ seats. $27$ children get on. How many seats are still empty?",
+      "answer": {
+        "choices": [
+          "$9$",
+          "$36$",
+          "$63$",
+          "$13$"
+        ],
+        "correct": 0
+      },
+      "whyWrong": [
+        null,
+        "$36$ is the number of seats on the bus; some of them are taken.",
+        "$63$ adds the children to the seats instead of taking them away.",
+        "$13$ adds $9$ and $4$ instead of multiplying."
+      ],
+      "hint": "First find how many seats the bus has.",
+      "variants": [
+        {
+          "prompt": "A bus has $7$ rows of $6$ seats. $35$ children get on. How many seats are still empty?",
+          "answer": {
+            "choices": [
+              "$7$",
+              "$42$",
+              "$77$",
+              "$13$"
+            ],
+            "correct": 0
+          },
+          "whyWrong": [
+            null,
+            "$42$ is the number of seats on the bus; some of them are taken.",
+            "$77$ adds the children to the seats instead of taking them away.",
+            "$13$ adds $7$ and $6$ instead of multiplying."
+          ],
+          "solution": "The bus has $7 \\times 6 = 42$ seats, and $42 - 35 = 7$ are empty."
+        }
+      ],
+      "solution": "The bus has $9 \\times 4 = 36$ seats, and $36 - 27 = 9$ are empty.",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    },
+    {
+      "id": "cookie-boxes",
+      "status": "live",
+      "skill": "Two-step problems",
+      "prompt": "Ana bakes $48$ cookies and puts them equally into $6$ boxes. Then she eats $2$ cookies from one box. How many cookies are in each full box, and how many are left in the box she ate from?",
+      "answer": {
+        "fields": [
+          {
+            "label": "Full box",
+            "number": 8
+          },
+          {
+            "label": "Her box",
+            "number": 6
+          }
+        ]
+      },
+      "hint": "Share the cookies equally first: $48 \\div 6$.",
+      "variants": [
+        {
+          "prompt": "Ana bakes $35$ cookies and puts them equally into $5$ boxes. Then she eats $3$ cookies from one box. How many cookies are in each full box, and how many are left in the box she ate from?",
+          "answer": {
+            "fields": [
+              {
+                "label": "Full box",
+                "number": 7
+              },
+              {
+                "label": "Her box",
+                "number": 4
+              }
+            ]
+          },
+          "hint": "Share the cookies equally first: $35 \\div 5$.",
+          "solution": "Each box gets $35 \\div 5 = 7$ cookies. Her box has $7 - 3 = 4$ left."
+        }
+      ],
+      "solution": "Each box gets $48 \\div 6 = 8$ cookies. Her box has $8 - 2 = 6$ left.",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    },
+    {
+      "id": "change-from-ten",
+      "status": "live",
+      "skill": "Money",
+      "prompt": "A notebook costs \\$3 and a pen costs \\$2. Leo buys $2$ notebooks and $1$ pen and pays with a \\$10 bill. How much change does he get?",
+      "answer": {
+        "number": 2,
+        "unit": "dollars"
+      },
+      "distractors": [
+        "$8$ dollars",
+        "$5$ dollars",
+        "$4$ dollars"
+      ],
+      "steps": [
+        "Find what he spends: $2$ notebooks and $1$ pen.",
+        "Then take that away from \\$10."
+      ],
+      "variants": [
+        {
+          "prompt": "A notebook costs \\$4 and a pen costs \\$1. Leo buys $2$ notebooks and $3$ pens and pays with a \\$20 bill. How much change does he get?",
+          "answer": {
+            "number": 9,
+            "unit": "dollars"
+          },
+          "distractors": [
+            "$11$ dollars",
+            "$15$ dollars",
+            "$5$ dollars"
+          ],
+          "steps": [
+            "Find what he spends: $2$ notebooks and $3$ pens.",
+            "Then take that away from \\$20."
+          ],
+          "solution": "He spends $2 \\times 4 + 3 \\times 1 = 11$ dollars, so his change is $20 - 11 = 9$ dollars."
+        }
+      ],
+      "solution": "He spends $2 \\times 3 + 2 = 8$ dollars, so his change is $10 - 8 = 2$ dollars.",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    },
+    {
+      "id": "one-ticket",
+      "status": "live",
+      "skill": "Money",
+      "prompt": "$4$ tickets cost \\$36 in all. What does one ticket cost?",
+      "answer": {
+        "choices": [
+          "\\$9",
+          "\\$32",
+          "\\$40",
+          "\\$144"
+        ],
+        "correct": 0
+      },
+      "whyWrong": [
+        null,
+        "That takes away $4$ instead of dividing by $4$.",
+        "That adds $4$ instead of dividing by $4$.",
+        "That multiplies by $4$ instead of dividing."
+      ],
+      "hint": "All the tickets cost the same. Divide the total by the number of tickets.",
+      "variants": [
+        {
+          "prompt": "$6$ tickets cost \\$42 in all. What does one ticket cost?",
+          "answer": {
+            "choices": [
+              "\\$7",
+              "\\$36",
+              "\\$48",
+              "\\$252"
+            ],
+            "correct": 0
+          },
+          "whyWrong": [
+            null,
+            "That takes away $6$ instead of dividing by $6$.",
+            "That adds $6$ instead of dividing by $6$.",
+            "That multiplies by $6$ instead of dividing."
+          ],
+          "solution": "Share the cost equally: $42 \\div 6 = 7$, so one ticket costs \\$7."
+        }
+      ],
+      "solution": "Share the cost equally: $36 \\div 4 = 9$, so one ticket costs \\$9.",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    },
+    {
+      "id": "weeks-to-save",
+      "status": "live",
+      "skill": "Money",
+      "prompt": "Zoe saves \\$5 every week. How many weeks does it take her to save \\$85?",
+      "answer": {
+        "number": 17,
+        "unit": "weeks"
+      },
+      "distractors": [
+        "$80$ weeks",
+        "$90$ weeks",
+        "$15$ weeks"
+      ],
+      "hint": "How many fives make $85$?",
+      "variants": [
+        {
+          "prompt": "Zoe saves \\$4 every week. How many weeks does it take her to save \\$72?",
+          "answer": {
+            "number": 18,
+            "unit": "weeks"
+          },
+          "distractors": [
+            "$68$ weeks",
+            "$76$ weeks",
+            "$16$ weeks"
+          ],
+          "hint": "How many fours make $72$?",
+          "solution": "$72 \\div 4 = 18$ weeks."
+        }
+      ],
+      "solution": "$85 \\div 5 = 17$ weeks.",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    },
+    {
+      "id": "ten-cent-coin",
+      "status": "live",
+      "skill": "Money",
+      "prompt": "Which coin is worth $10$ cents?",
+      "answer": {
+        "text": [
+          "dime",
+          "a dime"
+        ]
+      },
+      "distractors": [
+        "nickel",
+        "quarter",
+        "penny"
+      ],
+      "hint": "It is the smallest coin, but not the one worth the least.",
+      "solution": "A dime is worth $10$ cents. (A penny is $1$ cent, a nickel $5$ and a quarter $25$.)",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    },
+    {
+      "id": "pizza-eaten",
+      "status": "live",
+      "skill": "Fractions in stories",
+      "prompt": "A pizza is cut into $8$ equal slices. Ben eats $3$ slices and his sister eats $1$ slice. What fraction of the pizza did they eat? Give it in lowest terms.",
+      "answer": {
+        "fraction": "1/2",
+        "exact": true
+      },
+      "distractors": [
+        "$\\frac{3}{8}$",
+        "$\\frac{1}{4}$",
+        "$\\frac{5}{8}$"
+      ],
+      "steps": [
+        "Count the slices eaten altogether.",
+        "Write it as a fraction of $8$, then simplify."
+      ],
+      "variants": [
+        {
+          "prompt": "A pizza is cut into $12$ equal slices. Ben eats $5$ slices and his sister eats $3$ slices. What fraction of the pizza did they eat? Give it in lowest terms.",
+          "answer": {
+            "fraction": "2/3",
+            "exact": true
+          },
+          "distractors": [
+            "$\\frac{5}{12}$",
+            "$\\frac{3}{4}$",
+            "$\\frac{1}{3}$"
+          ],
+          "steps": [
+            "Count the slices eaten altogether.",
+            "Write it as a fraction of $12$, then simplify."
+          ],
+          "solution": "They ate $5 + 3 = 8$ of the $12$ slices: $\\frac{8}{12} = \\frac{2}{3}$."
+        }
+      ],
+      "solution": "They ate $3 + 1 = 4$ of the $8$ slices: $\\frac{4}{8} = \\frac{1}{2}$.",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    },
+    {
+      "id": "ribbon-used",
+      "status": "live",
+      "skill": "Fractions in stories",
+      "prompt": "A ribbon is $12$ feet long. Kim uses $\\frac{1}{3}$ of it. How many feet does she use?",
+      "answer": {
+        "number": 4,
+        "unit": "feet"
+      },
+      "distractors": [
+        "$3$ feet",
+        "$9$ feet",
+        "$8$ feet"
+      ],
+      "hint": "To find a third, split into $3$ equal parts.",
+      "variants": [
+        {
+          "prompt": "A ribbon is $20$ feet long. Kim uses $\\frac{1}{4}$ of it. How many feet does she use?",
+          "answer": {
+            "number": 5,
+            "unit": "feet"
+          },
+          "distractors": [
+            "$4$ feet",
+            "$16$ feet",
+            "$15$ feet"
+          ],
+          "hint": "To find a quarter, split into $4$ equal parts.",
+          "solution": "$\\frac{1}{4}$ of $20$ is $20 \\div 4 = 5$ feet."
+        }
+      ],
+      "solution": "$\\frac{1}{3}$ of $12$ is $12 \\div 3 = 4$ feet.",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    },
+    {
+      "id": "who-ate-more",
+      "status": "live",
+      "skill": "Fractions in stories",
+      "prompt": "Tom ate $\\frac{1}{4}$ of a sandwich and Ava ate $\\frac{1}{3}$ of a sandwich of the same size. Who ate more?",
+      "answer": {
+        "choices": [
+          "Ava",
+          "Tom",
+          "They ate the same"
+        ],
+        "correct": 0
+      },
+      "whyWrong": [
+        null,
+        "$4$ is bigger than $3$, but cutting into $4$ parts makes smaller pieces than cutting into $3$.",
+        "$\\frac{1}{4}$ and $\\frac{1}{3}$ are pieces of different sizes."
+      ],
+      "hint": "Picture the sandwich cut into $3$ pieces and into $4$ pieces.",
+      "solution": "Thirds are bigger pieces than quarters (the whole is cut into fewer parts), so $\\frac{1}{3} > \\frac{1}{4}$: Ava ate more.",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    },
+    {
+      "id": "garden-rows",
+      "status": "live",
+      "skill": "Fractions in stories",
+      "prompt": "A garden has $10$ rows. $3$ rows are carrots and $4$ rows are beans. What fraction of the rows are neither carrots nor beans?",
+      "answer": {
+        "fraction": "3/10"
+      },
+      "distractors": [
+        "$\\frac{7}{10}$",
+        "$\\frac{3}{7}$",
+        "$\\frac{4}{10}$"
+      ],
+      "hint": "How many rows are carrots or beans?",
+      "solution": "$3 + 4 = 7$ rows are carrots or beans, so $10 - 7 = 3$ rows are neither: $\\frac{3}{10}$.",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    },
+    {
+      "id": "draft-example",
+      "status": "draft",
+      "skill": "Fractions in stories",
+      "prompt": "(Draft — not shown to students.) Half of $18$ apples are red. How many apples are red?",
+      "answer": {
+        "number": 9
+      },
+      "hint": "Half means $2$ equal parts.",
+      "solution": "$18 \\div 2 = 9$.",
+      "provenance": {
+        "author": "saab.org",
+        "created": "2026-12-07",
+        "origin": "original",
+        "basis": "Written for this site as a pilot of the canned format; not copied from any book",
+        "license": "site"
+      }
+    }
+  ]
+}

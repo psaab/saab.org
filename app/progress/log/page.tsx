@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import MathText from "@/components/MathText";
 import FunctionGraph from "@/components/FunctionGraph";
+import { cannedById } from "@/lib/canned";
+import { mulberry32 } from "@/lib/rng";
 import { TESTS } from "@/lib/registry";
 import { rightAnswer } from "@/lib/grade";
 import { loadLog, logKey, type LogEntry } from "@/lib/problemlog";
@@ -24,7 +26,12 @@ function useRegen() {
     if (!t) return Promise.resolve(null);
     const k = `${e.ref.t}|${e.ref.s}|${e.ref.o}|${e.ref.n}`;
     if (!runs.current.has(k)) runs.current.set(k, Promise.resolve().then(() => t.gen(e.ref.s, e.ref.n, e.ref.o ? e.ref.o.split(".").map(Number) : [])).catch(() => null));
-    return runs.current.get(k)!.then((ps) => ps?.[e.ref.i] ?? null);
+    return runs.current.get(k)!.then(async (ps) => {
+      const p = ps?.[e.ref.i] ?? null;
+      // Canned problems by their permanent id (positions shift when a bank grows).
+      if (e.ref.cid && p?.cid !== e.ref.cid) return cannedById(e.ref.cid, p?.choices ? "mc" : "original", mulberry32(e.ref.s)).catch(() => null);
+      return p;
+    });
   };
 }
 
