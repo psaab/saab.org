@@ -506,6 +506,8 @@
       },
       "hint": "Half means $2$ equal parts.",
       "solution": "$18 \\div 2 = 9$.",
+      "image": "/canned/word-problems/two-shapes.svg",
+      "imageAlt": "A blue square and an orange circle",
       "provenance": {
         "author": "saab.org",
         "created": "2026-12-07",
