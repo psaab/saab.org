@@ -3,8 +3,15 @@
 import type { Problem } from "./problem";
 import { parseAnswer } from "./rng";
 
-// pairs[i]: the right tile the student put with left tile i (boards).
-export type Given = { input?: string; picked?: number | null; checked?: number[]; fields?: string[]; pairs?: (number | null)[] };
+// pairs[i]: the right tile the student put with left tile i (boards). point: a placed point (plot).
+export type Given = { input?: string; picked?: number | null; checked?: number[]; fields?: string[]; pairs?: (number | null)[]; point?: [number, number] | null };
+
+/** A placed point is right when both coordinates are within tol of the target (snapped grids: exact). */
+const onTarget = (p: Problem, g: Given) => {
+  const t = p.plot!.target, tol = p.plot!.tol ?? 1e-9, q = g.point;
+  return !!q && Number.isFinite(q[0]) && Number.isFinite(q[1]) && Math.abs(q[0] - t[0]) <= tol && Math.abs(q[1] - t[1]) <= tol;
+};
+const texNum = (v: number) => String(Math.round(v * 1000) / 1000);
 
 // Canonical form for text answers: case, spaces, unicode minus, "*" and
 // redundant leading "+" don't matter: "(X + 2)(x−3)" == "(x+2)(x-3)".
@@ -47,6 +54,7 @@ export const fmtScore = (x: number) => String(Math.round(x * 100) / 100);
 
 export function grade(p: Problem, g: Given): boolean {
   if (p.board) return boardMarks(p, g).every(Boolean);
+  if (p.plot) return onTarget(p, g);
   if (p.answerIndices) {
     const a = [...(g.checked ?? [])].sort((x, y) => x - y), b = [...p.answerIndices].sort((x, y) => x - y);
     return a.length === b.length && a.every((v, i) => v === b[i]);
@@ -64,6 +72,7 @@ const boardList = (b: NonNullable<Problem["board"]>, pairs: (number | null | und
 
 export function rightAnswer(p: Problem): string {
   if (p.board) return boardList(p.board, p.board.match);
+  if (p.plot) return `$(${texNum(p.plot.target[0])}, ${texNum(p.plot.target[1])})$`;
   if (p.answerIndices) return p.answerIndices.map((i) => p.choices![i]).join("; ");
   if (p.choices) return p.choices[p.answerIndex ?? 0];
   if (p.answerLabel) return p.answerLabel;
@@ -73,6 +82,7 @@ export function rightAnswer(p: Problem): string {
 
 export function givenAnswer(p: Problem, g: Given): string {
   if (p.board) return boardList(p.board, p.board.left.map((_, i) => g.pairs?.[i]));
+  if (p.plot) return g.point ? `(${texNum(g.point[0])}, ${texNum(g.point[1])})`.replace(/-/g, "−") : "(nothing)"; // shown as plain text
   if (p.answerIndices) return (g.checked ?? []).map((i) => p.choices![i]).join("; ") || "(nothing)";
   if (p.choices) return g.picked == null ? "(nothing)" : p.choices[g.picked];
   if (p.fields) return p.fields.map((f, i) => `${f.label} = ${g.fields?.[i]?.trim() || "?"}`).join(", ");
@@ -82,6 +92,7 @@ export function givenAnswer(p: Problem, g: Given): string {
 // Has the student entered enough to be graded?
 export function answered(p: Problem, g: Given): boolean {
   if (p.board) return p.board.left.every((_, i) => g.pairs?.[i] != null);
+  if (p.plot) return !!g.point && Number.isFinite(g.point[0]) && Number.isFinite(g.point[1]);
   if (p.answerIndices) return (g.checked ?? []).length > 0;
   if (p.choices) return g.picked != null;
   if (p.fields) return p.fields.every((_, i) => (g.fields?.[i] ?? "").trim() !== "");

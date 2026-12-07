@@ -17,6 +17,7 @@ function Figure({ p }: { p: Problem }) {
   return <>
     {p.image && <div className="mediaStage"><img className="qimg" src={p.image} alt="Picture for this problem" /></div>}
     {p.graph && <div className="mediaStage"><FunctionGraph spec={p.graph} /></div>}
+    {p.plot && <div className="mediaStage"><FunctionGraph spec={p.plot.spec} trace={false} /></div>}
   </>;
 }
 
@@ -36,8 +37,9 @@ function Question({ p, room }: { p: Problem; room: boolean }) {
       <p className="pvLines">{p.fields.map((f, i) => <span key={i}><MathText text={f.label} /> = ________ </span>)}</p>
     ) : null}
     {p.answerIndices && <p className="muted small">Circle every correct answer.</p>}
-    {room && !p.choices && !p.board && <div className="pvWork" aria-hidden="true" />}
-    {!p.choices && !p.board && !p.fields && <p className="pvLines">Answer: ________________{p.unit ? ` ${p.unit}` : ""}</p>}
+    {room && !p.choices && !p.board && !p.plot && <div className="pvWork" aria-hidden="true" />}
+    {p.plot && <p className="pvLines">Mark the point on the grid. Its coordinates: ( ____ , ____ )</p>}
+    {!p.choices && !p.board && !p.fields && !p.plot && <p className="pvLines">Answer: ________________{p.unit ? ` ${p.unit}` : ""}</p>}
   </>;
 }
 

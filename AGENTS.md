@@ -38,6 +38,11 @@ components/
                   turned off), exam mode (answers at the end, flag / jump), endless practice
   WorkedExample   unscored worked + completion example before a run (default on for new Grade 3 / elementary skills)
   PrintView       print any seeded test (student / teacher key, Version B) and Present mode
+  PlotInput       place-the-point answers (Problem.plot): click/drag, arrow keys, x/y boxes
+  AnswerPicture   number line / fraction bars for a wrong numeric answer
+  DictLookup      look a vocabulary word up in the Webster 1913 dictionary (lib/dictionary.ts), on request
+  ConfidenceSetting  the opt-in review experiment (lib/confidence.ts) and its local measure
+  special/MathcountsLadder  School → State ladder card from topic levels (site thresholds, not official)
   FunctionGraph   SVG function plots / marked points
   MathText        LaTeX via MathJax 4 → SVG (lib/mathrender.ts): $…$, \(…\), \[…\]; \$ = literal dollar.
                   Fira (sans-serif) math font; wide formulas line-break to fit; inline \frac is
@@ -62,6 +67,8 @@ lib/
                   added here too (tests/levels.test.ts fails otherwise)
   rng.ts          mulberry32 seeded RNG, sampling without repeats, fraction helpers
   learning.ts     review queue (1/3/7/16/35-day ladder) + per-skill mastery levels; pure, localStorage wrapper at the end
+  problemlog.ts   the problem log (last 500 answered problems, as references) behind Progress → Problem log
+  confidence.ts   opt-in "sure / guessing" + error-tag experiment for reviews, with its local measure
   retry.ts        "only the missed ones, new numbers" after a run (same rules as review variants)
   review-gen.ts   regenerates review problems from (test, seed, options, count, index) refs — needs the registry
   keys.ts         on-screen symbol keys for typed answers (by answer TYPE, never value)
@@ -152,7 +159,8 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   (the Runner fills missing values of older links with defaults).
 - **Optional TestDef fields:** `passMark` (pass/fail tests: PASS banner, "N more to pass"),
   `presets` (named setups such as the DMV exam simulator; their counts are valid in links),
-  `scoreNote` (shown beside scores). `?topic=<kind name or slug>` opens a suite with that kind chosen.
+  `scoreNote` (shown beside scores). A preset may set `kind` and `minutes` (an exam time limit).
+  `Problem.whyWrong[i]` explains wrong choice i after it is picked; `Problem.plot` asks to place a point. `?topic=<kind name or slug>` opens a suite with that kind chosen.
 - **Kind selectors are parity, not decoration.** The original suites have
   exact kind lists (calculus 13, HSM 4, actuarial 5 exams, MATHCOUNTS 9, forab 14,
   vocab blocks-of-30, DMV 10/20/30/40). They are `options` on the TestDefs.
@@ -192,6 +200,7 @@ should get an `aria-label` within a second.
   (another parameter set for imported templates, new numbers for ported generators); other tests
   use the same position of a new seed. Mark fact-recall tests `recall: true` (vocabulary, DMV,
   maths-online) so they keep asking the same item.
+- An exam date (/review) squeezes remaining review gaps to fit before it (`scheduleDue`, `refit`); steps never change.
 - Levels (lib/learning.ts): a one-skill test needs ≥4 of its problems (`MIN_TEST`) to set a level;
   Mastered = 3 right review answers on ≥2 days while Proficient (`MASTER_RIGHT`, `MASTER_DAYS`).
 

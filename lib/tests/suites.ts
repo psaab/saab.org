@@ -49,9 +49,16 @@ export const SUITE_TESTS: TestDef[] = [
     intro: "Elementary school math practice: multiplication, division, fractions, decimals, time, money, measurement and shapes — about 380 templates with pictures and worked solutions. Pick a topic, or work through the whole collection in order." }),
   suite({ id: "actuarial", title: "Actuarial Exams — P, FM, MFE, MLC, C", kinds: banks("actuarial", ACTUARIAL), inOrder: sizeOf(433),
     intro: "SOA-style problems from the original saab.org actuarial bank: about 1,600 templates with fresh numbers and worked solutions.",
-    scoreNote: "Practice scores here are not calibrated to the SOA exams and don't predict a pass." }),
+    scoreNote: "Practice scores here are not calibrated to the SOA exams and don't predict a pass.",
+    presets: [{ label: "Exam P simulation", desc: "30 problems, 3 hours, answers at the end", n: 30, exam: true, kind: "Exam P", minutes: 180 }] }),
   suite({ id: "mathcounts", title: "MATHCOUNTS", inOrder: sizeOf(551),
     intro: "The original saab.org MATHCOUNTS bank: 551 problems in the style of the Sprint, Target, Team and Countdown rounds, each with fresh numbers and a worked solution.",
+    // Round lengths as in the competition: Sprint 30 problems in 40 minutes; Target 8 problems
+    // in pairs of 6 minutes each (24 minutes here, in one go).
+    presets: [
+      { label: "Sprint round", desc: "30 problems, 40 minutes, answers at the end", n: 30, exam: true, kind: "Sprint", minutes: 40 },
+      { label: "Target round", desc: "8 harder problems, 24 minutes, answers at the end", n: 8, exam: true, kind: "Target", minutes: 24 },
+    ],
     kinds: MC_KINDS.map(([label, field, value]) => kind(label, bank("mathcounts", { filter: (i) => !field || i[field] === value }))) }),
   suite({ id: "mathcounts-bank", title: "MATHCOUNTS — 157 Problems in Order", counts: [5, 10, 20, 40],
     intro: "The original one-by-one set of 157 MATHCOUNTS problems, worked through in order. Type each answer (fractions in lowest terms); every problem has fresh numbers.",

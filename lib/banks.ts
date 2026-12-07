@@ -35,6 +35,8 @@ export function vocabTest(r: Rng, rows: Rows, n: number, lang?: string, pool: Ro
   const allSenses = new Map<string, Set<string>>();
   for (const [w, d] of pool) allSenses.set(w, (allSenses.get(w) ?? new Set()).add(d));
   const defs = [...new Set(pool.map((x) => x[1]))];
+  const owner = new Map<string, string>(); // a definition → the word it belongs to (for "why it's wrong")
+  for (const [w, d] of pool) if (!owner.has(d)) owner.set(d, w);
   const words = [...senses.keys()];
   return sampleIdx(r, words.length, n).map((i) => {
     const word = words[i], mine = senses.get(word)!, def = mine[Math.floor(r() * mine.length)];
@@ -42,7 +44,10 @@ export function vocabTest(r: Rng, rows: Rows, n: number, lang?: string, pool: Ro
     const candidates = defs.filter((d) => !exclude.has(d));
     if (candidates.length < 2) throw new Error("The list needs at least 3 different definitions.");
     const all = shuffle(r, [def, ...shuffle(r, candidates).slice(0, 4)]);
-    return { prompt: ask(word), choices: all.map(lit), answerIndex: all.indexOf(def), solution: `“${lit(word)}” — ${lit(def)}.` };
+    // Each wrong choice is another word's meaning: say whose (no randomness used, so links are unchanged).
+    const whyWrong = all.map((d) => d === def || !owner.has(d) ? undefined
+      : lang ? `“${lit(d)}” is the ${lang} for “${lit(owner.get(d)!)}”.` : `“${lit(d)}” is what “${lit(owner.get(d)!)}” means.`);
+    return { prompt: ask(word), choices: all.map(lit), answerIndex: all.indexOf(def), solution: `“${lit(word)}” — ${lit(def)}.`, whyWrong, ...(lang ? {} : { lookup: word }) };
   });
 }
 

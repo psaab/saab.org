@@ -83,7 +83,7 @@ export default function ReportPage() {
                   {ks.map((k) => (
                     <li key={k.skill}>
                       <span className={`lvl lvl${k.level}`}>{LEVELS[k.level]}</span>
-                      <span className="skillName">{k.skill || "Whole test"}</span>
+                      <span className="skillName">{k.skill || "All of this test"}</span>
                       <span className="muted small">{fmtScore(k.right)}/{k.seen} right</span>
                     </li>
                   ))}

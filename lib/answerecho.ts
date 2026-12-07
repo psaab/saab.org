@@ -39,6 +39,15 @@ const close = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Ma
 
 /** A nudge after a first wrong try: what kind of slip it looks like, never the answer. */
 export function diagnose(p: Problem, g: Given): string {
+  if (p.plot && g.point) {
+    // Never the answer: which coordinate to look at again.
+    const [x, y] = g.point, [tx, ty] = p.plot.target, t = (p.plot.tol ?? 0) + 1e-9;
+    const okX = Math.abs(x - tx) <= t, okY = Math.abs(y - ty) <= t;
+    if (!okX && !okY && Math.abs(x - ty) <= t && Math.abs(y - tx) <= t) return "Check the order: the first number goes across (x), the second up or down (y).";
+    if (okX && !okY) return Math.abs(y + ty) <= t && ty !== 0 ? "x is right; check the sign of y." : "x is right; check y.";
+    if (okY && !okX) return Math.abs(x + tx) <= t && tx !== 0 ? "y is right; check the sign of x." : "y is right; check x.";
+    return "";
+  }
   if (p.fields) {
     const ok = p.fields.map((f, i) => { const v = parseAnswer(g.fields?.[i] ?? ""); return v !== null && Math.abs(v - f.answer) <= (f.tolerance ?? 0.01) + 1e-9; });
     const right = p.fields.filter((_, i) => ok[i]).map((f) => f.label), wrong = p.fields.filter((_, i) => !ok[i]).map((f) => f.label);

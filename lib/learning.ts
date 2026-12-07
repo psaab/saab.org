@@ -38,7 +38,8 @@ export const skillKey = (t: string, label: string) => `${t}|${label}`;
 export const skillName = (s: { title: string; label: string }) => (s.label ? `${s.title} · ${s.label}` : s.title);
 
 /** One answered problem. score 0..1 (partial credit counts; < 1 is a miss). */
-export interface Outcome { ref: ItemRef; title: string; label: string; o: string; score: number }
+/** slip: the learner tagged a review miss as a slip (lib/confidence.ts): one step back, not to the start. */
+export interface Outcome { ref: ItemRef; title: string; label: string; o: string; score: number; slip?: boolean }
 /** "test": an ordinary test; "review": the review queue; "mixed": a mixed review. */
 export type RunKind = "test" | "review" | "mixed";
 export interface Change { t: string; title: string; label: string; from: Level; to: Level }
@@ -46,10 +47,41 @@ export interface RunResult { store: Store; changes: Change[]; queued: number; re
 
 // A little slack so "tomorrow" is tomorrow even when the learner comes back a bit earlier in the day.
 const dueIn = (now: number, days: number) => now + days * DAY - 4 * 3_600_000;
+const HOUR = 3_600_000;
+
+/** When an item at ladder index `step` comes back, given the gap it would normally get (days).
+ *  With an exam date (`deadline`, ms, in the future) the rest of the ladder is squeezed so it
+ *  fits before the exam (Cepeda: the best gap scales with the time left), and nothing is ever
+ *  scheduled after it: the last review lands at least an hour before the deadline. Pure. */
+export function scheduleDue(now: number, gapDays: number, step: number, deadline?: number): number {
+  const normal = dueIn(now, gapDays);
+  if (!deadline || deadline <= now) return normal;
+  const left = (deadline - now) / DAY;
+  const rest = STEPS.slice(Math.max(0, step)).reduce((a, b) => a + b, 0) || gapDays;
+  let due = normal;
+  if (rest > left) {
+    const g = gapDays * (left / rest);
+    due = Math.min(normal, now + g * DAY - (g >= 1 ? 4 * HOUR : 0));
+  }
+  due = Math.min(due, deadline - HOUR);
+  return Math.max(due, now + Math.min(HOUR, (deadline - now) / 2));
+}
+
+/** Re-fit the queue to an exam date. Set (deadline in the future): items due after it are pulled
+ *  in, as if just scheduled now. Cleared (no deadline): each item goes back to the plain ladder,
+ *  its last answer + the gap of its step (never sooner than it already was). Steps never change. */
+export function refit(store: Store, deadline: number | undefined, now: number): Store {
+  const items = store.items.map((it) => {
+    if (deadline && deadline > now) return it.due > deadline - HOUR ? { ...it, due: scheduleDue(now, STEPS[it.step], it.step, deadline) } : it;
+    return { ...it, due: Math.max(it.due, dueIn(it.last, STEPS[it.step])) };
+  });
+  return { ...store, items };
+}
 
 /** Record a finished run: update the review queue and skill levels. Pure. */
-/** levels: false records only the review queue (a run ended early says little about the skill). */
-export function recordRun(store: Store, outcomes: Outcome[], kind: RunKind, now: number, { levels = true } = {}): RunResult {
+/** levels: false records only the review queue (a run ended early says little about the skill).
+ *  deadline: an exam date (ms, see loadExamDate) the review ladder is fitted before. */
+export function recordRun(store: Store, outcomes: Outcome[], kind: RunKind, now: number, { levels = true, deadline }: { levels?: boolean; deadline?: number } = {}): RunResult {
   const items = new Map(store.items.map((it) => [itemKey(it), it]));
   const skills = new Map(store.skills.map((s) => [skillKey(s.t, s.label), { ...s }]));
   let queued = 0, retired = 0;
@@ -58,15 +90,18 @@ export function recordRun(store: Store, outcomes: Outcome[], kind: RunKind, now:
   for (const o of outcomes) {
     const key = itemKey(o.ref), it = items.get(key), right = o.score >= 1;
     if (kind === "review" && it) {
-      if (!right) { items.set(key, { ...it, step: 0, due: dueIn(now, STEPS[0]), last: now }); continue; }
+      if (!right) {
+        const step = o.slip ? Math.max(0, it.step - 1) : 0;
+        items.set(key, { ...it, step, due: scheduleDue(now, STEPS[step], step, deadline), last: now }); continue;
+      }
       const next = it.step + 1;
       if (next >= STEPS.length) { items.delete(key); retired++; continue; }
       // Coming back late is not penalised: the next gap is at least twice the time that actually passed.
       const waited = (now - it.last) / DAY, gap = Math.min(60, Math.max(STEPS[next], Math.round(2 * waited)));
-      items.set(key, { ...it, step: next, due: dueIn(now, gap), last: now });
+      items.set(key, { ...it, step: next, due: scheduleDue(now, gap, next, deadline), last: now });
     } else if (!right) {
       if (!it) queued++;
-      items.set(key, { ...o.ref, title: o.title, label: o.label, step: 0, due: dueIn(now, STEPS[0]), last: now });
+      items.set(key, { ...o.ref, title: o.title, label: o.label, step: 0, due: scheduleDue(now, STEPS[0], 0, deadline), last: now });
     }
   }
 
@@ -135,7 +170,9 @@ export function dueLabel(t: number, now = Date.now()) {
 export const nextDue = (store: Store) => store.items.length ? Math.min(...store.items.map((i) => i.due)) : undefined;
 
 /** A review session: the most overdue first, at most `per` of one skill, interleaved across skills. */
-export function pickSession(due: Item[], n: number, per = PER_SKILL): Item[] {
+export function pickSession(due: Item[], n: number, per = PER_SKILL, first?: Set<string>): Item[] {
+  // Items in `first` (confident misses, lib/confidence.ts) are taken before the rest.
+  if (first?.size) due = [...due.filter((it) => first.has(itemKey(it))), ...due.filter((it) => !first.has(itemKey(it)))];
   const groups = new Map<string, Item[]>();
   for (const it of due) {
     const k = skillKey(it.t, it.label), g = groups.get(k) ?? [];
@@ -265,3 +302,28 @@ export function clearLearning() { try { localStorage.removeItem(KEY); window.dis
 const PREFS = "saab-prefs-v1";
 export function loadRewards(): boolean { try { return JSON.parse(localStorage.getItem(PREFS) || "{}").rewards === true; } catch { return false; } }
 export function saveRewards(on: boolean) { try { localStorage.setItem(PREFS, JSON.stringify({ rewards: on })); } catch { /* storage blocked */ } }
+
+// ---------------------------------------------------------------- exam date (P2-3)
+/** An optional exam / test date, kept in this browser: reviews are fitted before it. */
+const EXAM = "saab-exam-date";
+/** End of a local day "2027-01-15" in ms (23:59:59.999), or undefined if malformed. */
+export function endOfDay(day: string): number | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return undefined;
+  const t = new Date(+m[1], +m[2] - 1, +m[3] + 1).getTime() - 1;
+  return Number.isFinite(t) ? t : undefined;
+}
+/** The stored exam day ("2027-01-15"), or "" (none). */
+export function loadExamDay(): string { try { return localStorage.getItem(EXAM) ?? ""; } catch { return ""; } }
+/** The exam date as a deadline (ms, end of that day) while it is still ahead; undefined otherwise. */
+export function loadExamDate(now = Date.now()): number | undefined {
+  const t = endOfDay(loadExamDay());
+  return t !== undefined && t > now ? t : undefined;
+}
+/** Set ("2027-01-15") or clear ("") the exam date, and re-fit the review queue to it. */
+export function saveExamDate(day: string, now = Date.now()): boolean {
+  try {
+    if (day && endOfDay(day) !== undefined) localStorage.setItem(EXAM, day); else localStorage.removeItem(EXAM);
+    return saveLearning(refit(loadLearning(), loadExamDate(now), now));
+  } catch { return false; }
+}

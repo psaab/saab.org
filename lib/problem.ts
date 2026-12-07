@@ -32,6 +32,11 @@ export interface Problem {
   // right tile. match[i] is the index in `right` of left i's partner. Scored
   // as the fraction of pairs right; tiles whose text is identical are interchangeable.
   board?: { left: string[]; right: string[]; match: number[] };
+  // Place a point on a grid (components/PlotInput): right when within tol of target.
+  plot?: { spec: GraphSpec; target: [number, number]; tol?: number };
+  // Why each wrong choice is wrong (index = choice): shown after that choice is picked.
+  whyWrong?: (string | undefined)[];
+  lookup?: string;         // an English word the feedback can look up in the site's dictionary (Webster 1913)
   // Learning record (lib/learning.ts). `skill` names what the problem
   // practices (a suite kind or a Grade 3 lesson; absent = the whole test).
   // `ref` and `origin` are set by the Runner / review page, never by tests.

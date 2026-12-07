@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { loadResults, clearResults, importResults, type Result } from "@/lib/progress";
 import { fmtScore } from "@/lib/grade";
+import { clearLog, importLog, loadLog } from "@/lib/problemlog";
 import { LEVELS, clearLearning, dueItems, loadLearning, loadRewards, mergeStores, milestones, parseStore, rhythm, saveLearning, saveRewards, skillKey, streakInfo, toMastered, type Store } from "@/lib/learning";
 
 const REVIEW_IDS = new Set(["review", "mixed-review"]);
@@ -19,8 +20,8 @@ export default function Progress() {
   if (rows === null || learn === null) return <main className="wrap"><h1>Progress</h1></main>;
 
   const exportJson = () => {
-    // A backup: test results plus the review queue and skill levels.
-    const blob = new Blob([JSON.stringify({ version: 2, results: rows, learning: learn }, null, 2)], { type: "application/json" });
+    // A backup: test results plus the review queue, skill levels and problem log.
+    const blob = new Blob([JSON.stringify({ version: 2, results: rows, learning: learn, log: loadLog() }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = `saab-progress-${new Date().toISOString().slice(0, 10)}.json`;
@@ -32,7 +33,7 @@ export default function Progress() {
     // Version 2 backups are {results, learning}; older ones are a list of results.
     let data: unknown = null;
     try { data = JSON.parse(text); } catch { /* importResults reports it */ }
-    const backup = data && typeof data === "object" && !Array.isArray(data) ? data as { results?: unknown; learning?: unknown } : null;
+    const backup = data && typeof data === "object" && !Array.isArray(data) ? data as { results?: unknown; learning?: unknown; log?: unknown } : null;
     const res = importResults(backup ? JSON.stringify(backup.results ?? []) : text);
     if (!res.ok) { setMsg({ ok: false, text: res.error }); return; }
     let extra = "";
@@ -40,6 +41,7 @@ export default function Progress() {
       const merged = mergeStores(loadLearning(), parseStore(backup.learning));
       if (saveLearning(merged)) { setLearn(merged); extra = " and the review queue and skill levels"; }
     }
+    if (backup?.log) importLog(backup.log);
     setRows(res.rows); setMsg({ ok: true, text: `Restored ${res.added} new ${res.added === 1 ? "run" : "runs"}${extra}.` });
   };
 
@@ -65,21 +67,21 @@ export default function Progress() {
     <main className="wrap">
       <Link href="/" className="crumb">← All tests</Link>
       <h1>Progress</h1>
-      <p className="lede">Saved only in this browser — no account, nothing uploaded. <Link href="/progress/report">Progress report</Link> to print or share.</p>
+      <p className="lede">Saved only in this browser — no account, nothing uploaded. <Link href="/progress/report">Progress report</Link> to print or share · <Link href="/progress/log">Problem log</Link>: every problem you answered, with its solution.</p>
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ""; }} />
       {msg && <p role="status" className={msg.ok ? "ok" : "warn"} style={{ marginTop: ".75rem" }}>{msg.text}</p>}
 
       {rows.length === 0 ? (
         <div className="card" style={{ marginTop: "1.25rem" }}>
-          <p style={{ marginTop: 0 }}>No tests taken yet.</p>
+          <p style={{ marginTop: 0 }}>No tests taken yet. Results, skill levels and the problems you answer will show up here.</p>
           <div className="row">
             <Link className="btn primary" href="/">Browse tests</Link>
-            <button type="button" onClick={() => fileRef.current?.click()}>Restore a backup</button>
           </div>
+          <p className="muted small" style={{ marginBottom: 0 }}>Moved here from another browser? <button type="button" className="link" onClick={() => fileRef.current?.click()}>Restore a backup</button></p>
         </div>
       ) : (
         <>
-          <div className="kpiStrip">
+          <div className="kpiStrip kpiFit" data-odd={(5 + (rewards ? 1 : 0)) % 2 ? "" : undefined} style={{ ["--n" as string]: 5 + (rewards ? 1 : 0) }}>
             <div><strong>{overall}%</strong><span>Accuracy</span></div>
             <div><strong>{fmtScore(totalC)} / {totalQ}</strong><span>Solved</span></div>
             <div><strong>{masteredCount} / {skills.length}</strong><span>Skills mastered</span></div>
@@ -91,11 +93,14 @@ export default function Progress() {
           {skills.length > 0 && (
             <div className="card">
               <h2 style={{ marginTop: 0 }}>Skills</h2>
-              <p className="muted small">
-                Each topic or lesson has a level. All right in a test of that skill: <strong>Proficient</strong> (70% or more: <strong>Familiar</strong>).
-                Then 3 right answers in <Link href="/review">reviews</Link> or <Link href="/review?mode=mixed">mixed reviews</Link>, on at least 2 days: <strong>Mastered</strong>.
-                Misses move a level down.
-              </p>
+              <p className="muted small" style={{ marginBottom: ".3rem" }}>Each topic or lesson has a level:</p>
+              <ol className="levelRules small">
+                <li><span className="lvl lvl1">Attempted</span> <span>after your first problems of it.</span></li>
+                <li><span className="lvl lvl2">Familiar</span> <span>70% or more in a test of it with 4 or more problems.</span></li>
+                <li><span className="lvl lvl3">Proficient</span> <span>all right in a test of it with 4 or more problems.</span></li>
+                <li><span className="lvl lvl4">Mastered</span> <span>then 3 right answers in <Link href="/review">reviews</Link> or <Link href="/review?mode=mixed">mixed reviews</Link>, on at least 2 days.</span></li>
+              </ol>
+              <p className="muted small">Reviews and mixed reviews move a skill one level at a time (up to Proficient). A weak result moves it down one level, never more.</p>
               {[...skillsByTest].map(([t, ks]) => (
                 <div key={t} className="skillGroup">
                   <h3><Link href={`/test/${t}`}>{ks[0].title}</Link></h3>
@@ -103,7 +108,7 @@ export default function Progress() {
                     {ks.map((k) => (
                       <li key={skillKey(k.t, k.label)}>
                         <span className={`lvl lvl${k.level}`}>{LEVELS[k.level]}</span>
-                        <Link className="skillName" href={`/test/${k.t}${k.o ? `?o=${k.o}` : ""}`}>{k.label || "Whole test"}</Link>
+                        <Link className="skillName" href={`/test/${k.t}${k.o ? `?o=${k.o}` : ""}`}>{k.label || "All of this test"}</Link>
                         {k.level === 3 && <span className="muted small">{toMastered(k)}</span>}
                         <span className="muted small">{fmtScore(k.right)}/{k.seen} right</span>
                       </li>
@@ -185,7 +190,7 @@ export default function Progress() {
             <div className="row">
               <button type="button" onClick={exportJson}>Back up (download)</button>
               <button type="button" onClick={() => fileRef.current?.click()}>Restore a backup</button>
-              <button className="danger" onClick={() => { if (confirm("Delete all saved results, skill levels and review problems from this browser?")) { clearResults(); clearLearning(); setRows([]); setLearn(loadLearning()); setMsg(null); } }}>Clear progress</button>
+              <button className="danger" onClick={() => { if (confirm("Delete all saved results, skill levels, review problems and the problem log from this browser?")) { clearResults(); clearLearning(); clearLog(); setRows([]); setLearn(loadLearning()); setMsg(null); } }}>Clear progress</button>
             </div>
           </div>
         </>

@@ -7,7 +7,9 @@ import Link from "next/link";
 import Runner from "@/components/Runner";
 import { TESTS } from "@/lib/registry";
 import { CATALOG } from "@/lib/catalog";
-import { dueItems, dueLabel, loadLearning, nextDue, pickSession, skillName, SESSION_MAX, PER_SKILL, type Item, type Store } from "@/lib/learning";
+import ConfidenceSetting from "@/components/ConfidenceSetting";
+import { loadConf, loadConfidenceOn, sureMisses } from "@/lib/confidence";
+import { dueItems, dueLabel, loadExamDate, loadExamDay, loadLearning, nextDue, pickSession, saveExamDate, skillName, SESSION_MAX, PER_SKILL, type Item, type Store } from "@/lib/learning";
 import { mixedProblems, reviewProblems } from "@/lib/review-gen";
 
 const CATEGORY = new Map(CATALOG.map((e) => [e.id, e.category]));
@@ -24,6 +26,35 @@ function upcoming(store: Store, now = Date.now(), days = 5): [string, number, st
     const label = dueLabel(g.t, now);
     return [label.charAt(0).toUpperCase() + label.slice(1), g.items.length, names.slice(0, 2).join(", ") + (names.length > 2 ? ` and ${names.length - 2} more` : "")];
   });
+}
+
+/** An optional exam date (P2-3): the review ladder is squeezed to fit before it. */
+function ExamDate({ onChange }: { onChange: () => void }) {
+  const [day, setDay] = useState(""), [open, setOpen] = useState(false), [msg, setMsg] = useState("");
+  useEffect(() => { setDay(loadExamDay()); }, []);
+  const today = new Date(), min = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const active = !!loadExamDate();
+  const set = (d: string) => {
+    if (!saveExamDate(d)) { setMsg("Could not save to browser storage."); return; }
+    setDay(d); setMsg(d ? "Saved. Reviews now fit before that date." : "Cleared. Reviews follow the usual 1, 3, 7, 16, 35-day gaps."); onChange();
+  };
+  if (!open && !active) return (
+    <p className="muted small examDateLine">Studying for a test? <button type="button" className="link" onClick={() => setOpen(true)}>Set your exam date</button> and reviews fit before it.</p>
+  );
+  return (
+    <div className="card examDate">
+      <label className="examDateRow">
+        <span><strong>Exam date</strong> <span className="muted small">— reviews fit before your exam date</span></span>
+        <input type="date" value={day} min={min} onChange={(e) => { if (e.target.value) set(e.target.value); }} />
+      </label>
+      <p className="muted small" style={{ margin: ".35rem 0 0" }}>
+        {active ? <>The gaps between reviews shrink so every missed problem comes back at least once more before {new Date(loadExamDate()!).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}. </>
+          : day ? "That date has passed, so the usual gaps apply. " : "Pick the day of your test. "}
+        {day && <button type="button" className="link" onClick={() => set("")}>Clear the date</button>}
+      </p>
+      {msg && <p role="status" className="small ok" style={{ margin: ".35rem 0 0" }}>{msg}</p>}
+    </div>
+  );
 }
 
 export default function ReviewPage() {
@@ -60,6 +91,7 @@ export default function ReviewPage() {
         <Link href="/" className="crumb">← All tests</Link>
         <h1>Review</h1>
         {tabs}
+        <ExamDate onChange={() => setStore(loadLearning())} />
         <div className="card">
           {store.items.length ? (<>
             <p style={{ marginTop: 0 }}>Nothing is due right now. The next {store.items.length === 1 ? "problem comes" : `of ${store.items.length} problems comes`} back {dueLabel(next!)}.</p>
@@ -90,6 +122,8 @@ export default function ReviewPage() {
         intro={`Problems you missed, brought back to see what stuck. The first time it's the same problem; after that, the same kind of problem with new numbers. A right answer moves it to a longer gap (1, 3, 7, 16, then 35 days); a miss brings it back tomorrow. At most ${PER_SKILL} of one skill per session, mixed together.`}
         setupExtra={<>
           {tabs}
+          <ExamDate onChange={() => setStore(loadLearning())} />
+          <ConfidenceSetting />
           <div className="card dueList">
             <h3>{due.length} {due.length === 1 ? "problem" : "problems"} due</h3>
             <ul>
@@ -98,7 +132,7 @@ export default function ReviewPage() {
             </ul>
           </div>
         </>}
-        gen={async (_seed, n) => reviewProblems(pickSession(dueItems(loadLearning(), Date.now()), n), TESTS)}
+        gen={async (_seed, n) => reviewProblems(pickSession(dueItems(loadLearning(), Date.now()), n, PER_SKILL, loadConfidenceOn() ? sureMisses(loadConf()) : undefined), TESTS)}
       />
     );
   }
@@ -124,6 +158,7 @@ export default function ReviewPage() {
       intro={`Two problems from each of several skills you have practiced (you have ${practiced.length}), mixed together: skills still to master first, kinds that are easy to confuse side by side. Each session can move up to ${Math.min(practiced.length, 8)} of them up or down a level: right answers count toward Mastered (3, on at least 2 days, once a skill is Proficient); missing all of a skill's problems moves it down one.`}
       setupExtra={<>
         {tabs}
+        <ConfidenceSetting />
         <p className="muted small mixedNote">Mixed review feels harder and scores lower than practicing one topic — that's expected, and it's what makes it stick.</p>
       </>}
       gen={async (seed, n, o) => {

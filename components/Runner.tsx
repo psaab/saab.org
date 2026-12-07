@@ -22,19 +22,25 @@ import { clearRun, loadRun, saveRun, type SavedRun } from "@/lib/runstate";
 // Young learners' whole-number answers need no minus or fraction keys.
 const YOUNG = new Set(["grade3", "elementary"]);
 import { KIND_GROUP } from "@/lib/suite";
-import { LEVELS, MIN_TEST, loadLearning, loadRewards, milestones, recordRun, rhythm, saveLearning, skillKey, streakInfo, toMastered, type Change, type Outcome, type RunKind, type Skill, skillName } from "@/lib/learning";
+import { LEVELS, MIN_TEST, loadExamDate, loadLearning, loadRewards, milestones, recordRun, rhythm, saveLearning, skillKey, streakInfo, toMastered, type Change, type Outcome, type RunKind, type Skill, skillName } from "@/lib/learning";
 import { TESTS } from "@/lib/registry";
 import { loadResults } from "@/lib/progress";
 import { freshMissed } from "@/lib/retry";
 import type { TestDef } from "@/lib/tests/types";
 import PrintView from "@/components/PrintView";
 import WorkedExample from "@/components/WorkedExample";
+import DictLookup from "@/components/DictLookup";
+import PlotInput from "@/components/PlotInput";
+import AnswerPicture from "@/components/AnswerPicture";
+import ThemeToggle from "@/components/ThemeToggle";
+import { appendLog } from "@/lib/problemlog";
+import { addConf, confRecord, loadConfidenceOn, WHY_LABEL, type Why } from "@/lib/confidence";
 
 export type Gen = (seed: number, count: number, opts: number[]) => Problem[] | Promise<Problem[]>;
 // hints: hint steps opened; solution: the full worked solution was opened before answering.
-interface Answer { p: Problem; given: Given; ok: boolean; tries: number; score: number; hints?: number; solution?: boolean }
+interface Answer { p: Problem; given: Given; ok: boolean; tries: number; score: number; hints?: number; solution?: boolean; sure?: boolean; why?: Why }
 // Exam mode keeps each problem's unchecked answer until the whole test is submitted.
-interface Draft { input: string; picked: number | null; checked: number[]; fields: string[]; pairs: Pairs; struck: number[] }
+interface Draft { input: string; picked: number | null; checked: number[]; fields: string[]; pairs: Pairs; struck: number[]; point: [number, number] | null }
 const ENDLESS = 200; // "Just practice": problems generated up front; the learner stops whenever
 const LEVEL_GROUP = /^(level|degree)$/i;
 const total = (as: Answer[]) => as.reduce((s, a) => s + a.score, 0);
@@ -118,6 +124,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
   const [checked, setChecked] = useState<number[]>([]);
   const [struck, setStruck] = useState<number[]>([]);
   const [pairs, setPairs] = useState<Pairs>([]);
+  const [point, setPoint] = useState<[number, number] | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [retryMsg, setRetryMsg] = useState("");
   const [feedback, setFeedback] = useState<null | { ok: boolean; answer: string; score: number; given: Given }>(null);
@@ -147,6 +154,8 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
   // Exam mode (P1-2): no feedback until the end, skip / flag / jump between problems.
   const [examPick, setExamPick] = useState(false);
   const examRun = useRef(false);
+  const examEnd = useRef(0); // an exam time limit (ms timestamp), 0 = none
+  const examMins = useRef(0);
   const exam = phase === "run" && examRun.current;
   const drafts = useRef<Record<number, Draft>>({});
   const [flags, setFlags] = useState<number[]>([]);
@@ -160,6 +169,11 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
   const [printPs, setPrintPs] = useState<Problem[]>([]);
   const [retryBusy, setRetryBusy] = useState(false);
   const [retryNote, setRetryNote] = useState("");
+  // The confidence experiment (lib/confidence.ts): review sessions only, when turned on.
+  const [confOn, setConfOn] = useState(false);
+  useEffect(() => { setConfOn((track === "review" || track === "mixed") && loadConfidenceOn()); }, [track]);
+  const [sure, setSure] = useState<boolean | undefined>(undefined);
+  const [why, setWhy] = useState<Why | undefined>(undefined);
   const runN = useRef(0);
   const young = YOUNG.has(levelOf.get(id) ?? "");
   const examOK = !timed && track === "test" && !young; // never a Grade 3 / elementary default, nor offered there
@@ -205,7 +219,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
 
   const resetQuestion = () => {
     setFeedback(null); setInput(""); setFields([]); setPicked(null);
-    setChecked([]); setStruck([]); setPairs([]); setAttempt(0); setRetryMsg(""); setHintStep(0);
+    setChecked([]); setStruck([]); setPairs([]); setPoint(null); setAttempt(0); setRetryMsg(""); setHintStep(0); setSure(undefined); setWhy(undefined);
   };
 
   const begin = (ps: Problem[], s: number, redo: boolean, mode: { exam?: boolean; endless?: boolean } = {}) => {
@@ -229,7 +243,9 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const start = async (s: number, o = opts, how: { n?: number; exam?: boolean; endless?: boolean; example?: boolean } = {}) => {
+  const start = async (s: number, o = opts, how: { n?: number; exam?: boolean; endless?: boolean; example?: boolean; minutes?: number } = {}) => {
+    examEnd.current = how.exam && how.minutes ? Date.now() + how.minutes * 60_000 : 0;
+    examMins.current = how.exam ? how.minutes ?? 0 : 0; setNow(Date.now());
     setErr(""); setPhase("loading"); setSeed(s); runOpts.current = o;
     const isExam = !!how.exam && examOK, isEndless = !!how.endless && !timed;
     try {
@@ -307,10 +323,13 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
         const label = a.p.skill ?? "", ref = a.p.ref!;
         // Right after reading the full worked solution is not evidence of the skill (P0-6):
         // it counts as a miss for levels and the review queue; the score shown is unchanged.
-        return { ref, label, title: track === "test" ? title : a.p.origin?.title ?? title, o: track === "test" ? skillOpts(label) : ref.o, score: a.solution ? 0 : a.score };
+        return { ref, label, title: track === "test" ? title : a.p.origin?.title ?? title, o: track === "test" ? skillOpts(label) : ref.o, score: a.solution ? 0 : a.score, ...(a.why === "slip" ? { slip: true } : {}) };
       });
       const before = loadLearning(), now = Date.now();
-      const res = recordRun(before, outcomes, track!, now, { levels: !partial });
+      if (confOn) addConf(done.filter((a) => a.p.ref && (a.sure !== undefined || a.why || !a.ok)).map((a) => confRecord(a.p.ref!, a.ok, now, a.sure, a.why)));
+      const res = recordRun(before, outcomes, track!, now, { levels: !partial, deadline: loadExamDate(now) });
+      // The problem log (Progress → Problem log): every problem of a recorded run.
+      appendLog(done.filter((a) => a.p.ref).map((a) => ({ ref: a.p.ref!, ok: a.ok, score: a.score, when: now, title: a.p.origin?.title ?? title, label: a.p.skill ?? a.p.origin?.label ?? "", ...(a.p.fresh ? { fresh: true } : {}) })));
       if (!saveLearning(res.store)) setSaveWarn(true);
       // Optional rewards (P8): a review streak, and milestones earned by levels going up.
       const rewards = loadRewards(), had = new Set(milestones(before.skills).filter((m) => m.earned).map((m) => m.id));
@@ -333,6 +352,14 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
     const t = setInterval(() => { const n = Date.now(); setNow(n); if (n >= deadline) finishRef.current(); }, 250);
     return () => clearInterval(t);
   }, [phase, timed, deadline]);
+
+  // An exam time limit: submit what is there when it runs out.
+  const submitRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (phase !== "run" || !examRun.current || !examEnd.current) return;
+    const t = setInterval(() => { const n = Date.now(); setNow(n); if (n >= examEnd.current) submitRef.current(); }, 500);
+    return () => clearInterval(t);
+  }, [phase]);
 
   const p = problems[idx];
   // The hint ladder (P0-6): the problem's steps (or its one hint), then the full worked
@@ -394,32 +421,34 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
     setTimeout(() => inputRef.current?.focus(), 0);
   };
   // ---- Exam mode: move between problems keeping unchecked answers; grade all at submit.
-  const stash = () => { drafts.current[idx] = { input, picked, checked, fields, pairs, struck }; };
+  const stash = () => { drafts.current[idx] = { input, picked, checked, fields, pairs, struck, point }; };
   const go = (j: number) => {
     if (j < 0 || j >= problems.length) return;
     stash();
     const d = drafts.current[j];
     resetQuestion();
-    if (d) { setInput(d.input); setPicked(d.picked); setChecked(d.checked); setFields(d.fields); setPairs(d.pairs); setStruck(d.struck); }
+    if (d) { setInput(d.input); setPicked(d.picked); setChecked(d.checked); setFields(d.fields); setPairs(d.pairs); setStruck(d.struck); setPoint(d.point); }
     setIdx(j); setSubmitView(false); setShowNav(false);
     setTimeout(() => inputRef.current?.focus(), 0);
   };
-  const isAnswered = (i: number) => { const d = i === idx ? { input, picked, checked, fields, pairs } : drafts.current[i]; return !!d && answered(problems[i], d); };
+  const isAnswered = (i: number) => { const d = i === idx ? { input, picked, checked, fields, pairs, point: point ?? undefined } : drafts.current[i] && { ...drafts.current[i], point: drafts.current[i].point ?? undefined }; return !!d && answered(problems[i], d); };
   const submitExam = () => {
     stash();
     answersRef.current = problems.map((q, i) => {
-      const g: Given = drafts.current[i] ?? { input: "", picked: null, checked: [], fields: [], pairs: [] };
+      const d = drafts.current[i];
+      const g: Given = d ? { ...d, point: d.point ?? undefined } : { input: "", picked: null, checked: [], fields: [], pairs: [] };
       const has = answered(q, g), ok = has && grade(q, g), sc = has ? score(q, g, 1) : 0;
       return { p: q, given: g, ok: ok && sc >= 1, tries: 1, score: sc };
     });
     setAnswers(answersRef.current);
     finish();
   };
+  submitRef.current = submitExam;
 
   const check = () => {
     if (!p || feedback || phase !== "run") return;
     if (examRun.current) { if (idx + 1 < problems.length) go(idx + 1); else { stash(); setSubmitView(true); } return; }
-    const given: Given = { input, picked, checked, fields, pairs };
+    const given: Given = { input, picked, checked, fields, pairs, point: point ?? undefined };
     // Never a silent dead button: say what is missing.
     if (!answered(p, given)) {
       setRetryMsg(p.board ? "Pair every tile first." : p.choices ? (p.answerIndices ? "Tick at least one answer first." : "Pick an answer first.") : "Type your answer first.");
@@ -450,7 +479,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
     }
     const sc = revise ? (ok ? (tries === 1 ? 1 : 0.5) : 0) : score(p, given, tries);
     const sawSolution = ladder.length > 0 && hintStep >= ladder.length;
-    answersRef.current = [...answersRef.current, { p, given, ok: ok && sc >= 1, tries, score: sc, hints: Math.min(hintStep, Math.max(0, ladder.length - 1)), solution: sawSolution }]; setAnswers(answersRef.current);
+    answersRef.current = [...answersRef.current, { p, given, ok: ok && sc >= 1, tries, score: sc, hints: Math.min(hintStep, Math.max(0, ladder.length - 1)), solution: sawSolution, ...(confOn && sure !== undefined ? { sure } : {}) }]; setAnswers(answersRef.current);
     persist(problems, idx, answersRef.current);
     if (timed) { advance(); return; }
     setRetryMsg("");
@@ -542,7 +571,12 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
         <div className="presetRow">
           {presets.map((q) => (
             <button key={q.label} type="button" className="presetCard" disabled={phase === "loading" || seed === null}
-              onClick={() => { if (seed === null) return; setCount(q.n); setExamPick(!!q.exam); start(seed, opts, { n: q.n, exam: q.exam }); }}>
+              onClick={() => {
+                if (seed === null) return;
+                const c = q.kind && kIdx >= 0 ? groups[kIdx].choices.indexOf(q.kind) : -1;
+                const o = c >= 0 ? opts.map((v, j) => (j === kIdx ? c : v)) : opts;
+                setOpts(o); setCount(q.n); setExamPick(!!q.exam); start(seed, o, { n: q.n, exam: q.exam, minutes: q.minutes });
+              }}>
               <strong>{q.label}</strong>
               <span>{q.desc}</span>
             </button>
@@ -661,7 +695,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
             {[...skills].sort((a, b) => a.label.localeCompare(b.label)).map((sk) => (
               <li key={skillKey(sk.t, sk.label)}>
                 <span className={`lvl lvl${sk.level}`}>{LEVELS[sk.level]}</span>
-                <span className="skillName">{sk.label || "Whole test"}{sk.level === 3 && <span className="muted small"> · {toMastered(sk)}</span>}</span>
+                <span className="skillName">{sk.label || "All of this test"}{sk.level === 3 && <span className="muted small"> · {toMastered(sk)}</span>}</span>
                 {groups.length > 0 && sk.label && <button type="button" className="link" onClick={() => practice(sk)}>Practice</button>}
               </li>
             ))}
@@ -708,7 +742,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
         next = { text: <>Practice what you missed while the solutions are fresh.</>, label: `The ${missed.length} missed, new numbers`, act: () => retryMissed() };
     }
     const sameAgain = () => {
-      if (!redo && track === "test" && !timed) start(runSeed.current, runOpts.current, { n: runN.current, exam: wasExam, endless });
+      if (!redo && track === "test" && !timed) start(runSeed.current, runOpts.current, { n: runN.current, exam: wasExam, endless, minutes: examMins.current });
       else if (!redo && timed) start(runSeed.current, runOpts.current);
       else begin(problems, runSeed.current, true);
     };
@@ -736,7 +770,9 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
         {m.score > 0 && m.score < 1 && (
           <p className="muted small">Score: {fmtScore(m.score)} of 1{m.p.creditByTries ? ` (${m.tries === 2 ? "1 factor" : `${m.tries - 1} factors`} given as hint)` : m.p.board ? "" : " (right on the second try)"}.</p>
         )}
-        {m.p.board ? (
+        {m.p.plot ? (
+          <PlotInput spec={m.p.plot.spec} value={m.given.point} marks={{ right: m.p.plot.target, ok: m.ok }} />
+        ) : m.p.board ? (
           <PairBoard board={m.p.board} html={m.p.html} pairs={m.given.pairs ?? []} marks={boardMarks(m.p, m.given)} />
         ) : (
           <>
@@ -744,6 +780,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
               <span className="missedPill"><span className={m.ok ? "ok" : "bad"}>Yours:</span> {m.p.choices ? <Content p={m.p} text={givenAnswer(m.p, m.given)} /> : <span className="typed">{givenAnswer(m.p, m.given)}</span>}</span>
               {!m.ok && <span className="missedPill"><span className="ok">Correct:</span> <Content p={m.p} text={rightAnswer(m.p)} /></span>}
             </div>
+            {!m.ok && m.p.whyWrong && m.given.picked != null && m.p.whyWrong[m.given.picked] && <p className="whyWrong"><span className="muted">Your pick:</span> <Content p={m.p} text={m.p.whyWrong[m.given.picked]!} /></p>}
             {!repeatsAnswer(m.p.solution, rightAnswer(m.p)) && <div className="solution"><Content p={m.p} text={m.p.solution} /></div>}
           </>
         )}
@@ -801,7 +838,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
                   title="Right now, while the solutions are fresh. Review still brings the missed problems back later.">
                   {retryBusy ? "Loading…" : recallTest ? `Retest your ${missed.length} ${missed.length === 1 ? "miss" : "misses"}` : `Only the ${missed.length} missed, new numbers`}
                 </button>}
-                <button onClick={() => start(newSeed(), runOpts.current, { exam: wasExam && !redo, endless: endless && !redo })}>New problems</button>
+                <button onClick={() => start(newSeed(), runOpts.current, { n: runN.current, exam: wasExam && !redo, endless: endless && !redo, minutes: examMins.current })}>New problems</button>
               </div>
               <p className="muted small" style={{ margin: ".75rem 0 0" }}>
                 <button className="link" onClick={() => { setPhase("setup"); setSample(null); }}>Change options</button>
@@ -899,6 +936,10 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
           </div>
 
           <div className="examBarRight">
+            {exam && examEnd.current > 0 && (() => {
+              const left = Math.max(0, Math.ceil((examEnd.current - now) / 1000));
+              return <span className={`examClock${left <= 120 ? " low" : ""}`} role="timer" aria-label={`${Math.ceil(left / 60)} minutes left`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>;
+            })()}
             {exam ? (
               <button type="button" className="toolBtn" aria-expanded={showNav} onClick={() => { stash(); setShowNav((v) => !v); }}>Problems</button>
             ) : (
@@ -921,6 +962,8 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
                 {hideTimer ? "Timer hidden" : `${secsLeft}s`}
               </button>
             ) : null}
+            {/* The site header is hidden while a test runs: the theme can still change (F15). */}
+            <ThemeToggle initial={document.documentElement.dataset.theme === "dark" ? "dark" : "light"} />
             <button
               type="button"
               className="toolBtn"
@@ -968,7 +1011,11 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
           {p?.image && <div className="mediaStage"><img className="qimg" src={p.image} alt="Picture for this question" /></div>}
           {p?.graph && <div className="mediaStage"><FunctionGraph spec={p.graph} /></div>}
 
-          {p?.board ? (
+          {p?.plot ? (
+            <PlotInput key={idx} spec={p.plot.spec} value={feedback?.given.point ?? point ?? undefined}
+              onChange={feedback ? undefined : (v) => { setPoint(v); setRetryMsg(""); }}
+              marks={feedback ? { right: p.plot.target, ok: feedback.ok } : undefined} />
+          ) : p?.board ? (
             <PairBoard
               key={idx}
               board={p.board}
@@ -1063,11 +1110,20 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
               {p?.unit && <span className="unit">{p.unit}</span>}
             </form>
           )}
-          {p && !feedback && !p.choices && !p.board && !p.fields && echoTex(input) && (
+          {p && !feedback && !p.choices && !p.board && !p.fields && !p.plot && echoTex(input) && (
             <p className="echo" aria-live="polite">Reads as <MathText text={`$${echoTex(input)}$`} /></p>
           )}
-          {coarse && p && !feedback && !p.choices && !p.board && <SymbolBar keys={answerKeys(p, YOUNG.has(levelOf.get(p.ref?.t ?? id) ?? ""))} target={() => (keyTarget.current?.isConnected ? keyTarget.current : inputRef.current)} />}
+          {coarse && p && !feedback && !p.choices && !p.board && !p.plot && <SymbolBar keys={answerKeys(p, YOUNG.has(levelOf.get(p.ref?.t ?? id) ?? ""))} target={() => (keyTarget.current?.isConnected ? keyTarget.current : inputRef.current)} />}
 
+          {confOn && p && !feedback && (
+            <div className="confRow">
+              <span className="muted">How sure are you?</span>
+              <div className="segmented" role="group" aria-label="How sure are you?">
+                <button type="button" aria-pressed={sure === true} onClick={() => setSure(sure === true ? undefined : true)}>Sure</button>
+                <button type="button" aria-pressed={sure === false} onClick={() => setSure(sure === false ? undefined : false)}>Guessing</button>
+              </div>
+            </div>
+          )}
           {retryMsg && !feedback && <p role="status" className="bad" style={{ margin: ".65rem 0" }}><MathText text={retryMsg} /></p>}
           {ladder.length > 0 && !feedback && (
             <div className="hintBox">
@@ -1099,7 +1155,32 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
                         ? <>Not quite — the right answer is marked in green.</>
                         : <>Not quite — the answer is <Content p={p} text={feedback.answer} />{/[.!?][\s$}]*(\\\))?\s*$/.test(feedback.answer.replace(/<[^>]*>/g, "")) ? "" : "."}</>)}
               </p>
+              {!feedback.ok && <AnswerPicture p={p} given={feedback.given} />}
+              {p.plot && p.plot.spec.fn !== "none" && (
+                <details className="playGraph"><summary>Play with the graph</summary><FunctionGraph spec={p.plot.spec} sliders /></details>
+              )}
+              {!feedback.ok && p.whyWrong && feedback.given.picked != null && p.whyWrong[feedback.given.picked] && (
+                <p className="whyWrong"><span className="muted">Your pick:</span> <Content p={p} text={p.whyWrong[feedback.given.picked]!} /></p>
+              )}
               {!p.board && !repeatsAnswer(p.solution, feedback.answer) && <div className="solution"><Content p={p} text={p.solution} /></div>}
+              {p.lookup && <DictLookup key={`${idx}-${p.lookup}`} word={p.lookup} />}
+              {confOn && !feedback.ok && (
+                <>
+                  {sure === true && <p className="whyWrong"><strong>You were sure — study this solution.</strong> It comes first in your next review.</p>}
+                  <div className="confRow">
+                    <span className="muted">Why did you miss it?</span>
+                    <div className="segmented" role="group" aria-label="Why did you miss it?">
+                      {(Object.keys(WHY_LABEL) as Why[]).map((w) => (
+                        <button key={w} type="button" aria-pressed={why === w} onClick={() => {
+                          const next = why === w ? undefined : w; setWhy(next);
+                          const as = answersRef.current, last = as[as.length - 1];
+                          if (last && last.p === p) { answersRef.current = [...as.slice(0, -1), { ...last, why: next }]; setAnswers(answersRef.current); }
+                        }}>{WHY_LABEL[w]}</button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           )}
 

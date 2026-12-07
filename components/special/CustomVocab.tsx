@@ -6,23 +6,11 @@ import Link from "next/link";
 import Runner from "@/components/Runner";
 import { mulberry32 } from "@/lib/rng";
 import { VOCAB_LANG, loadVocab, vocabTest, type Rows } from "@/lib/banks";
+import { lookUpDictionary } from "@/lib/dictionary";
 
 const MAX = 1024 * 1024;
 type Mode = "defs" | "dict" | "vocab-french" | "vocab-spanish" | "vocab-german";
 
-// The original's dictionary (Webster 1913, 167,190 words) as public/dict/<letter>.json,
-// fetched only for the letters a list needs (scripts/import-data.py).
-async function lookUpDictionary(words: string[]): Promise<Map<string, string>> {
-  const letters = [...new Set(words.map((w) => w[0]?.toLowerCase()).filter((c) => c >= "a" && c <= "z"))];
-  const out = new Map<string, string>();
-  await Promise.all(letters.map(async (c) => {
-    const r = await fetch(`/dict/${c}.json`);
-    if (!r.ok) throw new Error(`dictionary ${c}: HTTP ${r.status}`);
-    const chunk = (await r.json()) as Record<string, string>;
-    for (const w of words) if (w[0]?.toLowerCase() === c && chunk[w.toLowerCase()]) out.set(w.toLowerCase(), chunk[w.toLowerCase()]);
-  }));
-  return out;
-}
 // "word<TAB>definition" is the format of the original lists; without a tab,
 // the first " - ", " = ", ":" or "," separates word from definition, so
 // definitions may themselves contain commas.

@@ -25,5 +25,6 @@ export interface TestDef {
   // Shown beside every score of this test (e.g. "a practice score doesn't predict an exam pass").
   scoreNote?: string;
   // Named setups shown above the options (e.g. a DMV exam simulator: 36 questions, answers at the end).
-  presets?: { label: string; desc: string; n: number; exam?: boolean }[];
+  // kind: a choice of the "Kind of problems" group; minutes: an exam time limit (submits at 0).
+  presets?: { label: string; desc: string; n: number; exam?: boolean; kind?: string; minutes?: number }[];
 }

@@ -1138,3 +1138,71 @@ button.presetCard span{font-size:.85rem;color:var(--ink-soft)}
 .pvSheet img,.presentStage img{max-width:100%!important;height:auto}
 .toggleRow input[type="checkbox"]{width:1.25rem;height:1.25rem;flex:none}
 @media (pointer:coarse){.toggleRow{min-height:44px}.toggleRow input[type="checkbox"]{width:1.5rem;height:1.5rem}}
+
+/* ---------------------------------------------------------------- P2-4 / P2 runner bits */
+.examBar .themeBtn{padding:.32rem .6rem}
+.examBar .themeBtnText{display:none}
+:root[data-theme="dark"] .examBarProgress{background:#2b3446;box-shadow:0 0 0 1px #3a4560 inset}
+:root[data-theme="dark"] .examBarProgress>div{background:#7aa2ff}
+.whyWrong{margin:.5rem 0 0;font-size:.95rem}
+.dictEntry{margin:.6rem 0 0;padding:.5rem .8rem;border-left:3px solid var(--line-strong);background:var(--surface2);border-radius:0 8px 8px 0;font-size:.92rem}
+.ladder{list-style:none;margin:.5rem 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}
+.ladder li{padding:.5rem .6rem;border:1px solid var(--line);border-radius:8px;font-size:.85rem;background:var(--surface)}
+.ladder li strong{display:block}
+.ladder li.reached{border-color:var(--good-border);background:var(--good-bg)}
+.ladder li.next{border-color:var(--primary-border);background:var(--primary-soft)}
+@media (max-width:600px){.ladder{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.examClock{font-weight:700;font-variant-numeric:tabular-nums}
+.examClock.low{color:var(--bad)}
+.confRow{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.6rem 0 0;font-size:.9rem}
+.confRow .segmented button{padding:.3rem .7rem}
+
+/* P2-2/3/4 progress */
+.kpiStrip.kpiFit{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:1px;background:var(--line)}
+.kpiStrip.kpiFit>div{background:var(--surface);border:none!important;min-width:0}
+@media (max-width:900px){.kpiStrip.kpiFit{grid-template-columns:repeat(3,minmax(0,1fr))}.kpiStrip.kpiFit[data-odd]>div:last-child{grid-column:span 2}}
+@media (max-width:560px){
+  .kpiStrip.kpiFit{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpiStrip.kpiFit[data-odd]>div:last-child{grid-column:1/-1}
+}
+.levelRules{list-style:none;margin:.2rem 0 .5rem;padding:0;display:grid;gap:.3rem}
+.levelRules li{display:grid;grid-template-columns:6.3rem 1fr;align-items:baseline;gap:.6rem}
+.logProblem .missedPill{display:flex;width:fit-content;flex-wrap:wrap;gap:.3rem;margin:.6rem 0}
+.examDateLine{margin:.2rem 0 1rem}
+.examDate{margin-bottom:1rem}
+.examDateRow{display:flex;align-items:center;justify-content:space-between;gap:.5rem 1rem;flex-wrap:wrap;margin:0}
+.examDateRow input[type="date"]{width:auto;min-height:2.6rem;margin:0}
+.logFilters{display:flex;align-items:center;gap:.6rem 1rem;flex-wrap:wrap;margin:0 0 1rem}
+.logFilters select{width:auto;max-width:100%;margin:0}
+.logDay h2{font-size:1rem;margin:1.2rem 0 .4rem;color:var(--ink-soft)}
+.logList{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.logList>li{padding:.55rem .8rem}
+.logList>li+li{border-top:1px solid var(--line)}
+.logRow{display:flex;align-items:center;gap:.65rem;min-height:2.4rem}
+.logRow>span:first-child{width:1.2rem;text-align:center;font-weight:700}
+.logName{flex:1;min-width:0}
+.logProblem{margin:.5rem 0 .3rem;padding:.7rem .9rem;border-left:3px solid var(--line-strong);background:var(--surface2);border-radius:0 8px 8px 0}
+.logProblem .sampleChoices li.ok{font-weight:650;color:var(--good)}
+@media (pointer:coarse){.logRow .link{min-height:44px;padding:0 .4rem}}
+
+/* P2-1 graphs */
+.graphExplore{border-radius:10px;outline:none}
+.graphExplore:focus-visible{box-shadow:0 0 0 3px var(--primary-border)}
+.graphSvg.traceable{cursor:crosshair;touch-action:pan-y}
+.graphHint{margin:.1rem 0 .4rem;text-align:center}
+.graphSliders{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;align-items:center;justify-content:center;margin:.2rem 0 .6rem}
+.graphSliders label{display:flex;flex-direction:column;gap:.15rem;font-weight:600;font-size:.9rem;margin:0}
+.graphSliders input[type="range"]{width:12rem;padding:0;min-height:28px}
+.plotInput{margin:.4rem 0 .6rem}
+.plotStage{border-radius:10px;outline:none}
+.plotStage:focus-visible{box-shadow:0 0 0 3px var(--primary-border)}
+.plotHint{margin:.1rem 0 .5rem}
+.plotFields{display:flex;align-items:center;gap:.5rem 1rem;flex-wrap:wrap}
+.plotFields label{display:inline-flex;align-items:center;gap:.4rem;margin:0;font-weight:600;font-style:italic}
+.plotFields input{width:5.5rem;margin:0;display:inline-block;font-style:normal}
+.plotFields > input{margin-right:.6rem}
+.answerPicture{margin:.6rem 0 .2rem}
+.answerPicture svg{width:100%;max-width:420px;height:auto;display:block}
+@media print{.graphHint,.graphSliders,.plotHint{display:none}}
+.playGraph{margin:.6rem 0 0}.playGraph>summary{cursor:pointer;font-weight:600}
+@media (pointer:coarse),(max-width:740px){.examBar .themeBtn{min-width:40px;min-height:40px;justify-content:center}}

@@ -20,12 +20,13 @@ export default function WorkedExample({ title, problems, onDone }: { title: stri
   const [input, setInput] = useState(""), [picked, setPicked] = useState<number | null>(null);
   const [result, setResult] = useState<null | boolean>(null), [msg, setMsg] = useState("");
   // The completion problem needs a single answer (typed or one choice); anything else skips it.
-  const canTry = !!two && !two.board && !two.fields && !two.answerIndices;
+  const canTry = !!two && !two.board && !two.fields && !two.answerIndices && !two.plot;
   const twoSteps = two?.steps ?? (two?.hint ? [two.hint] : []);
 
   const figure = (p: Problem) => <>
     {p.image && <div className="mediaStage"><img className="qimg" src={p.image} alt="Picture for this problem" /></div>}
     {p.graph && <div className="mediaStage"><FunctionGraph spec={p.graph} /></div>}
+    {p.plot && <div className="mediaStage"><FunctionGraph spec={{ ...p.plot.spec, point: p.plot.target }} trace={false} /></div>}
   </>;
   const check = () => {
     const g: Given = { input, picked, checked: [], fields: [], pairs: [] };

@@ -348,3 +348,23 @@ test("retry: missed problems come back with new numbers (same kind); recall test
     assert.deepEqual(problems.map((q) => q.prompt), ps.map((q) => q.prompt));
   }
 });
+
+test("confidence experiment: slips go one step back; confident misses come first; the measure", async () => {
+  const { metric, sureMisses } = await import("../lib/confidence.js");
+  const ref = { t: "grade3-ch7", s: 1, o: "", n: 10, i: 0 }, ref2 = { ...ref, i: 1 };
+  let st = recordRun(empty(), [{ ref, title: "T", label: "", o: "", score: 0 }, { ref: ref2, title: "T", label: "", o: "", score: 0 }], "test", 0).store;
+  st = recordRun(st, [{ ref, title: "T", label: "", o: "", score: 1 }, { ref: ref2, title: "T", label: "", o: "", score: 1 }], "review", DAY).store;
+  st = recordRun(st, [{ ref, title: "T", label: "", o: "", score: 1 }, { ref: ref2, title: "T", label: "", o: "", score: 1 }], "review", 5 * DAY).store;
+  const r = recordRun(st, [{ ref, title: "T", label: "", o: "", score: 0, slip: true }, { ref: ref2, title: "T", label: "", o: "", score: 0 }], "review", 13 * DAY).store;
+  const step = (x: typeof ref) => r.items.find((it) => itemKey(it) === itemKey(x))!.step;
+  assert.equal(step(ref), 1, "a slip: one step back");
+  assert.equal(step(ref2), 0, "a miss: back to the start");
+  const k = itemKey(ref), k2 = itemKey(ref2);
+  const recs = [{ k, when: 1, ok: false, sure: true }, { k, when: 2, ok: true }, { k: k2, when: 1, ok: false, why: "slip" as const }, { k: k2, when: 2, ok: false }];
+  assert.deepEqual([...sureMisses([{ k, when: 1, ok: false, sure: true }])], [k]);
+  assert.deepEqual([...sureMisses(recs)], [], "answered right since");
+  const m = Object.fromEntries(metric(recs).map((x) => [x.group, x]));
+  assert.deepEqual([m.sureMiss.n, m.sureMiss.right, m.slip.n, m.slip.right], [1, 1, 1, 0]);
+  const due = r.items.map((it) => ({ ...it, due: 0 }));
+  assert.equal(itemKey(pickSession(due, 2, 3, new Set([k2]))[0]), k2, "confident misses first");
+});

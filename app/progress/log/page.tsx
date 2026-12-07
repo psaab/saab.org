@@ -1,0 +1,124 @@
+"use client";
+// The problem log (P2-2): every problem answered in a recorded run, by day, with a way to open
+// it again — regenerated from its reference, like review problems — with the answer and solution.
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import MathText from "@/components/MathText";
+import FunctionGraph from "@/components/FunctionGraph";
+import { TESTS } from "@/lib/registry";
+import { rightAnswer } from "@/lib/grade";
+import { loadLog, logKey, type LogEntry } from "@/lib/problemlog";
+import type { Problem } from "@/lib/problem";
+
+const DAY = 86_400_000;
+function dayLabel(t: number, now: number) {
+  const d = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / DAY);
+  return d === 0 ? "Today" : d === 1 ? "Yesterday" : new Date(t).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: new Date(t).getFullYear() === new Date(now).getFullYear() ? undefined : "numeric" });
+}
+
+/** Regenerate logged problems, one test run per (test, seed, options, count), cached. */
+function useRegen() {
+  const runs = useRef(new Map<string, Promise<Problem[] | null>>());
+  return (e: LogEntry): Promise<Problem | null> => {
+    const t = TESTS[e.ref.t];
+    if (!t) return Promise.resolve(null);
+    const k = `${e.ref.t}|${e.ref.s}|${e.ref.o}|${e.ref.n}`;
+    if (!runs.current.has(k)) runs.current.set(k, Promise.resolve().then(() => t.gen(e.ref.s, e.ref.n, e.ref.o ? e.ref.o.split(".").map(Number) : [])).catch(() => null));
+    return runs.current.get(k)!.then((ps) => ps?.[e.ref.i] ?? null);
+  };
+}
+
+function Shown({ p }: { p: Problem }) {
+  const T = ({ text }: { text: string }) => <MathText text={text} html={p.html} />;
+  return (
+    <div className="logProblem">
+      <div className="promptSmall" data-bigfrac=""><T text={p.prompt.trim()} /></div>
+      {p.image && <div className="mediaStage"><img className="qimg" src={p.image} alt="Picture for this problem" /></div>}
+      {p.graph && <div className="mediaStage"><FunctionGraph spec={p.graph} /></div>}
+      {p.choices && <ol type="A" className="sampleChoices" data-bigfrac="">{p.choices.map((c, i) => (
+        <li key={i} className={(p.answerIndices ? p.answerIndices.includes(i) : p.answerIndex === i) ? "ok" : undefined}><T text={c} /></li>
+      ))}</ol>}
+      {!p.board && <p className="missedPill" data-bigfrac=""><span className="ok">Answer:</span> <T text={rightAnswer(p)} /></p>}
+      <div className="solution"><T text={p.solution} /></div>
+    </div>
+  );
+}
+
+export default function ProblemLog() {
+  const [log, setLog] = useState<LogEntry[] | null>(null);
+  const [missedOnly, setMissedOnly] = useState(false);
+  const [test, setTest] = useState("");
+  const [open, setOpen] = useState<Record<string, Problem | null | "loading">>({});
+  const regen = useRegen();
+  useEffect(() => { setLog(loadLog()); }, []);
+
+  const tests = useMemo(() => [...new Map((log ?? []).map((e) => [e.ref.t, e.title])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [log]);
+  if (!log) return <main className="wrap wrapNarrow"><h1>Problem log</h1></main>;
+
+  const now = Date.now();
+  const shown = log.filter((e) => (!missedOnly || !e.ok) && (!test || e.ref.t === test));
+  const days: [string, LogEntry[]][] = [];
+  for (const e of shown) {
+    const l = dayLabel(e.when, now), last = days[days.length - 1];
+    if (last && last[0] === l) last[1].push(e); else days.push([l, [e]]);
+  }
+  const toggle = async (e: LogEntry) => {
+    const k = logKey(e);
+    if (open[k] !== undefined) { setOpen((o) => { const n = { ...o }; delete n[k]; return n; }); return; }
+    setOpen((o) => ({ ...o, [k]: "loading" }));
+    const p = await regen(e);
+    setOpen((o) => (o[k] === undefined ? o : { ...o, [k]: p }));
+  };
+
+  return (
+    <main className="wrap wrapNarrow">
+      <Link href="/progress" className="crumb">← Progress</Link>
+      <h1>Problem log</h1>
+      <p className="lede">Every problem you answered in a test or review, newest first (the last 500). Open one to see it again with its solution. Kept only in this browser.</p>
+      {log.length === 0 ? (
+        <div className="card"><p style={{ marginTop: 0 }}>Nothing yet. Problems show up here once you finish a test or a review.</p><Link className="btn primary" href="/">Browse tests</Link></div>
+      ) : (<>
+        <div className="logFilters">
+          <div className="segmented" role="group" aria-label="Which problems">
+            <button aria-pressed={!missedOnly} onClick={() => setMissedOnly(false)}>All ({log.length})</button>
+            <button aria-pressed={missedOnly} onClick={() => setMissedOnly(true)}>Missed only ({log.filter((e) => !e.ok).length})</button>
+          </div>
+          {tests.length > 1 && (
+            <select aria-label="Test" value={test} onChange={(e) => setTest(e.target.value)}>
+              <option value="">Every test</option>
+              {tests.map(([t, title]) => <option key={t} value={t}>{title}</option>)}
+            </select>
+          )}
+        </div>
+        {!shown.length && <p className="muted">No problems match.</p>}
+        {days.map(([day, es]) => (
+          <section key={day} className="logDay">
+            <h2>{day}</h2>
+            <ul className="logList">
+              {es.map((e) => {
+                const k = logKey(e), o = open[k];
+                return (
+                  <li key={k}>
+                    <div className="logRow">
+                      <span className={e.ok ? "ok" : e.score > 0 ? "" : "bad"} aria-label={e.ok ? "right" : e.score > 0 ? "partly right" : "missed"}>{e.ok ? "✓" : e.score > 0 ? "½" : "✗"}</span>
+                      <span className="logName">{e.title}{e.label ? <span className="muted"> · {e.label}</span> : null}{e.fresh ? <span className="muted small"> · new numbers</span> : null}</span>
+                      <span className="muted small">{new Date(e.when).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span>
+                      <button type="button" className="link" aria-expanded={o !== undefined} onClick={() => toggle(e)}>{o !== undefined ? "Hide" : "Show"}</button>
+                    </div>
+                    {o === "loading" && <p className="muted small">Loading…</p>}
+                    {o === null && <p className="muted small">This problem can no longer be rebuilt (the test has changed since).</p>}
+                    {o && typeof o === "object" && <>
+                      {e.fresh && <p className="muted small">You answered a version of this with different numbers (a review variant); this is the original problem.</p>}
+                      <Shown p={o} />
+                      <p className="small"><Link href={`/test/${e.ref.t}${e.label ? `?topic=${encodeURIComponent(e.label)}` : ""}`}>Practice this kind</Link></p>
+                    </>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </>)}
+    </main>
+  );
+}

@@ -11,6 +11,7 @@ setGrade3Loader(async () => require("../lib/tests/grade3/index.js"));
 // The input that a student who knows the answer would give.
 export function rightInput(p: Problem) {
   if (p.board) return { pairs: p.board.match };
+  if (p.plot) return { point: p.plot.target };
   if (p.answerIndices) return { checked: p.answerIndices };
   if (p.choices) return { picked: p.answerIndex };
   if (p.fields) return { fields: p.fields.map((f) => String(f.answer)) };

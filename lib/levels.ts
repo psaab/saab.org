@@ -25,7 +25,7 @@ export const LEVELS: Level[] = [
     { name: "Algebra", ids: ["lineq", "factor", "roots", "moe-herausheben", "moe-binomischeFormeln", "moe-termumformen", "moe-zeinsetzen", "moe-substituieren", "moe-polynome", "moe-kuerzen", "moe-aequivalenz", "moe-loesungsmenge", "moe-definitionsmenge"] },
     { name: "Word problems and probability", ids: ["sdv", "work", "probability"] },
     { name: "Sets", ids: ["moe-duv", "moe-mengendefs"] },
-    { name: "Functions and graphs", ids: ["moe-ablesen", "moe-erkennen", "moe-grongr", "moe-eigensch", "moe-arigeo"] },
+    { name: "Functions and graphs", ids: ["coordinate-plot", "moe-ablesen", "moe-erkennen", "moe-grongr", "moe-eigensch", "moe-arigeo"] },
     { name: "Everything mixed", ids: ["hsm"] },
     { name: "Competition", ids: ["mathcounts", "mathcounts-bank"] },
   ] },
