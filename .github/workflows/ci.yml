@@ -1,11 +1,31 @@
+# CI for saab.org (docs/ADMIN_RESEARCH.md, phase 5). Three jobs, in parallel:
+#   check    typecheck, npm test (every test × options × seeds, every bank variant graded,
+#            every canned item in every answer mode, MathJax), production build. Required.
+#   browser  the production build in headless Chrome: every test opened, started, answered and
+#            checked (scripts/browser-sweep.mjs), plus home and dark mode. Screenshots are
+#            uploaded when it fails.
+#   content  the content report (npm run content-report): inventory and quality flags, shown in
+#            the run summary and uploaded. Informational: it never fails the run.
+# Deploys stay manual (Vercel CLI); this only checks.
 name: CI
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
 jobs:
-  test:
+  check:
+    name: Typecheck, tests, build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,5 +36,72 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
+
+  browser:
+    name: Browser sweep (every test in headless Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Start the site and Chrome
+        run: |
+          npm run start -- -p 3100 > server.log 2>&1 &
+          google-chrome --headless=new --remote-debugging-port=9222 --no-first-run --no-default-browser-check \
+            --disable-gpu --user-data-dir="$RUNNER_TEMP/chrome" about:blank > chrome.log 2>&1 &
+          for i in $(seq 60); do
+            curl -sf -o /dev/null http://127.0.0.1:3100/ && curl -sf -o /dev/null http://127.0.0.1:9222/json/version && exit 0
+            sleep 1
+          done
+          echo "the site or Chrome did not start"; cat server.log chrome.log; exit 1
+      - name: Sweep
+        run: node scripts/browser-sweep.mjs http://127.0.0.1:3100 all sweep --home --dark | tee sweep.jsonl
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-sweep
+          path: |
+            sweep
+            sweep.jsonl
+            server.log
+          retention-days: 7
+
+  content:
+    name: Content report (informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run content-report 2> content-report.log
+      - name: Summary
+        run: |
+          node -e '
+            const r = require("./.cache/content-report.json"), t = r.totals, f = t.flags;
+            const out = [
+              "### Content report",
+              "",
+              `${t.tests} tests, ${t.templates} templates and generator slots, ${t.variants} stored variants, ${t.checked} problems checked, ${t.formulas} formulas.`,
+              "",
+              "| Flag | Count |", "|---|---|",
+              ...Object.entries(f).map(([k, v]) => `| ${k} | ${v} |`),
+              "",
+              "Download the content-report artifact and run `npm run admin` to browse the flags at /admin/qa (copy it to .cache/).",
+            ];
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n");
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: content-report
+          path: .cache/content-report.json
+          retention-days: 30
