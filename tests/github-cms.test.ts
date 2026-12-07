@@ -84,14 +84,14 @@ test("web editor: the save rules refuse a lost live id before anything is sent",
 
 test("web editor: a picture is checked, committed to the session's branch, and never overwrites another", async () => {
   const f = fakeGitHub({ prAllowed: true }), gh = new GitHub("t0ken");
-  const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>');
+  const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>');
   const r = await uploadImage(gh, who, null, { bank: "word-problems", name: "Bags.svg", bytes: svg });
   assert.ok(!("errors" in r));
   assert.equal(r.path, "/canned/word-problems/bags.svg");
   assert.equal(r.session.number, 7, "the first upload opens the pull request");
   const same = await uploadImage(gh, who, r.session, { bank: "word-problems", name: "bags.svg", bytes: svg });
   assert.ok(!("errors" in same) && same.path === "/canned/word-problems/bags.svg", "the same file again is reused");
-  const other = await uploadImage(gh, who, r.session, { bank: "word-problems", name: "bags.svg", bytes: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>') });
+  const other = await uploadImage(gh, who, r.session, { bank: "word-problems", name: "bags.svg", bytes: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><circle r="1"/></svg>') });
   assert.ok(!("errors" in other) && other.path === "/canned/word-problems/bags-2.svg", "a different file gets a free name");
   f.calls.length = 0;
   const bad = await uploadImage(gh, who, r.session, { bank: "word-problems", name: "x.svg", bytes: new TextEncoder().encode('<svg><script>alert(1)</script></svg>') });

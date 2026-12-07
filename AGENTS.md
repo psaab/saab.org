@@ -278,7 +278,8 @@ committed to the same branch; a new skill still needs a kind in `lib/tests/canne
 **Pictures in both editors.** "Upload a picture" by a problem's Picture field takes an SVG or PNG
 of at most 200 KB. `checkImage` (lib/canned.ts) refuses SVGs with scripts, event handlers,
 embedded documents, entities or outside references, because files in `public/canned/` are also
-served on their own, on this origin. It runs in the browser, in the dev upload route
+served on their own, on this origin, and SVGs without `width`/`height` (they show at size 0 in
+the picture frame; on upload the editors add them from the `viewBox`). It runs in the browser, in the dev upload route
 (`app/api/admin/canned/image/route.dev.ts`, into `public/canned/<bank>/`) and before a `/cms`
 commit, and `npm test` runs it on every file in `public/canned/`. A taken name gets `-2`, `-3`, …;
 nothing is overwritten. Every writer saves banks with `bankJson`, which puts keys in one

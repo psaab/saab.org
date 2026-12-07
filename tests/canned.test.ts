@@ -203,7 +203,7 @@ test("canned spreadsheets: merge rules, inference and row-numbered errors", asyn
 
 test("canned pictures: plain SVG and PNG only, at most 200 KB; every picture in public/canned passes", async () => {
   const { checkImage, imageName } = await import("../lib/canned.js");
-  const svg = (body: string) => new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">${body}</svg>`);
+  const svg = (body: string) => new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10">${body}</svg>`);
   assert.deepEqual(checkImage("a.svg", svg(`<rect width="5" height="5" fill="#2452d6"/><use href="#r"/>`)), []);
   for (const [bad, why] of [
     [`<script>alert(1)</script>`, /script/], [`<rect onload="alert(1)"/>`, /event handler/], [`<a href="javascript:alert(1)"><text>x</text></a>`, /javascript/],
@@ -215,6 +215,13 @@ test("canned pictures: plain SVG and PNG only, at most 200 KB; every picture in 
   assert.match(checkImage("a.svg", new Uint8Array(201 * 1024).fill(32)).join(), /limit is 200 KB/);
   assert.match(checkImage("a.gif", png).join(), /\.svg or \.png/);
   assert.equal(imageName("My Picture (2).SVG"), "my-picture-2.svg");
+  const { sizeSvg } = await import("../lib/canned.js");
+  const bare = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60"><rect width="5" height="5"/></svg>');
+  assert.match(checkImage("b.svg", bare).join(), /needs width and height/);
+  const sized = new TextDecoder().decode(sizeSvg(bare));
+  assert.match(sized, /^<svg width="120" height="60" xmlns=/);
+  assert.deepEqual(checkImage("b.svg", new TextEncoder().encode(sized)), []);
+  assert.equal(new TextDecoder().decode(sizeSvg(svg(""))), new TextDecoder().decode(svg("")), "a sized SVG is left alone");
   assert.equal(imageName("x.jpg"), null);
   const { existsSync: ex, readdirSync: rd } = await import("node:fs");
   if (ex("public/canned")) for (const b of rd("public/canned")) for (const f of rd(`public/canned/${b}`))

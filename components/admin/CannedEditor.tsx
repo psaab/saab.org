@@ -3,7 +3,7 @@
 // each answer mode, and the validator's messages for this item. Nothing is written here: the
 // page keeps the edited bank and saves it (POST /api/admin/canned).
 import { createContext, useContext, useEffect, useId, useState } from "react";
-import { IMAGE_MAX, answerText, canChoose, canType, cannedProblem, checkImage, imageName, type CannedAnswer, type CannedBody, type CannedItem } from "@/lib/canned";
+import { IMAGE_MAX, answerText, canChoose, canType, cannedProblem, checkImage, imageName, sizeSvg, type CannedAnswer, type CannedBody, type CannedItem } from "@/lib/canned";
 import { mulberry32 } from "@/lib/rng";
 import ProblemCard from "@/components/admin/ProblemCard";
 
@@ -39,7 +39,7 @@ function Upload({ bank, onPath, needAlt }: { bank: string; onPath: (path: string
     const name = imageName(f.name);
     if (!name) { setMsg({ err: "A picture must be an .svg or .png file." }); return; }
     if (f.size > IMAGE_MAX) { setMsg({ err: `${f.name} is ${Math.round(f.size / 1024)} KB; the limit is ${IMAGE_MAX / 1024} KB.` }); return; }
-    const bytes = new Uint8Array(await f.arrayBuffer());
+    const raw = new Uint8Array(await f.arrayBuffer()), bytes = name.endsWith(".svg") ? sizeSvg(raw) : raw;
     const errors = checkImage(name, bytes);
     if (errors.length) { setMsg({ err: errors.join(" ") }); return; }
     setMsg({ ok: "Uploading…" });

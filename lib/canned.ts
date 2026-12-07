@@ -345,6 +345,20 @@ export function checkImage(name: string, bytes: Uint8Array): string[] {
       [/@import/i, "a style @import"], [/<!ENTITY/i, "an XML entity"],
     ];
     for (const [re, what] of bad) if (re.test(t)) errors.push(`${name}: the SVG contains ${what}; pictures must be plain drawings`);
+    const root = t.match(/<svg\b[^>]*>/i)?.[0] ?? "";
+    if (root && !(/\swidth\s*=/.test(root) && /\sheight\s*=/.test(root))) errors.push(`${name}: the <svg> needs width and height (without them it shows at size 0)`);
   }
   return [...new Set(errors)];
+}
+
+/** An SVG with a viewBox but no width/height gets them from the viewBox, so it shows at its
+ *  drawing size (the editors do this on upload; drawing tools often leave them out). */
+export function sizeSvg(bytes: Uint8Array): Uint8Array {
+  const t = new TextDecoder().decode(bytes);
+  const root = t.match(/<svg\b[^>]*>/i)?.[0];
+  if (!root || (/\swidth\s*=/.test(root) && /\sheight\s*=/.test(root))) return bytes;
+  const vb = root.match(/viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i);
+  if (!vb) return bytes;
+  const add = `${/\swidth\s*=/.test(root) ? "" : ` width="${vb[1]}"`}${/\sheight\s*=/.test(root) ? "" : ` height="${vb[2]}"`}`;
+  return new TextEncoder().encode(t.replace(root, root.replace(/^<svg\b/i, `<svg${add}`)));
 }
