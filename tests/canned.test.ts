@@ -7,7 +7,7 @@ import assert from "node:assert";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import "./helpers.js";
 import { rightInput } from "./helpers.js";
-import { canChoose, canType, cannedById, cannedProblem, loadCanned, validateBank, type CannedBank } from "../lib/canned.js";
+import { bankJson, canChoose, canType, cannedById, cannedProblem, checkEdit, loadCanned, newItem, tidyItem, validateBank, type CannedBank } from "../lib/canned.js";
 import { grade } from "../lib/grade.js";
 import { mulberry32 } from "../lib/rng.js";
 import { plainText } from "../lib/legacy.js";
@@ -124,5 +124,32 @@ test("canned problems in review: found by permanent id; later steps ask another 
     st = recordRun(st, [{ ref, title: "W", label: p.skill ?? "", o: "0.2", score: 1 }], "review", 86_400_000).store;
     const r = (await reviewProblems(st.items, TESTS))[0];
     assert.ok(r.fresh && r.prompt !== p.prompt, "step 1: another variant");
+  }
+});
+
+test("canned editor rules: permanent ids and variants, tidy output, stable file format", () => {
+  const prov = { author: "a", created: "2026-12-06", origin: "original" as const, basis: "b", license: "site" };
+  const item = (id: string, status: "draft" | "live" | "retired", variants = 0) =>
+    ({ id, status, skill: "S", prompt: "p", answer: { number: 1 }, solution: "s", provenance: prov, ...(variants ? { variants: Array.from({ length: variants }, () => ({ prompt: "q" })) } : {}) });
+  const before: CannedBank = { bank: "x", title: "X", items: [item("a", "live", 2), item("b", "draft"), item("c", "retired")] };
+  assert.deepEqual(checkEdit(before, { ...before, items: [item("a", "live", 3), item("c", "live"), item("d", "draft")] }), [], "drop a draft, append a variant, revive, add");
+  assert.equal(checkEdit(before, { ...before, items: [item("a", "live", 2)] }).length, 1, "a retired id can't disappear");
+  assert.equal(checkEdit(before, { ...before, items: [item("a2", "live", 2), item("c", "retired")] }).length, 1, "a live id can't be renamed");
+  assert.equal(checkEdit(before, { ...before, items: [item("a", "draft", 2), item("c", "retired")] }).length, 1, "live can't go back to draft");
+  assert.equal(checkEdit(before, { ...before, items: [item("a", "live", 1), item("c", "retired")] }).length, 1, "variants can't be removed");
+  assert.deepEqual(checkEdit(null, before), []);
+  const w = validateBank("x", { bank: "x", title: "X", items: [{ ...item("a", "live"), prompt: "Costs \\\\$2.", answer: { number: 2 }, distractors: ["$1$", "$3$"], hint: "h",
+    variants: [{ prompt: "Costs \\$3.", answer: { number: 3 } , distractors: ["$1$", "$3$"] }] }] }).warnings.join("\n");
+  assert.match(w, /doubled backslash/, "a form-typed \\\\$ is caught");
+  assert.match(w, /variant 1: it has its own answer but the item's wrong answers/);
+  const t = tidyItem({ ...newItem("n", "S", "2026-12-06"), prompt: "p", solution: "s", steps: ["one", " ", ""], distractors: [""], tags: [" "],
+    variants: [{ prompt: "", solution: "", hint: "", answer: { text: ["x", ""] } }] });
+  assert.deepEqual(t.steps, ["one"]);
+  assert.equal("hint" in t || "distractors" in t || "tags" in t, false);
+  assert.deepEqual(t.variants, [{ answer: { text: ["x"] } }], "a blank variant box inherits the item's");
+  for (const f of readdirSync("data/canned").filter((x) => x.endsWith(".json"))) {
+    const text = readFileSync(`data/canned/${f}`, "utf8"), b = JSON.parse(text) as CannedBank;
+    assert.equal(bankJson(b), text, `${f} is formatted the way the editor writes it`);
+    assert.deepEqual(b.items.map(tidyItem), b.items, `${f}: the editor's tidy-up changes nothing in it`);
   }
 });

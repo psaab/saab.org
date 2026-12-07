@@ -19,7 +19,13 @@ app was changed.
 >   - the pilot bank `data/canned/word-problems.json` is served as a new test, "Word Problems:
 >     Everyday Math";
 >   - `/admin/canned` previews it; the authoring guide is `docs/CANNED.md`.
-> - Next: phase 3, the dev-only editor (save from `/admin/canned`).
+> - Phase 3 is built: `/admin/canned` edits items and variants in a form (or as JSON) with a
+>   live preview in every answer mode and the validator's messages, and saves the bank through
+>   `POST /api/admin/canned` (`route.dev.ts`): localhost and same-origin only, atomic write,
+>   refused if the file changed on disk since it was loaded, if a live/retired id or variant
+>   would disappear, or if a live/retired item has errors (drafts may be saved half-written).
+>   It never runs git.
+> - Next: phase 4 (CSV import), phase 5 (CI).
 
 ## Executive summary
 
@@ -431,8 +437,7 @@ across devices, and even that has a no-server alternative (below).
 | **(Optional) Teacher self-serve** | "Practice your own problem set" (in-browser CSV/JSON, like custom-vocab) | `components/special/CustomSet.tsx`, catalog entry | 1–2 days |
 
 Suggested order: 0 → 1 → 2 → 5 → 3 → 4. Phases 0–2 already answer "show us
-everything" and "add canned problems". Until Phase 3 exists, canned items can be
-added by editing JSON and checking them in the browser.
+everything" and "add canned problems". Phase 3 (the editor) is built; editing the JSON by hand still works.
 
 ### Risks and mitigations
 

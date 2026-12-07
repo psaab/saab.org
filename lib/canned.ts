@@ -191,6 +191,8 @@ export function validateBank(name: string, x: unknown): { errors: string[]; warn
         if (ds.some((d) => d.trim() === answerText(a).trim())) errors.push(`${where}: a distractor equals the answer`);
         if (new Set(ds.map((d) => d.trim())).size !== ds.length) errors.push(`${where}: two distractors are the same`);
         if (body.whyWrong) errors.push(`${where}: whyWrong is only for choices answers`);
+        if (v && ds.length && JSON.stringify(ds) === JSON.stringify(it.distractors ?? []) && JSON.stringify(a) !== JSON.stringify(it.answer))
+          warnings.push(`${where}: it has its own answer but the item's wrong answers (fit them to its numbers)`);
       }
       if (body.image && !/^\/canned\/[a-z0-9-]+\/[\w.-]+\.(svg|png)$/.test(body.image)) errors.push(`${where}: image must be /canned/<bank>/<file>.svg or .png`);
       if (body.image && !body.imageAlt) warnings.push(`${where}: a picture needs imageAlt`);
@@ -198,6 +200,7 @@ export function validateBank(name: string, x: unknown): { errors: string[]; warn
         if (!s) continue;
         if (/<[a-z][^>]*>/i.test(s)) errors.push(`${where}: HTML in text (write math as $…$ and plain words)`);
         if (((s.replace(/\\\$/g, "").match(/\$/g)?.length ?? 0) % 2)) errors.push(`${where}: an unmatched $ (write money as \\$)`);
+        if (/\\\\[a-z$]/i.test(s)) warnings.push(`${where}: a doubled backslash ("${s.match(/\\\\[a-z$]+/i)?.[0]}"): write \\$ and \\times with one backslash (two only inside a JSON file)`);
         const out = outsideMath(s);
         if (/\b\d+\/\d+\b/.test(out) || /[a-z0-9]\^[\d{]/i.test(out)) warnings.push(`${where}: math outside $…$ ("${out.match(/\S*(\d+\/\d+|\^)\S*/)?.[0]}")`);
       }
@@ -215,4 +218,50 @@ export async function cannedVariant(cid: string, step: number, mode: AnswerMode,
   const size = 1 + (it?.variants?.length ?? 0);
   if (!it || size < 2) return null;
   return cannedProblem(m[1], it, (+m[3] + step) % size, mode, r);
+}
+
+// ---------------------------------------------------------------- editing (the local admin)
+/** The file as the editor writes it (and as the pilot bank is formatted): stable diffs. */
+export const bankJson = (b: CannedBank) => JSON.stringify(b, null, 2) + "\n";
+
+/** Rules for replacing a bank on disk with an edited one, on top of validateBank: ids are
+ *  permanent once an item has been live, so an edit may not drop or rename one (retire it
+ *  instead). Drafts were never served and may be deleted. Returns errors (empty: allowed). */
+export function checkEdit(before: CannedBank | null, after: CannedBank): string[] {
+  const errors: string[] = [];
+  if (!before) return errors;
+  const ids = new Set(after.items.map((it) => it?.id));
+  for (const it of before.items) {
+    if (it.status === "draft" || ids.has(it.id)) continue;
+    errors.push(`${before.bank}/${it.id} was ${it.status}: its id is permanent, so it can't be deleted or renamed (set "status": "retired" instead)`);
+  }
+  for (const it of after.items) {
+    const was = before.items.find((x) => x.id === it.id);
+    if (was && was.status !== "draft" && it.status === "draft") errors.push(`${before.bank}/${it.id} was ${was.status}: it can't go back to draft (retire it)`);
+    // Review stores "<item>#<variant>": a served item's variants may be edited and appended to, not removed.
+    if (was && was.status !== "draft" && (it.variants?.length ?? 0) < (was.variants?.length ?? 0)) errors.push(`${before.bank}/${it.id} was ${was.status}: its variants can be changed or added to, not removed (review refers to them by number)`);
+  }
+  return errors;
+}
+
+/** A new draft, ready to fill in. */
+export function newItem(id: string, skill: string, today: string): CannedItem {
+  return { id, status: "draft", skill, prompt: "", answer: { number: 0 }, hint: "", solution: "",
+    provenance: { author: "saab.org", created: today, origin: "original", basis: "", license: "site" } };
+}
+
+/** Drop what an editor leaves empty: blank optional strings, blank lines in lists, empty lists. */
+export function tidyItem(it: CannedItem): CannedItem {
+  // In a variant a blank prompt or solution means "the item's"; the item keeps its own (required).
+  const body = <T extends Partial<CannedBody>>(b: T, variant: boolean): T => {
+    const o: Record<string, unknown> = { ...b };
+    for (const k of ["hint", "image", "imageAlt", ...(variant ? ["prompt", "solution"] : [])]) if (typeof o[k] === "string" && !(o[k] as string).trim()) delete o[k];
+    for (const k of ["steps", "distractors"] as const) if (Array.isArray(o[k])) { const l = (o[k] as string[]).map((x) => x.trim()).filter(Boolean); if (l.length) o[k] = l; else delete o[k]; }
+    if (o.answer && typeof o.answer === "object" && "text" in (o.answer as object)) o.answer = { text: (o.answer as { text: string[] }).text.map((x) => x.trim()).filter(Boolean) };
+    return o as T;
+  };
+  const out = body(it, false);
+  if (out.tags) { const t = out.tags.map((x) => x.trim()).filter(Boolean); if (t.length) out.tags = t; else delete out.tags; }
+  if (out.variants) { if (out.variants.length) out.variants = out.variants.map((v) => body(v, true)); else delete out.variants; }
+  return out;
 }

@@ -24,3 +24,25 @@ button.adminSrc.hasFlag{border-left:4px solid var(--bad)}
 .adminFacts dt{color:var(--muted)}
 .adminFacts dd{margin:0}
 .adminTable th,.adminTable td{text-align:left}
+/* canned editor */
+.cedBankHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1rem;position:sticky;top:0;z-index:2;background:var(--bg);padding:.3rem 0;border-bottom:1px solid var(--line)}
+.cedBankHead h2{margin:.3rem 0}
+.cedCard{border-color:var(--primary)}
+.cedWrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1.2rem;align-items:start}
+@media (max-width:900px){.cedWrap{grid-template-columns:1fr}}
+.cedSide{position:sticky;top:4.5rem;max-height:calc(100vh - 5rem);overflow:auto}
+.cedForm label{font-size:.88rem}
+.cedForm .row>label{display:flex;flex-direction:column;gap:.2rem}
+.cedForm .row>label:has(input[type=checkbox]){flex-direction:row;align-items:center}
+.cedForm .row{display:flex;flex-wrap:wrap;gap:.5rem .9rem;align-items:end;margin:.45rem 0}
+.cedFull{display:flex;flex-direction:column;gap:.2rem;margin:.5rem 0}
+.cedFull textarea,.cedFull input{width:100%;font:inherit;font-size:.92rem}
+.cedRaw{font-family:ui-monospace,SFMono-Regular,Menlo,monospace!important;font-size:.82rem!important}
+.cedAnswer{border:1px dashed var(--line);border-radius:8px;padding:.5rem .7rem;margin:.5rem 0}
+.cedChoices{width:100%;border-collapse:collapse;margin:.4rem 0}
+.cedChoices th{font-size:.78rem;text-align:left;color:var(--muted);font-weight:600}
+.cedChoices td{padding:.15rem .3rem}
+.cedChoices td input:not([type]){width:100%}
+.cedVariant{border-left:3px solid var(--line);padding:.2rem 0 .4rem .8rem;margin:.6rem 0}
+.cedVariant summary{cursor:pointer;font-size:.9rem}
+.cedDelete{margin-top:.6rem;color:var(--bad)}

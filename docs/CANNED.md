@@ -8,13 +8,23 @@ templates (`data/banks/`, regenerated from the original Perl) and the generators
 
 ## Add problems in four steps
 
-1. **Write the items.** Append them to an existing bank in `data/canned/`, or start a new
-   file whose `"bank"` equals its file name. Copy an item from
-   `data/canned/word-problems.json` as a template. Start each new item with
+1. **Write the items.** Run `npm run admin` and open `/admin/canned`. Use **+ New item**
+   (or **Duplicate as a new draft** on a similar item), fill in the form and watch the preview
+   on the right: it shows the problem in every way it can be asked, the grading self-check, and
+   the validator's errors and warnings for that item. **+ Variant** copies the item so you only
+   change the numbers (and the wrong answers). **Save** writes `data/canned/<bank>.json` on
+   your machine; nothing is committed. In the form, type LaTeX as you would anywhere: `\$3`,
+   `\times`, with one backslash.
+
+   You can also edit the JSON file by hand (copy an item from
+   `data/canned/word-problems.json`) and reload the page. Start each new item with
    `"status": "draft"`.
-2. **Check them.** Run `npm run admin` and open `/admin/canned`. It shows every item and
-   variant in each way it can be asked, with the validator's errors and warnings. It reads
-   the files fresh, so save and reload.
+2. **What a save refuses.** The editor refuses to save:
+   - if the file changed on disk since the page loaded it (another editor, a `git checkout`);
+   - if an item that has been live loses its id or a variant (review refers to them);
+   - if a live or retired item has validator errors.
+
+   Drafts may be saved half-finished, but `npm test` fails until they are fixed.
 3. **Serve them.** A bank is used by a test as a source:
    `kind("Money", canned("word-problems", { skill: "Money" }))` (see
    `lib/tests/canned.ts`). For a new test, also add it to `lib/catalog.ts` and

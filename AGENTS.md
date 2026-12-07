@@ -230,7 +230,7 @@ permanent ids (never reuse or delete; retire with `"status": "retired"`) and req
 - every live item is served by a test.
 
 Canned problems carry `cid` = `<bank>/<item>#<variant>`, which the review queue
-and the problem log use instead of positions. Preview drafts at `/admin/canned`.
+and the problem log use instead of positions. Write and preview them at `/admin/canned`.
 
 ## Local admin (dev only)
 
@@ -245,7 +245,10 @@ missing solutions or pictures, duplicate prompts within a bank, throws).
   its answer, accepted forms, hints, solution and a grading self-check, plus samples of `gen()`
   for any options and seed (deep links `?kind=&src=&k=` and `?seed=&o=`);
 - `/admin/qa`: the flags, filterable, each linked to its problem;
-- `/admin/canned`: canned banks read fresh from disk, with drafts and validator output.
+- `/admin/canned`: canned banks read fresh from disk, with drafts and validator output, and an
+  editor (form or JSON, live preview) that saves a bank through `POST /api/admin/canned`:
+  localhost/same-origin only, atomic write, refused on an mtime conflict, on a lost live id or
+  variant (`checkEdit`), or on errors in live items. It never runs git.
 
 It is kept out of production by file name: admin pages are `*.dev.tsx` and the API is
 `route.dev.ts`, and `next.config.mjs` only adds those extensions under `next dev`. A

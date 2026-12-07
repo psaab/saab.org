@@ -1,21 +1,20 @@
 "use client";
-// Canned banks (data/canned/*.json) as they are on disk: validator errors and warnings, every
-// item and variant (drafts and retired too) in each answer mode, and which tests serve it.
+// Canned banks (data/canned/*.json): every item and variant (drafts and retired too) in each
+// answer mode, the validator's messages, which tests serve each item, and an editor that saves
+// the bank back to disk (POST /api/admin/canned: atomic, refuses if the file changed on disk).
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { canChoose, canType, cannedProblem, validateBank, type CannedBank, type CannedItem } from "@/lib/canned";
-import { mulberry32 } from "@/lib/rng";
+import { newItem, tidyItem, validateBank, type CannedBank, type CannedItem } from "@/lib/canned";
 import { TESTS } from "@/lib/registry";
-import ProblemCard from "@/components/admin/ProblemCard";
+import CannedEditor, { Preview } from "./CannedEditor.dev";
 
-type Loaded = { name: string; bank?: CannedBank; error?: string };
+type Loaded = { name: string; mtime: number | null; bank?: CannedBank; error?: string };
+const today = () => new Date().toISOString().slice(0, 10);
+const same = (a?: CannedBank, b?: CannedBank) => JSON.stringify(a) === JSON.stringify(b);
+/** The messages about one item ("bank/id: …", "bank/id variant 2: …"). */
+const about = (bank: string, id: string, list: string[]) => list.filter((m) => m.startsWith(`${bank}/${id}:`) || m.startsWith(`${bank}/${id} variant `));
 
-function Item({ bank, it, servedBy }: { bank: string; it: CannedItem; servedBy: string[] }) {
-  const [k, setK] = useState(0), [mode, setMode] = useState<"original" | "mc" | "typed">("original"), [seed, setSeed] = useState(1);
-  const body = k ? { ...it, ...it.variants![k - 1] } : it;
-  const modes = (["original", ...(canChoose(body) ? ["mc"] : []), ...(canType(body) ? ["typed"] : [])] as ("original" | "mc" | "typed")[]);
-  let p = null, err = "";
-  try { p = cannedProblem(bank, it, k, modes.includes(mode) ? mode : "original", mulberry32(seed)); } catch (e) { err = (e as Error).message; }
+function Item({ bank, it, servedBy, onEdit, onDuplicate }: { bank: string; it: CannedItem; servedBy: string[]; onEdit: () => void; onDuplicate: () => void }) {
   return (
     <details className="card" open={it.status === "draft"}>
       <summary>
@@ -24,21 +23,26 @@ function Item({ bank, it, servedBy }: { bank: string; it: CannedItem; servedBy: 
         {servedBy.length > 0 && <span className="muted small"> · in {servedBy.join(", ")}</span>}
       </summary>
       <div className="row small">
-        <label>Version <select value={k} onChange={(e) => setK(+e.target.value)}>{[0, ...(it.variants ?? []).map((_, i) => i + 1)].map((v) => <option key={v} value={v}>{v === 0 ? "as written" : `variant ${v}`}</option>)}</select></label>
-        <label>Asked as <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>{modes.map((m) => <option key={m} value={m}>{m === "original" ? "as written" : m === "mc" ? "multiple choice" : "typed"}</option>)}</select></label>
-        <label>Choice order (seed) <input type="number" value={seed} min={1} onChange={(e) => setSeed(Math.max(1, +e.target.value || 1))} style={{ width: "6rem" }} /></label>
+        <button type="button" className="primary" onClick={onEdit}>Edit</button>
+        <button type="button" onClick={onDuplicate}>Duplicate as a new draft</button>
         <span className="muted">Provenance: {it.provenance?.basis} ({it.provenance?.license}{it.provenance?.attribution ? `; ${it.provenance.attribution}` : ""})</span>
       </div>
-      {err ? <p className="warn">{err}</p> : p && <ProblemCard p={p} title={`${it.id}#${k}`} />}
+      <Preview bank={bank} it={it} />
     </details>
   );
 }
 
 export default function CannedAdmin() {
-  const [banks, setBanks] = useState<Loaded[] | null>(null);
+  const [disk, setDisk] = useState<Loaded[] | null>(null);
+  const [edits, setEdits] = useState<Record<string, CannedBank>>({}); // bank name → edited copy
+  const [editing, setEditing] = useState<{ bank: string; i: number } | null>(null);
+  const [msg, setMsg] = useState<Record<string, { ok?: string; errors?: string[]; conflict?: boolean }>>({});
   const [served, setServed] = useState<Map<string, string[]>>(new Map());
   const [show, setShow] = useState<"all" | "live" | "draft" | "retired">("all");
-  useEffect(() => { fetch("/api/admin/canned", { cache: "no-store" }).then((r) => r.json()).then((x) => setBanks(x.banks)).catch(() => setBanks([])); }, []);
+  const [newBank, setNewBank] = useState({ name: "", title: "" });
+
+  const load = () => fetch("/api/admin/canned", { cache: "no-store" }).then((r) => r.json()).then((x) => setDisk(x.banks)).catch(() => setDisk([]));
+  useEffect(() => { load(); }, []);
   useEffect(() => { // which tests serve each item
     (async () => {
       const m = new Map<string, string[]>();
@@ -51,25 +55,111 @@ export default function CannedAdmin() {
       setServed(m);
     })();
   }, []);
-  const checks = useMemo(() => new Map((banks ?? []).filter((b) => b.bank).map((b) => [b.name, validateBank(b.name, b.bank)])), [banks]);
+  const banks = useMemo(() => [...(disk ?? []), ...Object.keys(edits).filter((n) => !disk?.some((d) => d.name === n)).map((name): Loaded => ({ name, mtime: null }))], [disk, edits]);
+  const current = (b: Loaded) => edits[b.name] ?? b.bank;
+  const dirty = (b: Loaded) => !!edits[b.name] && !same(edits[b.name], b.bank);
+  const anyDirty = banks.some(dirty);
+  useEffect(() => {
+    if (!anyDirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [anyDirty]);
+  const checks = useMemo(() => new Map(banks.filter((b) => current(b)).map((b) => [b.name, validateBank(b.name, current(b))])), [banks, edits]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const change = (name: string, f: (b: CannedBank) => CannedBank) => {
+    const b = banks.find((x) => x.name === name)!;
+    setEdits({ ...edits, [name]: f(structuredClone(current(b)!)) });
+    setMsg({ ...msg, [name]: {} });
+  };
+  const freshId = (b: CannedBank, base: string) => { let id = base, n = 2; while (b.items.some((x) => x.id === id)) id = `${base}-${n++}`; return id; };
+  const add = (name: string, it: CannedItem) => {
+    change(name, (b) => ({ ...b, items: [...b.items, it] }));
+    setEditing({ bank: name, i: current(banks.find((x) => x.name === name)!)!.items.length });
+    setShow("all");
+  };
+  const save = async (b: Loaded) => {
+    const bank = { ...current(b)!, items: current(b)!.items.map(tidyItem) };
+    const r = await fetch("/api/admin/canned", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: b.name, bank, mtime: b.mtime }) });
+    const x = await r.json().catch(() => ({ errors: [`HTTP ${r.status}`] }));
+    if (!r.ok) { setMsg({ ...msg, [b.name]: { errors: x.errors ?? [`HTTP ${r.status}`], conflict: !!x.conflict } }); return; }
+    const { [b.name]: _, ...rest } = edits; void _;
+    setEdits(rest);
+    setMsg({ ...msg, [b.name]: { ok: `Saved data/canned/${b.name}.json${x.check?.errors?.length ? ` — ${x.check.errors.length} errors left in drafts (npm test fails until they're fixed)` : ""}.` } });
+    await load();
+  };
+
   return (
     <main className="wrap adminWrap">
       <p className="crumb"><Link href="/admin">← All content</Link></p>
       <h1>Canned problems</h1>
-      <p className="muted">Hand-written problems in <code>data/canned/&lt;bank&gt;.json</code> (format and rules: <code>docs/CANNED.md</code>). This page reads the files fresh: edit, save, reload. <code>npm test</code> runs the same checks plus MathJax, pictures and duplicates.</p>
+      <p className="muted">Hand-written problems in <code>data/canned/&lt;bank&gt;.json</code> (format and rules: <code>docs/CANNED.md</code>). Edit here and save, or edit the file and reload.
+        Saving writes the file on this machine; nothing is committed. <code>npm test</code> then runs the same checks plus MathJax, pictures and duplicates.</p>
       <div className="segmented" role="group" aria-label="Show">
         {(["all", "live", "draft", "retired"] as const).map((s) => <button key={s} aria-pressed={show === s} onClick={() => setShow(s)}>{s}</button>)}
       </div>
-      {!banks ? <p className="muted">Loading…</p> : banks.map((b) => (
-        <section key={b.name}>
-          <h2>{b.bank?.title ?? b.name} <span className="muted small"><code>{b.name}</code> · {b.bank?.items.length ?? 0} items</span></h2>
-          {b.error && <p className="warn">{b.error}</p>}
-          {checks.get(b.name)?.errors.map((e, i) => <p key={i} className="adminFlag">✗ {e}</p>)}
-          {checks.get(b.name)?.warnings.map((w, i) => <p key={i} className="muted small">⚠ {w}</p>)}
-          {checks.get(b.name) && !checks.get(b.name)!.errors.length && <p className="ok small">✓ No errors.</p>}
-          {b.bank?.items.filter((it) => show === "all" || it.status === show).map((it) => <Item key={it.id} bank={b.name} it={it} servedBy={served.get(`${b.name}/${it.id}`) ?? []} />)}
+      {!disk ? <p className="muted">Loading…</p> : banks.map((b) => {
+        const bank = current(b), check = checks.get(b.name), m = msg[b.name] ?? {};
+        const skills = [...new Set((bank?.items ?? []).map((x) => x.skill).filter(Boolean))];
+        return (
+          <section key={b.name} className="cedBank">
+            <div className="cedBankHead">
+              <h2>{bank?.title ?? b.name} <span className="muted small"><code>{b.name}</code> · {bank?.items.length ?? 0} items{b.mtime === null ? " · new, not saved yet" : ""}</span></h2>
+              <div className="row">
+                <button type="button" className="primary" disabled={!dirty(b)} onClick={() => save(b)}>Save {b.name}.json</button>
+                <button type="button" disabled={!dirty(b)} onClick={() => { const { [b.name]: _, ...rest } = edits; void _; setEdits(rest); setEditing(null); }}>Discard changes</button>
+                {bank && <button type="button" onClick={() => add(b.name, newItem(freshId(bank, "new-item"), skills[0] ?? "", today()))}>+ New item</button>}
+                {dirty(b) && <span className="warn small">Unsaved changes</span>}
+              </div>
+            </div>
+            {m.ok && <p className="ok small">✓ {m.ok}</p>}
+            {m.errors?.map((e, i) => <p key={i} className="adminFlag">Not saved: {e}</p>)}
+            {m.conflict && <p className="small"><button type="button" onClick={() => { if (!window.confirm(`Drop your unsaved changes to ${b.name}.json and load the version on disk?`)) return; const { [b.name]: _, ...rest } = edits; void _; setEdits(rest); setEditing(null); setMsg({ ...msg, [b.name]: {} }); load(); }}>Load the version on disk (drops your changes)</button> <span className="muted">Or copy what you need from “Edit as JSON” first.</span></p>}
+            {b.error && <p className="warn">{b.error}</p>}
+            {check?.errors.filter((e) => !bank?.items.some((it) => about(b.name, it.id, [e]).length)).map((e, i) => <p key={i} className="adminFlag">✗ {e}</p>)}
+            {check && <p className={check.errors.length ? "warn small" : "ok small"}>{check.errors.length ? `✗ ${check.errors.length} errors` : "✓ No errors"}{check.warnings.length ? `, ${check.warnings.length} warnings` : ""} in this bank{check.errors.length ? " (shown with their items)" : ""}.</p>}
+            {bank && <label className="small">Title <input value={bank.title} onChange={(e) => change(b.name, (x) => ({ ...x, title: e.target.value }))} style={{ width: "24rem" }} /></label>}
+            {bank?.items.map((it, i) => ({ it, i })).filter(({ it }) => show === "all" || it.status === show).map(({ it, i }) => {
+              if (editing?.bank === b.name && editing.i === i) {
+                const was = b.bank?.items.find((x) => x.id === it.id && x.status !== "draft");
+                return (
+                  <div key={i} className="card cedCard">
+                    <h3 style={{ marginTop: 0 }}>Editing {it.id}</h3>
+                    <CannedEditor bank={b.name} it={it} skills={skills}
+                      locked={{ id: !!was, variants: was?.variants?.length ?? 0 }}
+                      problems={{ errors: about(b.name, it.id, check?.errors ?? []), warnings: about(b.name, it.id, check?.warnings ?? []) }}
+                      onChange={(nit) => change(b.name, (x) => ({ ...x, items: x.items.map((y, j) => (j === i ? nit : y)) }))}
+                      onClose={() => setEditing(null)} />
+                    {!b.bank?.items.some((x) => x.id === it.id && x.status !== "draft") && (
+                      <button type="button" className="cedDelete" onClick={() => { change(b.name, (x) => ({ ...x, items: x.items.filter((_, j) => j !== i) })); setEditing(null); }}>Delete this draft</button>
+                    )}
+                  </div>
+                );
+              }
+              const errs = about(b.name, it.id, check?.errors ?? []);
+              return (
+                <div key={i}>
+                  {errs.map((e, j) => <p key={j} className="adminFlag">✗ {e}</p>)}
+                  <Item bank={b.name} it={it} servedBy={served.get(`${b.name}/${it.id}`) ?? []} onEdit={() => setEditing({ bank: b.name, i })}
+                    onDuplicate={() => add(b.name, { ...structuredClone(it), id: freshId(bank, it.id), status: "draft", provenance: { ...it.provenance, created: today() } })} />
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+      {disk && (
+        <section className="card">
+          <h2 style={{ marginTop: 0 }}>Start a new bank</h2>
+          <p className="muted small">A bank is one file, <code>data/canned/&lt;name&gt;.json</code>. Students get its items once a test uses it (<code>lib/tests/canned.ts</code>, then <code>lib/catalog.ts</code> and <code>lib/levels.ts</code> for a new test).</p>
+          <div className="row">
+            <label>File name <input value={newBank.name} placeholder="fractions-stories" onChange={(e) => setNewBank({ ...newBank, name: e.target.value.toLowerCase() })} /></label>
+            <label>Title <input value={newBank.title} placeholder="Fraction stories" onChange={(e) => setNewBank({ ...newBank, title: e.target.value })} style={{ width: "20rem" }} /></label>
+            <button type="button" disabled={!/^[a-z0-9][a-z0-9-]*$/.test(newBank.name) || banks.some((x) => x.name === newBank.name) || !newBank.title.trim()}
+              onClick={() => { setEdits({ ...edits, [newBank.name]: { bank: newBank.name, title: newBank.title.trim(), items: [newItem("first-item", "", today())] } }); setEditing({ bank: newBank.name, i: 0 }); setNewBank({ name: "", title: "" }); }}>Create</button>
+          </div>
         </section>
-      ))}
+      )}
     </main>
   );
 }
