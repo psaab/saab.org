@@ -33,6 +33,11 @@ app was changed.
 > - Phase 5 is built: `.github/workflows/ci.yml` runs typecheck, `npm test` and the build
 >   (required), the browser sweep of every test against the production build, and the content
 >   report as an informational job with a run summary and artifact.
+> - The optional teacher self-serve is built: "Practice Your Own Problem Set" (`custom-set`,
+>   `components/special/CustomSet.tsx`, `lib/customset.ts`) reads a spreadsheet in the canned
+>   CSV format, pasted rows or a canned bank's JSON in the browser, skips problems with errors
+>   (saying why), runs them with every Runner feature, and never records them. "Share this set"
+>   makes a link that carries the set, compressed, in its #fragment, which never reaches a server.
 
 ## Executive summary
 

@@ -50,7 +50,9 @@ components/
                   Fira (sans-serif) math font; wide formulas line-break to fit; inline \frac is
                   set full size inside [data-bigfrac] (answer choices, prompts)
   PairBoard       maths-online puzzle board (drag or click-to-pair, scored per pair)
-  special/        CustomVocab (in-browser upload, dictionary lookup), TableQuiz (fill-in tables)
+  special/        CustomVocab (in-browser upload, dictionary lookup), TableQuiz (fill-in tables),
+                  CustomSet (your own problem set: a spreadsheet in the canned CSV format, read in the
+                  browser, never recorded; share links carry the set in the #fragment, lib/customset.ts)
   ThemeToggle     dark-mode toggle (writes the saab-theme cookie)
 lib/
   problem.ts      the Problem type every test returns
@@ -65,7 +67,7 @@ lib/
   grade.ts        grading for every answer style, score() for partial credit; poly.ts parses typed polynomials
   catalog.ts      home directory metadata (NO bank data — keep it light)
   levels.ts       how the home page groups the catalog: level (Grade 3, Elementary, Middle & high
-                  school, College & exams, Vocabulary & driving) → subject. A new test must be
+                  school, College & exams, Vocabulary, driving & your own) → subject. A new test must be
                   added here too (tests/levels.test.ts fails otherwise)
   rng.ts          mulberry32 seeded RNG, sampling without repeats, fraction helpers
   learning.ts     review queue (1/3/7/16/35-day ladder) + per-skill mastery levels; pure, localStorage wrapper at the end

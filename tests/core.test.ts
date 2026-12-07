@@ -142,7 +142,7 @@ test("bank-backed tests generate valid, deterministic problems", async () => {
 test("every home-page entry has a runnable test, and vice versa", async () => {
   const { CATALOG } = await import("../lib/catalog.js");
   const { TESTS } = await import("../lib/registry.js");
-  const special = new Set(["custom-vocab", "addition-table", "multiplication-table"]);
+  const special = new Set(["custom-vocab", "custom-set", "addition-table", "multiplication-table"]);
   const ids = CATALOG.map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length, "duplicate catalog id");
   for (const id of ids) assert.ok(TESTS[id] || special.has(id), `catalog entry ${id} has no test`);

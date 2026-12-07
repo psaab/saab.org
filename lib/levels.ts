@@ -34,9 +34,10 @@ export const LEVELS: Level[] = [
     { name: "Calculus", ids: ["calculus", "moe-konvdiv", "moe-stetigunstetig", "moe-defabl", "moe-poldiff", "moe-ablerkennen", "moe-diffbar", "moe-wdiffbar", "moe-bestisin", "moe-besticos"] },
     { name: "Actuarial exams", ids: ["actuarial"] },
   ] },
-  { id: "other", name: "Vocabulary & driving", blurb: "SAT, TOEFL and language word lists; the California driving test", groups: [
+  { id: "other", name: "Vocabulary, driving & your own", blurb: "SAT, TOEFL and language word lists; the California driving test; your own problem sets", groups: [
     { name: "Vocabulary", ids: ["vocab-sat", "vocab-toefl", "vocab-french", "vocab-spanish", "vocab-german", "custom-vocab"] },
     { name: "Driving", ids: ["dmv"] },
+    { name: "Your own problems", ids: ["custom-set"] },
   ] },
 ];
 

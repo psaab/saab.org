@@ -50,6 +50,7 @@ export const CATALOG: Entry[] = [
   { id: "vocab-spanish", title: "English → Spanish Vocabulary", category: "Vocabulary", desc: "2,016 words and phrases." },
   { id: "vocab-german", title: "English → German Vocabulary", category: "Vocabulary", desc: "2,019 words and phrases." },
   { id: "custom-vocab", title: "Practice Your Own Vocabulary List", category: "Vocabulary", desc: "Load a word list in your browser (never sent to a server)." },
+  { id: "custom-set", title: "Practice Your Own Problem Set", category: "Your own", desc: "Teachers and students: write problems in a spreadsheet and practise them here, or share them as a link. Nothing is uploaded." },
   { id: "area-perimeter", title: "Area and Perimeter", category: "Elementary", desc: "Count unit squares and find perimeters of rectangles and L-, T-, U- and stair-shaped figures." },
   { id: "add-subtract-time", title: "Adding and Subtracting Time", category: "Elementary", desc: "Hours and minutes, carrying and borrowing 60 minutes." },
   { id: "converting-time", title: "Converting Time", category: "Elementary", desc: "Hours and minutes to minutes, and back." },

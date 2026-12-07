@@ -31,7 +31,7 @@ const PRESET_CAT = {
   grade3: "Grade 3", suites: "Suites", drills: "MathDrills", timed: "Timed",
   vocab: "Vocabulary", elementary: "Elementary", youngsters: "Youngsters", moe: "maths online",
 };
-const SPECIAL = new Set(["custom-vocab", "addition-table", "multiplication-table"]);
+const SPECIAL = new Set(["custom-vocab", "custom-set", "addition-table", "multiplication-table"]);
 const TIMED = new Set(["arithmattack", "arithmattack-original"]);
 
 const ids = [...new Set(idsArg.split(",").flatMap((tok) => {

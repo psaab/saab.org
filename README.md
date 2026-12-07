@@ -46,6 +46,9 @@ npm run build && npm run start
 - **Vocabulary** — SAT (3,456 words), TOEFL (872), French, Spanish, German;
   random or 30 words at a time; your own list, parsed **in the browser only**
 - **maths online** — the 28 University of Vienna tests with all their items
+- **Your own problem set** — write problems in a spreadsheet (sample provided) and practise
+  them with hints, solutions, multiple choice or typed answers and printing; read **in the
+  browser only**, never recorded; share a set as a link that carries it in its #fragment
 - **Youngsters** — fruit addition, fill-in addition & multiplication tables
 - **Tools** — fraction calculator with steps, loan amortization; worksheets
 - **Progress** — per-test scores and one-click retakes, stored only in `localStorage`

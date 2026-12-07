@@ -1,12 +1,14 @@
 "use client";
 import Runner from "@/components/Runner";
 import CustomVocab from "@/components/special/CustomVocab";
+import CustomSet from "@/components/special/CustomSet";
 import TableQuiz from "@/components/special/TableQuiz";
 import MathcountsLadder from "@/components/special/MathcountsLadder";
 import { TESTS } from "@/lib/registry";
 
 export default function TestClient({ id }: { id: string }) {
   if (id === "custom-vocab") return <CustomVocab />;
+  if (id === "custom-set") return <CustomSet />;
   if (id === "addition-table" || id === "multiplication-table") return <TableQuiz mult={id === "multiplication-table"} />;
   const t = TESTS[id];
   if (!t) return <main className="wrap"><h1>Test not found</h1></main>;
