@@ -798,6 +798,7 @@ table.amTable{width:100%;font-variant-numeric:tabular-nums}
 }
 .boardRow.right{border-color:var(--good-border);background:var(--good-bg)}
 .boardRow.wrong{border-color:var(--bad-border);background:var(--bad-bg)}
+.pairWhy{grid-column:1/-1;font-size:.92rem;line-height:1.45;padding:.15rem .25rem 0}
 .boardArrow{color:var(--muted)}
 .boardMark{font-size:1.1rem;text-align:center}
 .slot{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;min-width:0}

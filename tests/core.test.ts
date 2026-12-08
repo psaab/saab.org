@@ -120,9 +120,15 @@ test("legacy banks: every stored variant is a valid problem in both modes", () =
 });
 
 test("every maths online question explains its answer (data/moe-why.json)", async () => {
-  const bank = json("data/banks/moe.json") as { id: string; format: string; items?: unknown[] }[], why = json("data/moe-why.json") as Record<string, string[]>;
+  const bank = json("data/banks/moe.json") as { id: string; format: string; items?: unknown[]; pairs?: unknown[] }[], why = json("data/moe-why.json") as Record<string, string[]>;
   const { MOE_TESTS } = await import("../lib/tests/moe.js");
   for (const t of bank) {
+    if (t.pairs) {
+      assert.equal(why[t.id]?.length, t.pairs.length, `${t.id}: ${why[t.id]?.length} explanations for ${t.pairs.length} pairs`);
+      for (const p of await MOE_TESTS.find((x) => x.id === t.id)!.gen(3, t.id === "moe-termumformen" ? 3 : 1, []))
+        assert.equal(p.board?.why?.length, p.board?.left.length, `${t.id}: a board without explanations`);
+      continue;
+    }
     if (!t.items) { assert.ok(!why[t.id], `${t.id} has no items to explain`); continue; }
     assert.equal(why[t.id]?.length, t.items.length, `${t.id}: ${why[t.id]?.length} explanations for ${t.items.length} items`);
     for (const [i, w] of why[t.id].entries()) assert.ok(w.trim().length > 20 && !/<script|on\w+=/i.test(w), `${t.id}[${i}]`);

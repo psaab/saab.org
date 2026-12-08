@@ -66,7 +66,7 @@ async function main() {
     const sol = plainText(p.solution ?? "").trim();
     if (!sol) out.push({ type: "solution", msg: "no solution", prompt });
     if (!p.board && repeatsAnswer(p.solution, rightAnswer(p))) noWhy++;
-    for (const s of [p.prompt, p.solution, p.hint, p.answerLabel, ...(p.steps ?? []), ...(p.choices ?? []), ...(p.fields ?? []).map((f) => f.label)]) {
+    for (const s of [p.prompt, p.solution, p.hint, p.answerLabel, ...(p.steps ?? []), ...(p.choices ?? []), ...(p.fields ?? []).map((f) => f.label), ...(p.board?.why ?? [])]) {
       if (!s) continue;
       for (const m of (p.html ? renderHtmlMath(s) : renderMath(s)).matchAll(SPAN)) {
         const key = m[1] + unesc(m[2]);

@@ -23,7 +23,7 @@ nobody has checked it against published material.
 | Lookup dictionary | `public/dict/` | 26 files, 167,906 entries | `saab/ALLWORDSNEW`: Webster's Revised Unabridged Dictionary (1913) | Public domain |
 | MathDrills, timed drills, youngsters, elementary drills | `lib/tests/drills*`, `timed.ts`, `youngsters.ts`, `elementary/` | generators | Ports of the original CGIs, or new | Own work |
 | Grade 3 track | `lib/tests/grade3/` (generators and SVG pictures) | 18 topics | Written for this rewrite. Follows the order of Math in Focus chapters; no text, numbers or pictures are copied | Own work |
-| Explanations for maths online items and a few imported templates | `data/moe-why.json`, `WHY` in `lib/tests/suites.ts` | 154 items, 1 template | Written for this site | Own work |
+| Explanations for maths online items, puzzle pairs and a few imported templates | `data/moe-why.json`, `WHY` in `lib/tests/suites.ts` | 154 items, 264 puzzle pairs, 1 template | Written for this site | Own work |
 | Canned problems | `data/canned/*.json`, `public/canned/` | 13 items, all `original` | Written in the editors | Own work (per-item `provenance`) |
 
 ## The legacy banks (Elias Saab)
@@ -92,6 +92,9 @@ for the mirror was found in the legacy tree.
 University of Vienna on its setup card and results, with a link to
 <https://www.univie.ac.at/future.media/moe/> (`credit` in `lib/tests/moe.ts`). The About page
 credits them as well.
+
+The puzzles' task lines (`TASK` in `lib/tests/moe.ts`) restate the original pages' instructions,
+including the sets of "Definitions of sets", which the extraction had lost.
 
 **To do:** confirm permission with the authors, or remove the tests.
 

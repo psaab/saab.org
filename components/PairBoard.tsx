@@ -11,7 +11,7 @@ export type Pairs = (number | null)[];
 type Sel = { side: "L" | "R"; i: number } | null;
 
 export default function PairBoard({ board, html, pairs: given, onChange, marks }: {
-  board: { left: string[]; right: string[]; match: number[] };
+  board: { left: string[]; right: string[]; match: number[]; why?: string[] }; // why: shown under each wrong row after checking
   html?: boolean;
   pairs: Pairs;
   onChange?: (p: Pairs) => void;   // absent: read-only
@@ -81,6 +81,7 @@ export default function PairBoard({ board, html, pairs: given, onChange, marks }
                 {marks && !marks[i] && <div className="partner"><span className="ok">Partner:</span> {T(board.right[board.match[i]])}</div>}
               </div>
               {marks && <span className={marks[i] ? "ok boardMark" : "bad boardMark"} aria-label={marks[i] ? "right" : "wrong"}>{marks[i] ? "✓" : "✗"}</span>}
+              {marks && !marks[i] && board.why?.[i] && <div className="pairWhy"><span className="muted">Why:</span> {T(board.why[i])}</div>}
             </div>);
         })}
       </div>

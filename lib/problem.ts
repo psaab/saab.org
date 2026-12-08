@@ -31,7 +31,7 @@ export interface Problem {
   // A match-pairs board (maths online puzzles): pair every left tile with a
   // right tile. match[i] is the index in `right` of left i's partner. Scored
   // as the fraction of pairs right; tiles whose text is identical are interchangeable.
-  board?: { left: string[]; right: string[]; match: number[] };
+  board?: { left: string[]; right: string[]; match: number[]; why?: string[] }; // why[i]: why left tile i goes with its partner
   // Place a point on a grid (components/PlotInput): right when within tol of target.
   plot?: { spec: GraphSpec; target: [number, number]; tol?: number };
   // Draw a line through two points (components/LineInput): right when slope m and intercept b match.

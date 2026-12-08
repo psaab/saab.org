@@ -70,21 +70,37 @@ function mcProblems(r: Rng, t: MoeTest & { why: string[] }, n: number): Problem[
 // One Problem = one puzzle board, like the original page: t.n tiles drawn from
 // the pool for the random-pool puzzles (no pair repeats across the boards of
 // one test), all tiles for the fixed ones. Right tiles are shuffled.
-function pairProblems(r: Rng, t: MoeTest, n: number): Problem[] {
-  const pool = t.pairs!, size = Math.min(t.n ?? pool.length, pool.length);
+// What each puzzle asks (the original pages said it above the board; mengendefs also defines its sets).
+const TASK: Record<string, string> = {
+  "moe-duv": "Match each set expression with the diagram that shades it.",
+  "moe-mengendefs": "The sets are \\(A = \\{1, 2, 3, 4, 5\\}\\), \\(B = \\{3, 4, 5, 6, 7, 8, 9\\}\\) and \\(C = \\{2, 4, 6, 10\\}\\). Match each description with the set it describes.",
+  "moe-polynome": "Match each term with what kind of polynomial it is.",
+  "moe-termumformen": "Match terms that are equal: one turns into the other by multiplying out, factoring or collecting terms.",
+  "moe-zeinsetzen": "Match terms that have the same value for \\(x = 1\\).",
+  "moe-erkennen": "Match each graph with its function term.",
+  "moe-ablerkennen": "Below each graph, place the graph of its derivative.",
+};
+const HOW = "Drag a tile onto its match, or click a tile and then its partner.";
+
+function pairProblems(r: Rng, t: MoeTest & { why: string[] }, n: number): Problem[] {
+  const pool = t.pairs!.map((p, i) => ({ ...p, i })), size = Math.min(t.n ?? pool.length, pool.length);
   const fixedSet = size === pool.length;
   const picks = fixedSet ? [] : sampleIdx(r, pool.length, n * size);
   return Array.from({ length: n }, (_, k) => {
     let board = fixedSet ? shuffle(r, pool) : picks.slice(k * size, (k + 1) * size).map((i) => pool[i]);
+    let why = board.map((p) => t.why[p.i] ?? "");
     if (t.id === "moe-termumformen") { // the original picks a fresh variable letter for every board
       const v = pick(r, VARS), sub = (h: string) => h.replaceAll("<i>x</i>", `<i>${v}</i>`);
-      board = board.map((p) => ({ l: sub(p.l), r: sub(p.r) }));
+      // In the explanations, the letter x inside \(…\) math.
+      const subTex = (h: string) => h.replace(/\\\((.*?)\\\)/g, (m) => m.replace(/(?<![a-zA-Z\\])x(?![a-zA-Z])/g, v));
+      board = board.map((p) => ({ ...p, l: sub(p.l), r: sub(p.r) }));
+      why = why.map(subTex);
     }
     const order = shuffle(r, board.map((_, i) => i)); // order[j] = pair shown as right tile j
     const match = board.map((_, i) => order.indexOf(i));
     return {
-      prompt: "Pair each tile on the left with its partner: drag a tile onto its match, or click a tile and then its partner.",
-      html: true, board: { left: board.map((p) => p.l), right: order.map((i) => board[i].r), match },
+      prompt: `${TASK[t.id] ?? "Pair each tile on the left with its partner."} ${HOW}`,
+      html: true, board: { left: board.map((p) => p.l), right: order.map((i) => board[i].r), match, ...(why.every(Boolean) ? { why } : {}) },
       solution: `The pairs:<br>${board.map((p) => `${p.l} ↔ ${p.r}`).join("<br>")}`,
     };
   });
