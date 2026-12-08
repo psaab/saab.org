@@ -17,6 +17,7 @@ import type { Problem } from "../lib/problem.js";
 
 const fsLoad = (f: string) => async () => ({ default: JSON.parse(readFileSync(f, "utf8")) });
 registerBank("moe", fsLoad("data/banks/moe.json"), true);
+registerBank("moe-why", fsLoad("data/moe-why.json"), true);
 for (const s of ["calculus", "hsm"])
   for (const f of readdirSync(`data/banks/${s}`)) registerBank(`${s}/${f.replace(/\.json$/, "")}`, fsLoad(`data/banks/${s}/${f}`), true);
 

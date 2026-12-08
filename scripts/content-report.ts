@@ -4,7 +4,9 @@
 // offers); for other tests samples of gen() over option combinations and seeds. Flags:
 //   grade     the right answer doesn't grade right
 //   mathjax   a formula MathJax can't parse
-//   solution  no solution, or one that only restates the answer
+//   solution  no solution
+// and counts per test (noWhy) the problems whose solution only restates the answer, so a wrong
+// answer is told the right one but not why (puzzle boards excepted: they mark every pair).
 //   image     a picture that isn't in public/
 //   dup       the same prompt in more than one template (within or across banks)
 //   error     a template or generator that throws
@@ -14,7 +16,7 @@ import { rightInput } from "../tests/helpers.js";
 import { TESTS } from "../lib/registry.js";
 import { CATALOG } from "../lib/catalog.js";
 import { LEVELS } from "../lib/levels.js";
-import { grade, rightAnswer } from "../lib/grade.js";
+import { grade, rightAnswer, repeatsAnswer } from "../lib/grade.js";
 import { plainText, registerBank } from "../lib/legacy.js";
 import { VOCAB_META, DMV_SOURCE } from "../lib/banks.js";
 import { renderMath, renderHtmlMath } from "../lib/mathrender.js";
@@ -26,12 +28,13 @@ for (const [id, f] of Object.entries({ "vocab-sat": "satshuffled", "vocab-toefl"
   VOCAB_META[id].load = fsLoad(`data/vocab-${f}.json`);
 DMV_SOURCE.load = fsLoad("data/dmv.json");
 for (const b of ["mathcounts", "mathcounts157", "moe"]) registerBank(b, fsLoad(`data/banks/${b}.json`), true);
+registerBank("moe-why", fsLoad("data/moe-why.json"), true);
 for (const s of ["calculus", "actuarial", "hsm", "elementary"])
   for (const f of readdirSync(`data/banks/${s}`)) registerBank(`${s}/${f.replace(/\.json$/, "")}`, fsLoad(`data/banks/${s}/${f}`), true);
 
 export interface Flag { t: string; type: "grade" | "mathjax" | "solution" | "image" | "dup" | "error"; msg: string; kind?: number; src?: number; k?: number; id?: string; bank?: string; seed?: number; opts?: number[]; i?: number; prompt?: string }
 interface KindRow { label: string; mixed: boolean; sources: number; variants: number; banks: string[] }
-interface TestRow { id: string; title: string; level?: string; group?: string; category?: string; desc?: string; kind: "suite" | "generated"; options: { label: string; choices: number }[]; counts?: number[]; timed?: number; recall?: boolean; presets?: string[]; kinds: KindRow[]; templates: number; variants: number; distinct: number; checked: number; flags: number }
+interface TestRow { id: string; title: string; level?: string; group?: string; category?: string; desc?: string; kind: "suite" | "generated"; options: { label: string; choices: number }[]; counts?: number[]; timed?: number; recall?: boolean; presets?: string[]; kinds: KindRow[]; templates: number; variants: number; distinct: number; checked: number; flags: number; noWhy?: number }
 
 const SPAN = /<span class="mj" data-display="([01])">([\s\S]*?)<\/span>/g;
 const unesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
@@ -61,6 +64,7 @@ async function main() {
     catch (e) { out.push({ type: "grade", msg: `grading throws: ${(e as Error).message}`, prompt }); }
     const sol = plainText(p.solution ?? "").trim();
     if (!sol) out.push({ type: "solution", msg: "no solution", prompt });
+    if (!p.board && repeatsAnswer(p.solution, rightAnswer(p))) noWhy++;
     for (const s of [p.prompt, p.solution, p.hint, p.answerLabel, ...(p.steps ?? []), ...(p.choices ?? []), ...(p.fields ?? []).map((f) => f.label)]) {
       if (!s) continue;
       for (const m of (p.html ? renderHtmlMath(s) : renderMath(s)).matchAll(SPAN)) {
@@ -78,13 +82,14 @@ async function main() {
     return out;
   }
 
+  let noWhy = 0;
   const rows: TestRow[] = [];
   for (const t of Object.values(TESTS)) {
     const c = cat.get(t.id), lv = levelOf.get(t.id);
     const row: TestRow = { id: t.id, title: t.title, level: lv?.level, group: lv?.group, category: c?.category, desc: c?.desc, kind: "generated",
       options: (t.options ?? []).map((g) => ({ label: g.label, choices: g.choices.length })), counts: t.counts, timed: t.timed, recall: t.recall,
       presets: t.presets?.map((q) => q.label), kinds: [], templates: 0, variants: 0, distinct: 0, checked: 0, flags: 0 };
-    const before = flags.length;
+    const before = flags.length, noWhyBefore = noWhy;
     const add = (f: Omit<Flag, "t">, loc: Partial<Flag>) => { if (flags.length - before < 300) flags.push({ t: t.id, ...loc, ...f }); };
     const insp = await t.inspect?.().catch(() => null);
     if (insp) {
@@ -129,6 +134,7 @@ async function main() {
     }
     row.distinct = seen.size;
     row.flags = flags.length - before;
+    row.noWhy = noWhy - noWhyBefore;
     rows.push(row);
     process.stderr.write(`${t.id}: ${row.checked} checked, ${row.flags} flags\n`);
   }
@@ -143,7 +149,7 @@ async function main() {
     totals: {
       tests: rows.length, catalog: CATALOG.length, suites: rows.filter((r) => r.kind === "suite").length,
       templates: rows.reduce((s, r) => s + r.templates, 0), variants: rows.reduce((s, r) => s + r.variants, 0),
-      checked: rows.reduce((s, r) => s + r.checked, 0), formulas: texSeen.size,
+      checked: rows.reduce((s, r) => s + r.checked, 0), noWhy: rows.reduce((s, r) => s + (r.noWhy ?? 0), 0), formulas: texSeen.size,
       flags: Object.fromEntries(["grade", "mathjax", "solution", "image", "dup", "error"].map((k) => [k, flags.filter((f) => f.type === k).length])),
     },
     tests: rows, flags,

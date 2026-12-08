@@ -240,7 +240,11 @@ and the problem log use instead of positions. Write and preview them at `/admin/
 `npm run content-report` (about 1½ minutes) walks every test, kind, template and stored variant
 (each answer mode) plus samples of every generator, and writes `.cache/content-report.json`
 (git-ignored): inventory counts and quality flags (right answer doesn't grade, MathJax errors,
-missing solutions or pictures, duplicate prompts within a bank, throws).
+missing solutions or pictures, duplicate prompts within a bank, throws), and per test `noWhy`: problems
+whose solution only restates the answer, so a wrong answer isn't told why (only vocabulary and DMV,
+which are fact recall, should have any). The maths online explanations are hand-written in
+`data/moe-why.json` (one per item; `npm test` checks they are all there); an imported template
+whose original solution only states the answer gets a reason via `bank(name, { why })`.
 `npm run admin` (`next dev` on 127.0.0.1) then serves:
 
 - `/admin`: every test by level and subject, with what it is made of and its flag count;

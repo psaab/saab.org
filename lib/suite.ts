@@ -29,13 +29,14 @@ export interface Source { size: number; make: (r: Rng, k: number, mode: AnswerMo
 export type AnswerMode = "original" | "mc" | "typed";
 
 /** A stored template from an imported bank. */
-export function itemSource(item: BankItem, hint?: string, bankName?: string): Source {
+export function itemSource(item: BankItem, hint?: string, bankName?: string, why?: string): Source {
   return {
     size: item.v.length, id: item.id, ...(bankName ? { bank: bankName } : {}),
     make: (r, k, mode) => {
       const v = item.v[k], typed = mode === "typed" || (mode === "original" && !!v.g);
       const p = toProblem(r, { ...item, v: [v] }, typed ? "typed" : "mc");
-      return hint ? { ...p, hint } : p;
+      const q = why ? { ...p, solution: `${why}<br>${p.solution}` } : p;
+      return hint ? { ...q, hint } : q;
     },
   };
 }
@@ -45,16 +46,18 @@ export const generator = (size: number, make: (r: Rng, k: number, mode: AnswerMo
 /** What a kind serves: resolved lazily, so a test page loads only the banks it uses. */
 export type Sources = () => Promise<Source[]>;
 
-/** Templates of an imported bank: all, chosen ids (in that order) with optional hints, or a filter. */
-export function bank(name: string, o: { ids?: (string | number)[]; hints?: Record<string, string>; filter?: (it: BankItem) => boolean } = {}): Sources {
+/** Templates of an imported bank: all, chosen ids (in that order) with optional hints, or a filter.
+ *  `why`: a reason put before a template's solution, for the few whose original solution only
+ *  states the answer (HTML with \(…\) math, written for this site). */
+export function bank(name: string, o: { ids?: (string | number)[]; hints?: Record<string, string>; why?: Record<string, string>; filter?: (it: BankItem) => boolean } = {}): Sources {
   return async () => {
     const items = await loadBank(name);
-    if (!o.ids) return items.filter((it) => !o.filter || o.filter(it)).map((it) => itemSource(it, o.hints?.[it.id], name));
+    if (!o.ids) return items.filter((it) => !o.filter || o.filter(it)).map((it) => itemSource(it, o.hints?.[it.id], name, o.why?.[it.id]));
     const byId = new Map(items.map((i) => [i.id, i]));
     return o.ids.map((raw) => {
       const id = typeof raw === "number" ? `p${raw}` : raw, it = byId.get(id);
       if (!it) throw new Error(`${name}/${id} is not in the imported bank`);
-      return itemSource(it, o.hints?.[id], name);
+      return itemSource(it, o.hints?.[id], name, o.why?.[id]);
     });
   };
 }

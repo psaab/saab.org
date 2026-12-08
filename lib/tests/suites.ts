@@ -25,7 +25,11 @@ const ELEMENTARY: [string, string][] = [
   ["modelling", "Word problems"], ["money", "Money"], ["graphs", "Graphs"],
 ];
 // Each suite is configuration for the generic framework (lib/suite.ts).
-const banks = (suite: string, kinds: [string, string][]) => kinds.map(([k, label]) => kind(label, bank(`${suite}/${k}`)));
+// Reasons for the few templates whose original solution only states the answer (bank's `why`).
+const WHY: Record<string, Record<string, string>> = {
+  "calculus/calc3part1": { p5: "A sphere is every point at distance \\(r\\) from its center \\((a, b, c)\\). By the distance formula that is \\((x - a)^2 + (y - b)^2 + (z - c)^2 = r^2\\): subtract each coordinate of the center, and square the radius." },
+};
+const banks = (suite: string, kinds: [string, string][]) => kinds.map(([k, label]) => kind(label, bank(`${suite}/${k}`, { why: WHY[`${suite}/${k}`] })));
 // Every topic mixed (interleaved practice), each problem tagged with its topic.
 // Last in the list, so older links keep their kind.
 const withMixed = (ks: Kind[]) => [...ks, mixedKind("Any kind (all topics mixed)", ks)];

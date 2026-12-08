@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Problem } from "@/lib/problem";
-import { grade, lineNudge, score, fmtScore, boardMarks, rightAnswer, givenAnswer, answered, type Given } from "@/lib/grade";
+import { grade, lineNudge, score, fmtScore, boardMarks, rightAnswer, givenAnswer, answered, repeatsAnswer, type Given } from "@/lib/grade";
 import { saveResult } from "@/lib/progress";
 import type { OptionGroup } from "@/lib/tests/types";
 import MathText from "@/components/MathText";
@@ -49,8 +49,6 @@ const ENDLESS = 200; // "Just practice": problems generated up front; the learne
 const LEVEL_GROUP = /^(level|degree)$/i;
 const total = (as: Answer[]) => as.reduce((s, a) => s + a.score, 0);
 const newSeed = () => Math.floor(Math.random() * 1e9);
-// A "solution" that only restates the answer ("Correct: 5", "Correct answer: …", "word — meaning")
-// adds nothing under "the answer is …": don't show it twice.
 // The original site's figures are small GIFs (graphs 165×120, number lines
 // 576×58 with tiny printed labels). Small figures are shown larger; wide
 // strips keep their natural size and scroll sideways on a narrow screen
@@ -80,14 +78,6 @@ function fitImages(root: HTMLElement | null, zoom?: (src: string, alt: string) =
     };
     if (img.complete) fit(); else img.addEventListener("load", fit, { once: true });
   }
-}
-const plainText = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\\[()[\]]/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
-function repeatsAnswer(solution: string, answer: string) {
-  const s = plainText(solution).replace(/[.\s]+$/, ""), a = plainText(answer).replace(/[.\s]+$/, "");
-  if (!s) return true;
-  if (!a) return false;
-  const rest = s.replace(/^(correct( answer)?|the (correct )?answer is|answer)\s*[:\-—]?\s*/, "");
-  return rest === a || (s.endsWith(a) && s.length - a.length < 40 && /[—:-]\s*$/.test(s.slice(0, s.length - a.length)));
 }
 const TIMED_BATCH = 300;
 /** What moves a skill to its next level, in words (the rules in lib/learning.ts). */

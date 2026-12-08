@@ -5,7 +5,7 @@ import assert from "node:assert";
 import { readFileSync, readdirSync } from "node:fs";
 import { mulberry32, parseAnswer, fracStr, sampleIdx } from "../lib/rng.js";
 import { isLinearFactorization, sameExpression } from "../lib/poly.js";
-import { grade, rightAnswer } from "../lib/grade.js";
+import { grade, rightAnswer, repeatsAnswer } from "../lib/grade.js";
 import { renderMath, renderHtmlMath } from "../lib/mathrender.js";
 import { vocabTest, dmvTest, VOCAB_META, DMV_SOURCE, type DmvQ } from "../lib/banks.js";
 import { toProblem, fromBank, plainText, registerBank, type BankItem } from "../lib/legacy.js";
@@ -19,6 +19,7 @@ for (const [id, f] of Object.entries({ "vocab-sat": "satshuffled", "vocab-toefl"
   VOCAB_META[id].load = fsLoad(`data/vocab-${f}.json`);
 DMV_SOURCE.load = fsLoad("data/dmv.json");
 for (const b of ["mathcounts", "mathcounts157", "moe"]) registerBank(b, fsLoad(`data/banks/${b}.json`), true);
+registerBank("moe-why", fsLoad("data/moe-why.json"), true);
 const ENGINE_BANKS = ["calculus", "actuarial", "hsm", "elementary"].flatMap((s) => readdirSync(`data/banks/${s}`).map((f) => `${s}/${f.replace(/\.json$/, "")}`));
 for (const b of ENGINE_BANKS) registerBank(b, fsLoad(`data/banks/${b}.json`), true);
 
@@ -115,6 +116,19 @@ test("legacy banks: every stored variant is a valid problem in both modes", () =
     }
     assert.equal(fromBank(mulberry32(1), items, 10, "mc").length, 10);  // repeats when the bank is smaller
   }
+});
+
+test("every maths online question explains its answer (data/moe-why.json)", async () => {
+  const bank = json("data/banks/moe.json") as { id: string; format: string; items?: unknown[] }[], why = json("data/moe-why.json") as Record<string, string[]>;
+  const { MOE_TESTS } = await import("../lib/tests/moe.js");
+  for (const t of bank) {
+    if (!t.items) { assert.ok(!why[t.id], `${t.id} has no items to explain`); continue; }
+    assert.equal(why[t.id]?.length, t.items.length, `${t.id}: ${why[t.id]?.length} explanations for ${t.items.length} items`);
+    for (const [i, w] of why[t.id].entries()) assert.ok(w.trim().length > 20 && !/<script|on\w+=/i.test(w), `${t.id}[${i}]`);
+    for (const p of await MOE_TESTS.find((x) => x.id === t.id)!.gen(1, 20, []))
+      assert.ok(!repeatsAnswer(p.solution, rightAnswer(p)), `${t.id}: the solution only restates the answer: ${p.solution}`);
+  }
+  for (const id of Object.keys(why)) assert.ok(id === "_about" || bank.some((t) => t.id === id), `moe-why: unknown test ${id}`);
 });
 
 test("bank-backed tests generate valid, deterministic problems", async () => {

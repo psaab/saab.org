@@ -16,7 +16,12 @@ interface MoeTest {
   cats?: string[]; pairs?: { l: string; r: string }[]; n?: number;
 }
 registerBank("moe", () => import("../../data/banks/moe.json"));
-const load = async (id: string) => ((await loadBank("moe")) as unknown as MoeTest[]).find((t) => t.id === id)!;
+// Why each answer is right: written for this site, one per item (data/moe-why.json).
+registerBank("moe-why", () => import("../../data/moe-why.json"));
+const load = async (id: string): Promise<MoeTest & { why: string[] }> => {
+  const [bank, why] = await Promise.all([loadBank("moe"), loadBank("moe-why")]);
+  return { ...(bank as unknown as MoeTest[]).find((t) => t.id === id)!, why: (why as unknown as Record<string, string[]>)[id] ?? [] };
+};
 
 // Static list so the home page and setup render without the data.
 const LIST: [string, string, MoeTest["format"], number][] = [
@@ -50,15 +55,15 @@ const CREDIT: TestDef["credit"] = {
 };
 const VARS = ["a", "b", "c", "h", "k", "m", "n", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z"];
 
-function mcProblems(r: Rng, t: MoeTest, n: number): Problem[] {
+function mcProblems(r: Rng, t: MoeTest & { why: string[] }, n: number): Problem[] {
   const items = t.items as { q: string; o: Opt[] }[];
   return sampleIdx(r, items.length, Math.min(n, items.length)).map((i) => {
     const it = items[i], o = shuffle(r, it.o), right = o.flatMap((x, j) => x.c ? [j] : []);
     const base = { prompt: it.q, html: true, choices: o.map((x) => x.h) };
-    const sol = right.map((j) => o[j].h).join("<br>");
+    const sol = right.map((j) => o[j].h).join("<br>"), why = t.why[i];
     return t.format === "mc-multi"
-      ? { ...base, answerIndices: right, solution: `Correct: <br>${sol}` }
-      : { ...base, answerIndex: right[0], solution: `Correct: ${sol}` };
+      ? { ...base, answerIndices: right, solution: why ?? `Correct: <br>${sol}` }
+      : { ...base, answerIndex: right[0], solution: why ?? `Correct: ${sol}` };
   });
 }
 
@@ -85,11 +90,11 @@ function pairProblems(r: Rng, t: MoeTest, n: number): Problem[] {
   });
 }
 
-function catProblems(r: Rng, t: MoeTest, n: number): Problem[] {
+function catProblems(r: Rng, t: MoeTest & { why: string[] }, n: number): Problem[] {
   const items = t.items as { h: string; c: number }[];
   return sampleIdx(r, items.length, Math.min(n, items.length)).map((i) => ({
     prompt: `Which group does this belong to?<br>${items[i].h}`, html: true, choices: t.cats!, answerIndex: items[i].c,
-    solution: `${items[i].h} — ${t.cats![items[i].c]}`,
+    solution: t.why[i] ?? `${items[i].h} — ${t.cats![items[i].c]}`,
   }));
 }
 

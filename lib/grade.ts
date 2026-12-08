@@ -146,3 +146,18 @@ export function answered(p: Problem, g: Given): boolean {
   if (p.fields) return p.fields.every((_, i) => (g.fields?.[i] ?? "").trim() !== "");
   return (g.input ?? "").trim() !== "";
 }
+
+// A "solution" that only restates the answer ("Correct: 5", "Correct answer: …", "word — meaning")
+// adds nothing under "the answer is …": the Runner doesn't show it twice, and the content report
+// flags it (nothing tells the student why).
+const plainLow = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/\\[()[\]]/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+export function repeatsAnswer(solution: string | undefined, answer: string) {
+  const s = plainLow(solution ?? "").replace(/[.\s]+$/, ""), a = plainLow(answer).replace(/[.\s]+$/, "");
+  if (!s) return true;
+  if (!a) return false;
+  const rest = s.replace(/^(correct( answer)?|the (correct )?answer is|answer)\s*[:\-—]?\s*/, "");
+  // "word — meaning": a short label (up to three words) before the answer. A longer lead-in
+  // ("The two parts make the whole: …") is the reason, so it is shown.
+  const lead = s.slice(0, s.length - a.length);
+  return rest === a || (s.endsWith(a) && /[—:-]\s*$/.test(lead) && lead.replace(/[—:-]\s*$/, "").trim().split(/\s+/).length <= 3);
+}

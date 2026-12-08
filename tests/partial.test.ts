@@ -10,6 +10,7 @@ import { makeFactorProblem } from "../lib/tests/drills/factor.js";
 import type { Problem } from "../lib/problem.js";
 
 registerBank("moe", async () => ({ default: JSON.parse(readFileSync("data/banks/moe.json", "utf8")) }), true);
+registerBank("moe-why", async () => ({ default: JSON.parse(readFileSync("data/moe-why.json", "utf8")) }), true);
 const PUZZLES = ["duv", "mengendefs", "termumformen", "zeinsetzen", "polynome", "erkennen", "ablerkennen"].map((k) => "moe-" + k);
 const POOL: Record<string, number> = { "moe-termumformen": 7, "moe-erkennen": 6, "moe-ablerkennen": 4 };
 
