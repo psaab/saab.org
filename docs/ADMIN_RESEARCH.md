@@ -25,7 +25,7 @@ it, where the build differs from the plan, and what is still open.
 
 **Still open** (none of them blocks adding problems):
 
-- **`data/PROVENANCE.md`** for the imported banks (risks table): not written yet.
+- **`data/PROVENANCE.md`** is written; its open items are credit and permission for maths online and checking MATHCOUNTS, actuarial and DMV content against published material.
 - **The 139 duplicate prompts** within imported banks are reported in `/admin/qa` but not cleaned
   up (that belongs in the importer's drop list).
 - **Content version in share links** (§2.4, item 4): deliberately not done. Canned kinds are
