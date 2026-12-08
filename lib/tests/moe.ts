@@ -42,6 +42,12 @@ const INTRO: Record<MoeTest["format"], string> = {
   "categorize": "Association: put each item in the right group.",
   "coords": "Read the coordinates of the marked point (halves allowed, e.g. 2.5).",
 };
+// The tests and their items are the work of maths online (data/PROVENANCE.md).
+export const MOE_HOME = "https://www.univie.ac.at/future.media/moe/";
+const CREDIT: TestDef["credit"] = {
+  before: "From ", link: "maths online", href: MOE_HOME,
+  after: " by Franz Embacher and Petra Oberhuemer, University of Vienna. saab.org mirrored these tests.",
+};
 const VARS = ["a", "b", "c", "h", "k", "m", "n", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z"];
 
 function mcProblems(r: Rng, t: MoeTest, n: number): Problem[] {
@@ -99,7 +105,7 @@ function coordProblems(r: Rng, n: number): Problem[] {
 export const MOE_TESTS: TestDef[] = LIST.map(([key, title, format, size]): TestDef => {
   const id = "moe-" + key;
   return {
-    id, title: `${title} — maths online`, intro: INTRO[format], recall: true, // fixed quiz items
+    id, title: `${title} — maths online`, intro: INTRO[format], credit: CREDIT, recall: true, // fixed quiz items
     // Puzzles: the count is the number of boards (several only for the random-pool ones).
     counts: format === "coords" ? [5, 10, 20] : key === "erkennen" || key === "termumformen" || key === "ablerkennen" ? [1, 2, 3, 5]
       : format === "match-pairs" ? [1] : [size],

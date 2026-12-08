@@ -112,10 +112,14 @@ export function Content({ p, text }: { p: Problem; text: string }) {
 
 /** track: record results in the learning store (review queue, skill levels) as this kind of run.
  *  shareable: offer the quiz number and links (not for review sessions, whose problems are personal). */
-export default function Runner({ id, title, gen, timed: timedProp, options, counts, intro, track, shareable = true, setupExtra, passMark, scoreNote, presets, orderChoice }: {
+function Credit({ c }: { c: NonNullable<TestDef["credit"]> }) {
+  return <>{c.before}<a href={c.href} rel="noopener">{c.link}</a>{c.after ?? ""}</>;
+}
+
+export default function Runner({ id, title, gen, timed: timedProp, options, counts, intro, track, shareable = true, setupExtra, passMark, scoreNote, presets, orderChoice, credit }: {
   id: string; title: string; gen: Gen; timed?: number; options?: OptionGroup[]; counts?: number[]; intro?: string;
   track?: RunKind; shareable?: boolean; setupExtra?: ReactNode;
-  passMark?: TestDef["passMark"]; scoreNote?: string; presets?: TestDef["presets"]; orderChoice?: boolean;
+  passMark?: TestDef["passMark"]; scoreNote?: string; credit?: TestDef["credit"]; presets?: TestDef["presets"]; orderChoice?: boolean;
 }) {
   // A timed drill can be taken with the timer off: the same problems, no clock (P1-10).
   const [timerOff, setTimerOff] = useState(false);
@@ -575,6 +579,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
       <p className="lede" style={{ marginBottom: "1.35rem" }}>
         {intro ?? "Fresh problems every time, with worked solutions and missed-problem review."}
       </p>
+      {credit && <p className="muted small credit" style={{ marginTop: "-.9rem" }}><Credit c={credit} /></p>}
       {setupExtra}
       {resume && (
         <div className="resumeCard" role="status">
@@ -854,6 +859,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
                 Accuracy {pct}% · pace {answers.length} answered.{earlier.length ? ` Your earlier runs: ${earlier.join(", ")} answered.` : " Your next runs will be compared with this one."}
               </p>}
               {scoreNote && <p className="muted small" style={{ margin: ".4rem 0 0" }}>{scoreNote}</p>}
+              {credit && <p className="muted small credit" style={{ margin: ".4rem 0 0" }}><Credit c={credit} /></p>}
             </div>
           </div>
 

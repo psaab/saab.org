@@ -46,6 +46,22 @@ export default function About() {
       </div>
 
       <div className="card">
+        <h2 style={{ marginTop: 0 }}>Other people&rsquo;s work</h2>
+        <p>
+          The 28 <strong>maths online</strong> tests (sets, numbers, terms, equations, functions, sequences,
+          derivatives and integrals) are the work of <strong>Franz Embacher</strong> and <strong>Petra
+          Oberhuemer</strong> at the University of Vienna. Their project, started in 1998, set out to build a modern
+          mathematics learning site on the web. saab.org mirrored their tests; this version keeps their questions and
+          pictures and redraws the puzzles. Visit{" "}
+          <a href="https://www.univie.ac.at/future.media/moe/" rel="noopener">maths online</a>.
+        </p>
+        <p>
+          Words in the vocabulary tests can be looked up in <em>Webster&rsquo;s Revised Unabridged Dictionary</em>{" "}
+          (1913), which is in the public domain.
+        </p>
+      </div>
+
+      <div className="card">
         <h2 style={{ marginTop: 0 }}>This version of the site</h2>
         <p>
           In 2026 the site was rebuilt as a modern web app. The problems are still his: the original templates are run

@@ -16,6 +16,9 @@ export interface TestDef {
   id: string;
   title: string;
   intro?: string;             // one or two sentences shown on the setup card
+  // Whose work the problems are, when they aren't saab.org's (data/PROVENANCE.md): shown on the
+  // setup card and the results as "<before><a href>link</a><after>".
+  credit?: { before: string; link: string; href: string; after?: string };
   timed?: number;             // seconds; unlimited problems until time runs out
   options?: OptionGroup[];    // setup choices (kind, level, operation…); gen gets the chosen indices
   counts?: number[];          // problem-count choices (default 5/10/15/20/30)

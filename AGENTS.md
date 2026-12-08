@@ -163,7 +163,8 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   (the Runner fills missing values of older links with defaults).
 - **Optional TestDef fields:** `passMark` (pass/fail tests: PASS banner, "N more to pass"),
   `presets` (named setups such as the DMV exam simulator; their counts are valid in links),
-  `scoreNote` (shown beside scores). A preset may set `kind` and `minutes` (an exam time limit).
+  `scoreNote` (shown beside scores), `credit` (whose work the problems are, on the setup card and
+  results; maths online uses it, see data/PROVENANCE.md). A preset may set `kind` and `minutes` (an exam time limit).
   `Problem.whyWrong[i]` explains wrong choice i after it is picked; `Problem.plot` asks to place a point. `?topic=<kind name or slug>` opens a suite with that kind chosen.
 - **Kind selectors are parity, not decoration.** The original suites have
   exact kind lists (calculus 13, HSM 4, actuarial 5 exams, MATHCOUNTS 9, forab 14,

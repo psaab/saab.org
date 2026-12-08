@@ -16,7 +16,7 @@ nobody has checked it against published material.
 | Suites: Elementary (forab), High School, Calculus | `data/banks/{elementary,hsm,calculus}/` | 400 + 1,805 + 1,172 templates | Elias Saab's Perl templates | Own work |
 | MATHCOUNTS-style problems | `data/banks/mathcounts*.json`, `public/banks/mathcounts/` | 551 + 157 templates, 66 pictures | Elias Saab's Perl templates (`saab/allmcp/`, `mathc_table.cgi`) | Own work; **wording not verified** (see below) |
 | Actuarial exams P, FM, MFE, MLC, C | `data/banks/actuarial/`, pictures in `public/banks/img/` | 1,628 templates | Elias Saab's Perl templates (`saab/actuarial/`) | Own work; **wording not verified** (see below) |
-| maths online (28 tests) | `data/banks/moe.json`, `public/banks/moe/` | 28 tests: 199 items + 3 random pools; 222 pictures | Mirror of *maths online*, University of Vienna (Franz Embacher, Petra Oberhuemer), at `saab/moe/moe/` | **Third party**; no licence found (see below) |
+| maths online (28 tests) | `data/banks/moe.json`, `public/banks/moe/` | 28 tests: 199 items + 3 random pools; 222 pictures | Mirror of *maths online*, University of Vienna (Franz Embacher, Petra Oberhuemer), at `saab/moe/moe/` | **Third party**, credited; no licence found (see below) |
 | California written driving test | `data/dmv.json`, `public/dmv/` | 579 questions, 32 sign pictures | `saab/TheTest`, `saab/caimages/` | Own work for the questions; **sign pictures not verified** |
 | Vocabulary: SAT, TOEFL, French, Spanish, German | `data/vocab-*.json` | 3,456 / 872 / 2,012 / 2,016 / 2,019 words | `saab/words/*.all` | Own work; **definitions not verified** |
 | Lookup dictionary | `public/dict/` | 26 files, 167,906 entries | `saab/ALLWORDSNEW`: Webster's Revised Unabridged Dictionary (1913) | Public domain |
@@ -70,10 +70,12 @@ and graphs, but the items and pictures are theirs.
 No licence or copyright notice was found in the mirrored pages, and no record of permission
 for the mirror was found in the legacy tree.
 
-**To do:**
-- credit *maths online*, its authors and the University of Vienna on the maths online tests and
-  on the About page;
-- confirm permission with the authors, or remove the tests.
+**Credit** (7 Dec 2026): every maths online test names the project, its authors and the
+University of Vienna on its setup card and results, with a link to
+<https://www.univie.ac.at/future.media/moe/> (`credit` in `lib/tests/moe.ts`). The About page
+credits them as well.
+
+**To do:** confirm permission with the authors, or remove the tests.
 
 ## Rules for new content
 
