@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+  <title>Yellow diamond sign: a road that splits around a median ahead</title>
+  <rect x="23.4" y="23.4" width="113.2" height="113.2" rx="9" transform="rotate(45 80 80)" fill="#f7d117" stroke="#111" stroke-width="4"/>
+  <rect x="29.5" y="29.5" width="101" height="101" rx="6" transform="rotate(45 80 80)" fill="none" stroke="#111" stroke-width="2.5"/>
+  <path d="M66 128 V100 Q66 92 56 86 L52 84 V44 H108 V84 L104 86 Q94 92 94 100 V128 Z" fill="#111"/>
+  <path d="M69 44 H91 V74 Q91 84 80 84 Q69 84 69 74 Z" fill="#f7d117"/>
+</svg>

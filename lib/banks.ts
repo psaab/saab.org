@@ -51,13 +51,23 @@ export function vocabTest(r: Rng, rows: Rows, n: number, lang?: string, pool: Ro
   });
 }
 
-export interface DmvQ { q: string; correct: string; wrong: string[]; image?: string }
-export const DMV_SOURCE = { load: (): Promise<{ default: unknown }> => import("../data/dmv.json") };
-export async function loadDmv(): Promise<DmvQ[]> { return (await DMV_SOURCE.load()).default as DmvQ[]; }
+export interface DmvQ { q: string; correct: string; wrong: string[]; image?: string; why?: string }
+// The questions come from the original site (data/dmv.json, imported); why each answer is right is
+// written for this site from the current California Driver Handbook (data/dmv-why.json, one per
+// question in the same order).
+export const DMV_SOURCE = {
+  load: (): Promise<{ default: unknown }> => import("../data/dmv.json"),
+  why: (): Promise<{ default: unknown }> => import("../data/dmv-why.json"),
+};
+export async function loadDmv(): Promise<DmvQ[]> {
+  const [qs, why] = await Promise.all([DMV_SOURCE.load(), DMV_SOURCE.why()]);
+  const w = (why.default as { why: (string | null)[] }).why;
+  return (qs.default as DmvQ[]).map((q, i) => (w[i] ? { ...q, why: w[i]! } : q));
+}
 export function dmvTest(r: Rng, bank: DmvQ[], n: number): Problem[] {
   return sampleIdx(r, bank.length, n).map((i) => {
     const item = bank[i];
     const all = shuffle(r, [item.correct, ...item.wrong.slice(0, 2)]); // original DMV is 3-choice (A–C)
-    return { prompt: lit(item.q), image: item.image, choices: all.map(lit), answerIndex: all.indexOf(item.correct), solution: `Correct answer: ${lit(item.correct)}` };
+    return { prompt: lit(item.q), image: item.image, choices: all.map(lit), answerIndex: all.indexOf(item.correct), solution: item.why ? lit(item.why) : `Correct answer: ${lit(item.correct)}` };
   });
 }

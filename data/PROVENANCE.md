@@ -17,7 +17,8 @@ nobody has checked it against published material.
 | MATHCOUNTS-style problems | `data/banks/mathcounts*.json`, `public/banks/mathcounts/` | 551 + 157 templates, 66 pictures | Elias Saab's Perl templates (`saab/allmcp/`, `mathc_table.cgi`) | Own work; **wording not verified** (see below) |
 | Actuarial exams P, FM, MFE, MLC, C | `data/banks/actuarial/`, pictures in `public/banks/img/` | 1,628 templates | Elias Saab's Perl templates (`saab/actuarial/`) | Own work; **wording not verified** (see below) |
 | maths online (28 tests) | `data/banks/moe.json`, `public/banks/moe/` | 28 tests: 199 items + 3 random pools; 222 pictures | Mirror of *maths online*, University of Vienna (Franz Embacher, Petra Oberhuemer), at `saab/moe/moe/` | **Third party**, credited; no licence found (see below) |
-| California written driving test | `data/dmv.json`, `public/dmv/` | 579 questions, 32 sign pictures | `saab/TheTest`, `saab/caimages/` | Own work for the questions; **sign pictures not verified** |
+| California written driving test | `data/dmv.json`, `public/dmv/` | 579 questions, 33 sign pictures | `saab/TheTest`, `saab/caimages/`; 21 questions corrected by the importer; `divided-highway.svg` drawn for this site | Own work for the questions; **sign pictures not verified** |
+| DMV explanations | `data/dmv-why.json` | 579 | Written for this site from the current California Driver Handbook (dmv.ca.gov), in our own words | Own work |
 | Vocabulary: SAT, TOEFL, French, Spanish, German | `data/vocab-*.json` | 3,456 / 872 / 2,012 / 2,016 / 2,019 words | `saab/words/*.all` | Own work; **definitions not verified** |
 | Lookup dictionary | `public/dict/` | 26 files, 167,906 entries | `saab/ALLWORDSNEW`: Webster's Revised Unabridged Dictionary (1913) | Public domain |
 | MathDrills, timed drills, youngsters, elementary drills | `lib/tests/drills*`, `timed.ts`, `youngsters.ts`, `elementary/` | generators | Ports of the original CGIs, or new | Own work |
@@ -52,10 +53,26 @@ The importers change only presentation:
   site does **not** serve them. The "Copyright (C) 2002-2003 Craig Peacock" lines in
   `saab/actuarial/*/p.p` belong to a helper script, not to problem content, and nothing from it
   is shipped.
-- **DMV.** Questions follow the California Driver Handbook. The 32 sign pictures in
+- **DMV.** Questions follow the California Driver Handbook. The 32 original sign pictures in
   `public/dmv/` come from `saab/caimages/`; whether they were drawn for the site or taken from
-  the handbook is not known. The test points to dmv.ca.gov for the real rules but does not say it
-  is unofficial; it should.
+  the handbook is not known. The test now says it is not the DMV's own test.
+
+  On 8 Dec 2026 every question was checked against the current handbook (dmv.ca.gov) while
+  writing its explanation. `DMV_FIXES` in `scripts/import-data.py` corrects 21 questions without
+  changing the bank's size or order:
+  - 11 marked answers were wrong or inverted (shoulder driving, half a lane for motorcycles,
+    open containers, turnouts, merging, speed limits, high beams, missed exits);
+  - figures that changed: the SR 1 threshold (now more than \$1,000), the three-second rule,
+    the 300-foot rule behind emergency vehicles, stopping distance at 55 mph, first-DUI penalties,
+    and lane splitting (legal since 2016);
+  - garbled or cut-off text, a pavement-marking question with no picture, and a sign question
+    that showed DO NOT PASS for "divided highway" (now `public/dmv/divided-highway.svg`).
+
+  Still worth a human check: figures that are not in the current handbook but were left because
+  they are reasonable (a 10–12 second gap to pass at 55 mph, 4-second merge gap, 5–6 seconds on
+  wet roads, "first 10 to 15 minutes" of rain, one drink per hour, 0.02 BAC doubles crash risk),
+  "no one has the right-of-way", and the failure-to-appear suspension, which a 2022 law (AB 2746)
+  may end in 2027.
 - **Vocabulary definitions.** The source of the SAT and TOEFL word lists and their definitions
   is not recorded.
 

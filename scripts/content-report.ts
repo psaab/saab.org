@@ -27,6 +27,7 @@ const fsLoad = (f: string) => async () => ({ default: json(f) });
 for (const [id, f] of Object.entries({ "vocab-sat": "satshuffled", "vocab-toefl": "tofelshuffled", "vocab-french": "french", "vocab-spanish": "spanish", "vocab-german": "german" }))
   VOCAB_META[id].load = fsLoad(`data/vocab-${f}.json`);
 DMV_SOURCE.load = fsLoad("data/dmv.json");
+DMV_SOURCE.why = fsLoad("data/dmv-why.json");
 for (const b of ["mathcounts", "mathcounts157", "moe"]) registerBank(b, fsLoad(`data/banks/${b}.json`), true);
 registerBank("moe-why", fsLoad("data/moe-why.json"), true);
 for (const s of ["calculus", "actuarial", "hsm", "elementary"])

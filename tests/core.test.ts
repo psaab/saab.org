@@ -18,6 +18,7 @@ const fsLoad = (f: string) => async () => ({ default: json(f) });
 for (const [id, f] of Object.entries({ "vocab-sat": "satshuffled", "vocab-toefl": "tofelshuffled", "vocab-french": "french", "vocab-spanish": "spanish", "vocab-german": "german" }))
   VOCAB_META[id].load = fsLoad(`data/vocab-${f}.json`);
 DMV_SOURCE.load = fsLoad("data/dmv.json");
+DMV_SOURCE.why = fsLoad("data/dmv-why.json");
 for (const b of ["mathcounts", "mathcounts157", "moe"]) registerBank(b, fsLoad(`data/banks/${b}.json`), true);
 registerBank("moe-why", fsLoad("data/moe-why.json"), true);
 const ENGINE_BANKS = ["calculus", "actuarial", "hsm", "elementary"].flatMap((s) => readdirSync(`data/banks/${s}`).map((f) => `${s}/${f.replace(/\.json$/, "")}`));
@@ -129,6 +130,14 @@ test("every maths online question explains its answer (data/moe-why.json)", asyn
       assert.ok(!repeatsAnswer(p.solution, rightAnswer(p)), `${t.id}: the solution only restates the answer: ${p.solution}`);
   }
   for (const id of Object.keys(why)) assert.ok(id === "_about" || bank.some((t) => t.id === id), `moe-why: unknown test ${id}`);
+});
+
+test("every DMV question explains its answer (data/dmv-why.json)", async () => {
+  const bank = json("data/dmv.json") as DmvQ[], why = (json("data/dmv-why.json") as { why: string[] }).why;
+  assert.equal(why.length, bank.length, "one explanation per question, in the same order");
+  for (const [i, w] of why.entries()) assert.ok(w.trim().length > 30 && !/[<$]/.test(w), `dmv-why[${i}]`);
+  const { loadDmv } = await import("../lib/banks.js");
+  for (const p of dmvTest(mulberry32(7), await loadDmv(), 40)) assert.ok(!repeatsAnswer(p.solution, rightAnswer(p)), p.solution);
 });
 
 test("bank-backed tests generate valid, deterministic problems", async () => {

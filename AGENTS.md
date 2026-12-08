@@ -102,7 +102,8 @@ npx tsc --noEmit       # typecheck — must be clean
 npm run build          # production build — must pass
 npm run start -- -p 3100
 python3 scripts/import-banks.py [bank]   # regenerate data/banks from ./saab (bank: calculus, hsm, …)
-python3 scripts/import-data.py           # regenerate vocabulary, DMV, dictionary
+python3 scripts/import-data.py [vocab|dmv|dict]  # regenerate vocabulary, DMV, dictionary (DMV corrections: DMV_FIXES;
+                                         # explanations: data/dmv-why.json, one per question, same order)
                                          # (needs wfrench/wspanish/wngerman word lists: DICT_DIR)
 ```
 

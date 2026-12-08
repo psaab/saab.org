@@ -22,6 +22,7 @@ for (const s of ["calculus", "hsm"])
   for (const f of readdirSync(`data/banks/${s}`)) registerBank(`${s}/${f.replace(/\.json$/, "")}`, fsLoad(`data/banks/${s}/${f}`), true);
 
 DMV_SOURCE.load = fsLoad("data/dmv.json");
+DMV_SOURCE.why = fsLoad("data/dmv-why.json");
 
 const T0 = new Date(2026, 0, 5, 10).getTime();
 let n = 0;
