@@ -50,6 +50,9 @@ components/
                   Fira (sans-serif) math font; wide formulas line-break to fit; inline \frac is
                   set full size inside [data-bigfrac] (answer choices, prompts)
   PairBoard       maths-online puzzle board (drag or click-to-pair, scored per pair)
+  Scratchpad      drawing pad beside the problem (finger, Apple Pencil with pressure and palm
+                  rejection, mouse); one stroke at a time, only new segments drawn; the drawing is
+                  kept per problem (closing the pad or rotating the tablet keeps it)
   special/        CustomVocab (in-browser upload, dictionary lookup), TableQuiz (fill-in tables),
                   CustomSet (your own problem set: a spreadsheet in the canned CSV format, read in the
                   browser, never recorded; share links carry the set in the #fragment, lib/customset.ts)
@@ -190,6 +193,15 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   cookie server-side; ThemeToggle writes it. Do not go back to a
   localStorage-only theme (React hydration strips script-set attributes
   from `<html>`; that bug is already fixed — keep it fixed).
+
+## Tablets (iPad)
+
+The site is checked at iPad sizes in both orientations (744×1133 mini to 1366×1024 Pro), with
+touch emulation: the scratchpad stays beside the problem down to 741px (only phones stack it),
+fills the screen height, and its toolbar fits one row; the exam bar never wraps. Hover styles are
+all inside `@media (hover:hover)` (on a tablet they would stick after a tap); on touch screens
+every text field is at least 16px (Safari zooms the page into smaller ones) and the cross-out
+buttons are 44px. Chrome emulation can't run Safari: keep these rules when adding styles.
 
 ## Math speech (MathJax 4 + speech rule engine)
 

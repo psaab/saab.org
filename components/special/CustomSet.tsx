@@ -94,7 +94,7 @@ export default function CustomSet() {
         </label>
         <details>
           <summary>Or paste rows copied from a spreadsheet</summary>
-          <textarea rows={6} value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Pasted rows" placeholder={"id\tprompt\tanswer\tsolution\nq1\tWhat is $6 \\times 7$?\t42\t$6 \\times 7 = 42$."} style={{ width: "100%", fontFamily: "ui-monospace, monospace", fontSize: ".85rem" }} />
+          <textarea rows={6} value={paste} onChange={(e) => setPaste(e.target.value)} className="pasteRows" aria-label="Pasted rows" placeholder={"id\tprompt\tanswer\tsolution\nq1\tWhat is $6 \\times 7$?\t42\t$6 \\times 7 = 42$."} style={{ width: "100%", fontFamily: "ui-monospace, monospace" }} />
           <button type="button" className="primary" disabled={!paste.trim()} onClick={() => use(paste)}>Use these problems</button>
         </details>
         {err && <p role="alert" className="warn">{err}</p>}

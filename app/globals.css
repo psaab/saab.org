@@ -100,7 +100,7 @@ body[data-exam="focus"] header.site,
 body[data-exam="focus"] footer.site{display:none}
 
 a{color:var(--primary);text-decoration-thickness:1px;text-underline-offset:3px}
-a:hover{color:var(--primary-hover)}
+@media (hover:hover){a:hover{color:var(--primary-hover)}}
 :focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:6px}
 
 /* ---- Site Header & Footer ---- */
@@ -122,7 +122,7 @@ header.site{
   font-size:1.06rem;font-weight:800;color:var(--ink);
   text-decoration:none;letter-spacing:-.025em;flex-shrink:0;
 }
-.brand:hover{color:var(--ink)}
+@media (hover:hover){.brand:hover{color:var(--ink)}}
 .brandMark{
   width:28px;height:28px;border-radius:8px;
   background:var(--primary-solid);color:#fff;
@@ -135,7 +135,7 @@ header.site{
   font-weight:600;font-size:.89rem;padding:.38rem .72rem;
   border-radius:8px;transition:color .14s ease,background .14s ease;
 }
-.siteNav a:hover{color:var(--ink);background:var(--surface2)}
+@media (hover:hover){.siteNav a:hover{color:var(--ink);background:var(--surface2)}}
 .siteNav a.active{color:var(--primary);background:var(--primary-soft)}
 .headerRight{display:flex;align-items:center;flex-shrink:0}
 
@@ -148,7 +148,7 @@ header.site{
   box-shadow:var(--shadow-xs);
   transition:border-color .14s ease,background .14s ease,color .14s ease;
 }
-.themeBtn:hover{color:var(--ink);border-color:var(--line-strong);background:var(--surface2)}
+@media (hover:hover){.themeBtn:hover{color:var(--ink);border-color:var(--line-strong);background:var(--surface2)}}
 
 footer.site{
   margin-top:4.5rem;
@@ -163,7 +163,7 @@ footer.site{
 }
 .footerLinks{display:flex;gap:1.2rem;flex-wrap:wrap}
 .footerLinks a{color:var(--muted);text-decoration:none;font-weight:500}
-.footerLinks a:hover{color:var(--ink)}
+@media (hover:hover){.footerLinks a:hover{color:var(--ink)}}
 
 /* ---- Page Container & Typography ---- */
 .wrap{max-width:1020px;margin:0 auto;padding:2.25rem clamp(1rem,3vw,1.75rem) 4rem}
@@ -182,7 +182,7 @@ h3{font-size:.9rem;font-weight:700;color:var(--ink);margin:0 0 .35rem}
   text-decoration:none;margin-bottom:1.15rem;
   transition:color .12s ease;
 }
-.crumb:hover{color:var(--primary)}
+@media (hover:hover){.crumb:hover{color:var(--primary)}}
 
 /* ---- Controls & Form Inputs ---- */
 button,.btn{
@@ -196,28 +196,28 @@ button,.btn{
   box-shadow:var(--shadow-xs);
   transition:background .14s ease,border-color .14s ease,color .14s ease,transform .08s ease,box-shadow .14s ease;
 }
-button:hover:not(:disabled),.btn:hover{
+@media (hover:hover){button:hover:not(:disabled),.btn:hover{
   background:var(--surface2);border-color:var(--line-strong);color:var(--ink);
-}
+}}
 button:active:not(:disabled),.btn:active{transform:translateY(1px)}
 button.primary,.btn.primary{
   background:var(--primary-solid);border-color:var(--primary-solid);color:#fff;
   box-shadow:0 1px 2px color-mix(in srgb,var(--primary-solid) 30%,transparent),inset 0 1px 0 rgba(255,255,255,.15);
 }
-button.primary:hover:not(:disabled),.btn.primary:hover{
+@media (hover:hover){button.primary:hover:not(:disabled),.btn.primary:hover{
   background:var(--primary-solid-hover);border-color:var(--primary-solid-hover);color:#fff;
-}
+}}
 button.ghost{
   background:transparent;border-color:transparent;color:var(--muted);box-shadow:none;
 }
-button.ghost:hover:not(:disabled){background:var(--surface2);color:var(--ink)}
+@media (hover:hover){button.ghost:hover:not(:disabled){background:var(--surface2);color:var(--ink)}}
 button.danger{color:var(--bad);border-color:var(--bad-border);background:transparent;box-shadow:none}
-button.danger:hover:not(:disabled){background:var(--bad-bg)}
+@media (hover:hover){button.danger:hover:not(:disabled){background:var(--bad-bg)}}
 button.link{
   border:none;background:none;color:var(--muted);padding:0;box-shadow:none;
   text-decoration:underline;text-underline-offset:3px;font-weight:600;display:inline;
 }
-button.link:hover{background:none;color:var(--primary);transform:none}
+@media (hover:hover){button.link:hover{background:none;color:var(--primary);transform:none}}
 button:disabled{opacity:.45;cursor:not-allowed;transform:none}
 
 input,select{
@@ -250,7 +250,7 @@ select{
   border-radius:8px;border-color:var(--line);
   background:var(--surface);color:var(--ink-soft);box-shadow:none;
 }
-.segmented button:hover{background:var(--surface2);color:var(--ink);border-color:var(--line-strong)}
+@media (hover:hover){.segmented button:hover{background:var(--surface2);color:var(--ink);border-color:var(--line-strong)}}
 .segmented button[aria-pressed="true"]{
   background:var(--primary-solid);color:#fff;border-color:var(--primary-solid);
   box-shadow:0 1px 3px color-mix(in srgb,var(--primary-solid) 30%,transparent);
@@ -303,7 +303,7 @@ select{
   position:absolute;right:.45rem;top:50%;transform:translateY(-50%);
   border:none;background:transparent;color:var(--muted);padding:.22rem .48rem;font-size:.82rem;box-shadow:none;
 }
-.homeClear:hover{background:var(--surface2);color:var(--ink)}
+@media (hover:hover){.homeClear:hover{background:var(--surface2);color:var(--ink)}}
 
 /* Clean horizontal category underline tabs */
 .catTabs{
@@ -318,7 +318,7 @@ select{
   padding:.62rem .66rem;font-size:.86rem;font-weight:600;white-space:nowrap;
   margin-bottom:-1px;transition:color .14s ease,border-color .14s ease;
 }
-.catTabs button:hover{background:transparent;color:var(--ink);transform:none}
+@media (hover:hover){.catTabs button:hover{background:transparent;color:var(--ink);transform:none}}
 .catTabs button[aria-pressed="true"]{
   color:var(--primary);font-weight:700;border-bottom-color:var(--primary);background:transparent;
 }
@@ -341,7 +341,7 @@ select{
   font-weight:600;box-shadow:var(--shadow-xs);
   transition:border-color .14s ease,transform .12s ease;
 }
-.recentChip:hover{border-color:var(--primary-border);color:var(--primary);transform:translateY(-1px)}
+@media (hover:hover){.recentChip:hover{border-color:var(--primary-border);color:var(--primary);transform:translateY(-1px)}}
 .recentChip em{font-style:normal;font-weight:700;font-size:.79rem;font-variant-numeric:tabular-nums}
 .recentChip em.good{color:var(--good)}
 .recentChip em.amber{color:var(--amber)}
@@ -384,13 +384,13 @@ select{
   box-shadow:var(--shadow-xs);
   transition:border-color .16s ease,box-shadow .16s ease,transform .14s ease;
 }
-.dir a:hover{
+@media (hover:hover){.dir a:hover{
   border-color:var(--primary-border);
   box-shadow:var(--shadow-sm);
   transform:translateY(-1px);
   color:var(--ink);
-}
-.dir a:hover strong{color:var(--primary)}
+}}
+@media (hover:hover){.dir a:hover strong{color:var(--primary)}}
 .dirTop{display:flex;justify-content:space-between;align-items:center;gap:.65rem}
 .dir strong{font-weight:680;font-size:.96rem;line-height:1.35;color:var(--ink);transition:color .14s ease}
 .dirRight{display:inline-flex;align-items:center;gap:.45rem;flex-shrink:0}
@@ -398,7 +398,7 @@ select{
   color:var(--muted);opacity:.45;font-size:.9rem;
   transition:transform .16s ease,opacity .16s ease,color .16s ease;
 }
-.dir a:hover .dirArrow{transform:translateX(3px);opacity:1;color:var(--primary)}
+@media (hover:hover){.dir a:hover .dirArrow{transform:translateX(3px);opacity:1;color:var(--primary)}}
 .dir p{
   margin:0;color:var(--muted);font-size:.84rem;line-height:1.48;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
@@ -454,7 +454,7 @@ select{
   font-size:.86rem;font-weight:650;color:var(--muted);text-decoration:none;
   padding:.32rem .6rem;border-radius:7px;transition:background .12s ease,color .12s ease;
 }
-.examExit:hover{background:var(--surface2);color:var(--ink)}
+@media (hover:hover){.examExit:hover{background:var(--surface2);color:var(--ink)}}
 .runTitle{
   font-weight:700;font-size:.92rem;color:var(--ink);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
@@ -472,7 +472,7 @@ select{
   transition:width .28s cubic-bezier(.22,1,.36,1);
 }
 .examBarRight{
-  display:flex;align-items:center;justify-content:flex-end;gap:.55rem;flex-shrink:0;
+  display:flex;align-items:center;justify-content:flex-end;gap:.55rem;flex-shrink:0;white-space:nowrap;
   font-variant-numeric:tabular-nums;font-size:.85rem;
 }
 .scorePill{
@@ -491,7 +491,7 @@ select{
   border-radius:8px;border-color:var(--line);background:var(--surface);
   color:var(--ink-soft);box-shadow:none;
 }
-.toolBtn:hover:not(:disabled){border-color:var(--line-strong);color:var(--ink)}
+@media (hover:hover){.toolBtn:hover:not(:disabled){border-color:var(--line-strong);color:var(--ink)}}
 .toolBtn[aria-pressed="true"]{
   background:var(--primary-soft);border-color:var(--primary-border);color:var(--primary);
 }
@@ -539,9 +539,9 @@ select{
   background:var(--surface);color:var(--ink);box-shadow:var(--shadow-xs);
   transition:border-color .14s ease,background .14s ease,box-shadow .14s ease,opacity .16s ease,transform .08s ease;
 }
-.choice:hover:not(:disabled){
+@media (hover:hover){.choice:hover:not(:disabled){
   border-color:var(--primary-border);background:color-mix(in srgb,var(--primary-soft) 45%,var(--surface));
-}
+}}
 .choice.picked{
   border-color:var(--primary);background:var(--primary-soft);
   box-shadow:0 0 0 1px var(--primary);
@@ -560,7 +560,7 @@ select{
   background:var(--surface2);border:1px solid var(--line);
   transition:background .14s ease,color .14s ease,border-color .14s ease;
 }
-.choice:hover:not(:disabled) .letter{border-color:var(--primary-border);color:var(--primary)}
+@media (hover:hover){.choice:hover:not(:disabled) .letter{border-color:var(--primary-border);color:var(--primary)}}
 .choice.picked .letter{background:var(--primary-solid);border-color:var(--primary-solid);color:#fff}
 .choice.right .letter{background:var(--good);border-color:var(--good);color:#fff}
 .choice.wrong .letter{background:var(--bad);border-color:var(--bad);color:#fff}
@@ -574,15 +574,16 @@ select{
   box-shadow:none;opacity:.35;font-size:.82rem;
   transition:opacity .14s ease,background .14s ease,color .14s ease,border-color .14s ease;
 }
-.choiceWrap:hover .elimBtn,.elimBtn:focus-visible,.elimBtn[aria-pressed="true"]{opacity:1}
-.elimBtn:hover{background:var(--surface2);color:var(--ink);border-color:var(--line)}
+.elimBtn:focus-visible,.elimBtn[aria-pressed="true"]{opacity:1}
+@media (hover:hover){.choiceWrap:hover .elimBtn{opacity:1}}
+@media (hover:hover){.elimBtn:hover{background:var(--surface2);color:var(--ink);border-color:var(--line)}}
 .elimBtn[aria-pressed="true"]{
   background:var(--surface2);border-color:var(--line-strong);color:var(--ink);
 }
 
 /* Digital Scratchpad (Khan Academy / Eduphoria inspired) */
 .scratchCard{
-  position:sticky;top:4.5rem;
+  position:sticky;top:4.75rem;
   background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
   box-shadow:var(--shadow-sm);overflow:hidden;
   display:flex;flex-direction:column;
@@ -598,21 +599,28 @@ select{
   border-radius:6px;border-color:transparent;background:transparent;
   color:var(--muted);box-shadow:none;
 }
-.scratchTools button:hover:not(:disabled){background:var(--surface);color:var(--ink)}
+@media (hover:hover){.scratchTools button:hover:not(:disabled){background:var(--surface);color:var(--ink)}}
 .scratchTools button[aria-pressed="true"]{
   background:var(--surface);border-color:var(--line-strong);color:var(--primary);
 }
 .scratchStage{
-  position:relative;width:100%;height:380px;
-  background:var(--surface);touch-action:none;cursor:crosshair;
+  /* As tall as the screen allows beside the problem (the card is sticky under the exam bar). */
+  position:relative;width:100%;height:clamp(300px,calc(100vh - 12.5rem),900px);height:clamp(300px,calc(100dvh - 12.5rem),900px);
+  background:var(--surface);touch-action:none;cursor:crosshair;overscroll-behavior:contain;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
 }
+.scratchStage.erasing{cursor:cell}
 .scratchStage.hasGrid{
   background-image:
     linear-gradient(to right,color-mix(in srgb,var(--line) 75%,transparent) 1px,transparent 1px),
     linear-gradient(to bottom,color-mix(in srgb,var(--line) 75%,transparent) 1px,transparent 1px);
   background-size:24px 24px;
 }
-.scratchStage canvas{display:block;width:100%;height:100%}
+.scratchStage canvas{display:block;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (pointer:coarse){
+  .scratchTools{gap:.2rem}
+  .scratchTools button{min-height:40px;min-width:44px;padding:.3rem .55rem;font-size:.82rem}
+}
 .scratchFoot{
   padding:.42rem .8rem;border-top:1px solid var(--line);
   font-size:.75rem;color:var(--muted);display:flex;justify-content:space-between;
@@ -635,7 +643,7 @@ select{
 .hintBox>summary::-webkit-details-marker{display:none}
 .hintBox>summary::before{content:"▸";font-size:.82rem}
 .hintBox[open]>summary::before{content:"▾"}
-.hintBox>summary:hover{color:var(--primary)}
+@media (hover:hover){.hintBox>summary:hover{color:var(--primary)}}
 .hintBox>p{
   margin:.5rem 0 0;padding:.7rem .9rem;
   border-left:3px solid var(--amber);background:var(--amber-bg);
@@ -716,11 +724,11 @@ thead th{
   font-weight:700;background:transparent;
 }
 tbody tr:last-child td{border-bottom:none}
-tbody tr:hover{background:var(--surface2)}
+@media (hover:hover){tbody tr:hover{background:var(--surface2)}}
 table.wide{width:100%}
 table.wide td:first-child,table.wide th:first-child{text-align:left}
 table.wide a{font-weight:650;text-decoration:none}
-table.wide a:hover{text-decoration:underline}
+@media (hover:hover){table.wide a:hover{text-decoration:underline}}
 
 /* ---- MathJax & Imported HTML ---- */
 .mj:not([data-done]){visibility:hidden}
@@ -747,7 +755,7 @@ table.bordered td,table.bordered th{border:1px solid var(--line)}
   border:1.5px dashed var(--line-strong);border-radius:var(--radius);
   background:var(--bg);cursor:pointer;transition:border-color .14s ease,background .14s ease;
 }
-.fileDrop:hover{border-color:var(--primary);background:var(--primary-soft)}
+@media (hover:hover){.fileDrop:hover{border-color:var(--primary);background:var(--primary-soft)}}
 .fileDrop input[type="file"]{margin:.5rem auto 0;max-width:340px;border:none;background:transparent;padding:0;box-shadow:none}
 
 .tqScroll{overflow-x:auto;margin:.5rem 0}
@@ -812,7 +820,7 @@ table.amTable{width:100%;font-variant-numeric:tabular-nums}
 }
 button.ptile{cursor:grab}
 button.ptile:active{cursor:grabbing}
-button.ptile:hover{border-color:var(--primary)}
+@media (hover:hover){button.ptile:hover{border-color:var(--primary)}}
 .ptile.sel{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
 .ptile.paired,.ptile.placed{border-color:var(--primary)}
 .ptile.placed.right{border-color:var(--good)}
@@ -830,10 +838,32 @@ button.ptile.empty{cursor:pointer}
 .missed .board{margin-top:.45rem}
 
 /* ---- Responsive ---- */
-@media (max-width:980px){
+/* Tablets: the bar's sides take what they need and the title gives way (no "0 / right"). */
+@media (max-width:1100px) and (min-width:741px){
+  .examBarInner{grid-template-columns:minmax(0,1fr) auto auto}
+  .examBarCenter .examBarProgress{width:clamp(60px,10vw,140px)}
+}
+/* The scratchpad stays beside the problem down to tablet portrait (iPad mini is 744px wide), so
+   you never scroll away from the question to write; only phones stack it underneath. */
+@media (max-width:1100px){
+  .examWorkspace.withScratch{grid-template-columns:minmax(0,1fr) minmax(270px,.85fr);gap:1rem;padding-left:1rem;padding-right:1rem}
+  /* A narrow pad: the toolbar gets the whole head (the card is labelled for screen readers). */
+  .scratchTitle,.scratchFoot .scratchHow{display:none}
+  .scratchHead{padding:.45rem .5rem}
+  .scratchTools{flex:1;justify-content:space-between;flex-wrap:nowrap;gap:.1rem}
+  .scratchTools button{padding-left:.4rem;padding-right:.4rem;min-width:40px}
+  .scratchFoot{justify-content:center}
+}
+/* Tablet portrait: the problem keeps most of the width (puzzle boards, graphs to plot). */
+@media (max-width:900px){
+  .examWorkspace.withScratch{grid-template-columns:minmax(0,1fr) minmax(250px,.68fr)}
+  .scratchTools{gap:0}
+  .scratchTools button{min-width:0;padding-left:.3rem;padding-right:.3rem;font-size:.78rem}
+}
+@media (max-width:740px){
   .examWorkspace.withScratch{grid-template-columns:1fr;max-width:780px}
   .scratchCard{position:static}
-  .scratchStage{height:280px}
+  .scratchStage{height:min(320px,55vh)}
 }
 @media (max-width:740px){
   .dir{grid-template-columns:1fr}
@@ -943,7 +973,7 @@ button.levelTile{
   padding:.85rem .9rem;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);
   box-shadow:var(--shadow-xs);color:var(--ink);font-weight:400;white-space:normal;height:100%;
 }
-button.levelTile:hover:not(:disabled){border-color:var(--primary-border);background:var(--surface);transform:none}
+@media (hover:hover){button.levelTile:hover:not(:disabled){border-color:var(--primary-border);background:var(--surface);transform:none}}
 button.levelTile strong{font-size:.98rem;font-weight:700;letter-spacing:-.01em}
 .levelTileBlurb{font-size:.79rem;line-height:1.35;color:var(--muted);flex:1}
 .levelTileCount{font-size:.75rem;font-weight:650;color:var(--muted)}
@@ -956,21 +986,21 @@ button.levelTile[aria-pressed="true"] strong,button.levelTile[aria-pressed="true
   border-top:1px solid var(--line)}
 .testList li{border-bottom:1px solid var(--line);min-width:0}
 a.testRow{display:flex;align-items:center;gap:.75rem;padding:.62rem .35rem;text-decoration:none;color:var(--ink);border-radius:8px}
-a.testRow:hover{background:var(--surface)}
-a.testRow:hover strong{color:var(--primary)}
+@media (hover:hover){a.testRow:hover{background:var(--surface)}}
+@media (hover:hover){a.testRow:hover strong{color:var(--primary)}}
 .testRowMain{display:flex;flex-direction:column;min-width:0;flex:1}
 .testRowMain strong{font-weight:620;font-size:.95rem;line-height:1.3}
 .testRowDesc{font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.1rem}
 .testRowMeta{flex-shrink:0;display:flex;align-items:center}
 .testRowMeta .scoreMark{font-size:.75rem;font-weight:650;color:var(--muted);background:var(--surface2);border-radius:999px;padding:.08rem .45rem}
 .testRowArrow{color:var(--muted);opacity:.5;flex-shrink:0;transition:transform .14s ease}
-a.testRow:hover .testRowArrow{opacity:1;color:var(--primary);transform:translateX(2px)}
+@media (hover:hover){a.testRow:hover .testRowArrow{opacity:1;color:var(--primary);transform:translateX(2px)}}
 .homeTools{margin-top:2.4rem;padding-top:1.2rem;border-top:1px solid var(--line)}
 .homeTools h2{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 .6rem}
 .toolLinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
 .toolLinks a{display:flex;flex-direction:column;gap:.15rem;padding:.7rem .85rem;border:1px solid var(--line);border-radius:var(--radius-sm);
   text-decoration:none;color:var(--ink);background:var(--surface)}
-.toolLinks a:hover{border-color:var(--primary-border)}
+@media (hover:hover){.toolLinks a:hover{border-color:var(--primary-border)}}
 .toolLinks strong{font-size:.9rem;font-weight:650}
 .toolLinks span{font-size:.79rem;color:var(--muted)}
 @media (max-width:900px){
@@ -1228,3 +1258,18 @@ button.presetCard span{font-size:.85rem;color:var(--ink-soft)}
 .fnKey i.fnYours{border-top:3px dashed var(--bad)}
 .fnSame{margin:.6rem 0 0;font-size:.95rem}
 .lineInput svg,.plotInput svg{-webkit-user-select:none;user-select:none}
+
+textarea.pasteRows{font-size:.85rem}
+
+/* iPad and iPhone Safari zoom the whole page into a text field whose font is under 16px when it
+   is tapped. On touch screens every field is at least 16px (larger sizes set by a class win). */
+@media (pointer:coarse){
+  input,select,textarea{font-size:16px}
+  .homeSearch input,textarea.pasteRows{font-size:16px}
+}
+/* Touch screens have no hover: the cross-out buttons are always visible and full-size targets,
+   and buttons and links show their own pressed state instead of the grey tap flash. */
+@media (pointer:coarse){
+  .elimBtn{opacity:.6;width:44px;height:44px}
+  button,a,.choice,.ptile{-webkit-tap-highlight-color:transparent}
+}
