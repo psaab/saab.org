@@ -29,24 +29,26 @@ ENCODING = {"satshuffled": "cp1252", "tofelshuffled": "cp1252"}
 
 # Corrections to the lists (typos, wrong words, missing accents and genders, wrong translations),
 # keyed by the row as imported (after accents are restored): scripts/vocab-fixes.json, per list
-# [{word, def, new_word?, new_def?}]. Rows are only changed, never dropped, so each list keeps its
-# order and size (share links, review and data/vocab-why-*.json depend on both).
+# [{word, def, new_word?, new_def?}]. A corrected row that repeats an earlier one is dropped (the
+# later copy). data/vocab-why-*.json follows the imported rows, one per row: keep it in step.
 VOCAB_FIXES = json.load(open(os.path.join(os.path.dirname(__file__), "vocab-fixes.json"), encoding="utf-8"))
 
 def words(name, restore=None):
-    rows, seen, changed = [], set(), 0
+    rows, raw, seen, changed = [], set(), set(), 0
     fixes = {(f["word"], f["def"]): f for f in VOCAB_FIXES.get(name, [])}
     with open(os.path.join(SRC, "words", name + ".all"), encoding=ENCODING.get(name, "utf-8"), errors="strict") as f:
         for line in f:
             if "\t" not in line: continue
             w, d = line.rstrip("\r\n").split("\t", 1)
             w, d = w.strip(), d.strip()
-            if not (w and d) or (w, d) in seen: continue  # drop blanks and exact duplicate rows
-            seen.add((w, d))
+            if not (w and d) or (w, d) in raw: continue  # drop blanks and exact duplicate lines
+            raw.add((w, d))
             if restore:
                 d2 = restore(d, w); changed += d2 != d; d = d2
             fix = fixes.pop((w, d), None)
             if fix: w, d = fix.get("new_word", w), fix.get("new_def", d)
+            if (w, d) in seen: continue  # drop exact duplicate rows (some only after accents and corrections)
+            seen.add((w, d))
             rows.append([w, d])
     if fixes: sys.exit(f"vocab-{name}: corrections that matched no row: {list(fixes)[:5]}")
     with open(os.path.join(OUT, f"vocab-{name}.json"), "w", encoding="utf-8") as f:

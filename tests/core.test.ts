@@ -151,6 +151,7 @@ test("every vocabulary row explains its meaning (data/vocab-why-*.json)", async 
   for (const [id, f] of Object.entries(VOCAB_FILE)) {
     const rows = json(`data/vocab-${f}.json`) as string[][], why = (json(`data/vocab-why-${f}.json`) as { why: string[] }).why;
     assert.equal(why.length, rows.length, `${id}: one explanation per row, in the same order`);
+    assert.equal(new Set(rows.map((r) => r.join("\t"))).size, rows.length, `${id}: duplicate rows`);
     for (const [i, w] of why.entries()) assert.ok(w.trim().length >= 15 && w.length <= 300 && !/[<>$\\\n]/.test(w), `${id} why[${i}]`);
     const loaded = await loadVocab(id);
     for (const p of vocabTest(mulberry32(5), loaded, 40, VOCAB_LANG[id], loaded)) assert.ok(!repeatsAnswer(p.solution, rightAnswer(p)), p.solution);

@@ -6,7 +6,7 @@ import type { TestDef } from "./types";
 // Block choices are computed from the list size at import time (see
 // scripts/import-data.py); kept static so the setup card renders without
 // downloading the list.
-export const VOCAB_ROWS: Record<string, number> = { "vocab-sat": 3456, "vocab-toefl": 872, "vocab-french": 2012, "vocab-spanish": 2016, "vocab-german": 2019 };
+export const VOCAB_ROWS: Record<string, number> = { "vocab-sat": 3456, "vocab-toefl": 872, "vocab-french": 2003, "vocab-spanish": 2002, "vocab-german": 2015 };
 const BLOCK = 30;
 const blocks = (n: number) => ["Random words from the whole list", ...Array.from({ length: Math.ceil(n / BLOCK) }, (_, i) => `Words ${i * BLOCK + 1} to ${Math.min((i + 1) * BLOCK, n)}`)];
 
