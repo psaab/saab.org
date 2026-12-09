@@ -7,7 +7,7 @@ import { mulberry32, parseAnswer, fracStr, sampleIdx } from "../lib/rng.js";
 import { isLinearFactorization, sameExpression } from "../lib/poly.js";
 import { grade, rightAnswer, repeatsAnswer } from "../lib/grade.js";
 import { renderMath, renderHtmlMath } from "../lib/mathrender.js";
-import { vocabTest, dmvTest, VOCAB_META, DMV_SOURCE, type DmvQ } from "../lib/banks.js";
+import { vocabTest, dmvTest, VOCAB_META, VOCAB_FILE, VOCAB_LANG, DMV_SOURCE, type DmvQ } from "../lib/banks.js";
 import { toProblem, fromBank, plainText, registerBank, type BankItem } from "../lib/legacy.js";
 import type { Problem } from "../lib/problem.js";
 import { rightInput } from "./helpers.js";
@@ -15,8 +15,8 @@ import { rightInput } from "./helpers.js";
 const json = (f: string) => JSON.parse(readFileSync(f, "utf8"));
 const fsLoad = (f: string) => async () => ({ default: json(f) });
 // Node can't dynamic-import JSON without attributes; serve banks from disk.
-for (const [id, f] of Object.entries({ "vocab-sat": "satshuffled", "vocab-toefl": "tofelshuffled", "vocab-french": "french", "vocab-spanish": "spanish", "vocab-german": "german" }))
-  VOCAB_META[id].load = fsLoad(`data/vocab-${f}.json`);
+for (const [id, f] of Object.entries(VOCAB_FILE))
+  { VOCAB_META[id].load = fsLoad(`data/vocab-${f}.json`); VOCAB_META[id].why = fsLoad(`data/vocab-why-${f}.json`); }
 DMV_SOURCE.load = fsLoad("data/dmv.json");
 DMV_SOURCE.why = fsLoad("data/dmv-why.json");
 for (const b of ["mathcounts", "mathcounts157", "moe"]) registerBank(b, fsLoad(`data/banks/${b}.json`), true);
@@ -144,6 +144,17 @@ test("every DMV question explains its answer (data/dmv-why.json)", async () => {
   for (const [i, w] of why.entries()) assert.ok(w.trim().length > 30 && !/[<$]/.test(w), `dmv-why[${i}]`);
   const { loadDmv } = await import("../lib/banks.js");
   for (const p of dmvTest(mulberry32(7), await loadDmv(), 40)) assert.ok(!repeatsAnswer(p.solution, rightAnswer(p)), p.solution);
+});
+
+test("every vocabulary row explains its meaning (data/vocab-why-*.json)", async () => {
+  const { loadVocab } = await import("../lib/banks.js");
+  for (const [id, f] of Object.entries(VOCAB_FILE)) {
+    const rows = json(`data/vocab-${f}.json`) as string[][], why = (json(`data/vocab-why-${f}.json`) as { why: string[] }).why;
+    assert.equal(why.length, rows.length, `${id}: one explanation per row, in the same order`);
+    for (const [i, w] of why.entries()) assert.ok(w.trim().length >= 15 && w.length <= 300 && !/[<>$\\\n]/.test(w), `${id} why[${i}]`);
+    const loaded = await loadVocab(id);
+    for (const p of vocabTest(mulberry32(5), loaded, 40, VOCAB_LANG[id], loaded)) assert.ok(!repeatsAnswer(p.solution, rightAnswer(p)), p.solution);
+  }
 });
 
 test("bank-backed tests generate valid, deterministic problems", async () => {

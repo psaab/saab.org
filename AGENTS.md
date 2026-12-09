@@ -103,7 +103,9 @@ npm run build          # production build — must pass
 npm run start -- -p 3100
 python3 scripts/import-banks.py [bank]   # regenerate data/banks from ./saab (bank: calculus, hsm, …)
 python3 scripts/import-data.py [vocab|dmv|dict]  # regenerate vocabulary, DMV, dictionary (DMV corrections: DMV_FIXES;
-                                         # explanations: data/dmv-why.json, one per question, same order)
+                                         # explanations: data/dmv-why.json, one per question, same order;
+                                         # vocabulary corrections: scripts/vocab-fixes.json; explanations:
+                                         # data/vocab-why-<list>.json, one per row, same order)
                                          # (needs wfrench/wspanish/wngerman word lists: DICT_DIR)
 ```
 
@@ -242,8 +244,8 @@ and the problem log use instead of positions. Write and preview them at `/admin/
 (each answer mode) plus samples of every generator, and writes `.cache/content-report.json`
 (git-ignored): inventory counts and quality flags (right answer doesn't grade, MathJax errors,
 missing solutions or pictures, duplicate prompts within a bank, throws), and per test `noWhy`: problems
-whose solution only restates the answer, so a wrong answer isn't told why (only vocabulary and DMV,
-which are fact recall, should have any). The maths online explanations are hand-written in
+whose solution only restates the answer, so a wrong answer isn't told why (should be 0: DMV and
+vocabulary explanations are in `data/dmv-why.json` and `data/vocab-why-*.json`, one per row). The maths online explanations are hand-written in
 `data/moe-why.json` (one per item and per puzzle pair, shown under each wrongly paired row; `npm test`
 checks they are all there); an imported template
 whose original solution only states the answer gets a reason via `bank(name, { why })`.

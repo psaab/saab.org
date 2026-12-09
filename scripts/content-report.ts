@@ -18,14 +18,14 @@ import { CATALOG } from "../lib/catalog.js";
 import { LEVELS } from "../lib/levels.js";
 import { grade, rightAnswer, repeatsAnswer } from "../lib/grade.js";
 import { plainText, registerBank } from "../lib/legacy.js";
-import { VOCAB_META, DMV_SOURCE } from "../lib/banks.js";
+import { VOCAB_META, VOCAB_FILE, DMV_SOURCE } from "../lib/banks.js";
 import { renderMath, renderHtmlMath } from "../lib/mathrender.js";
 import type { Problem } from "../lib/problem.js";
 
 const json = (f: string) => JSON.parse(readFileSync(f, "utf8"));
 const fsLoad = (f: string) => async () => ({ default: json(f) });
-for (const [id, f] of Object.entries({ "vocab-sat": "satshuffled", "vocab-toefl": "tofelshuffled", "vocab-french": "french", "vocab-spanish": "spanish", "vocab-german": "german" }))
-  VOCAB_META[id].load = fsLoad(`data/vocab-${f}.json`);
+for (const [id, f] of Object.entries(VOCAB_FILE))
+  { VOCAB_META[id].load = fsLoad(`data/vocab-${f}.json`); VOCAB_META[id].why = fsLoad(`data/vocab-why-${f}.json`); }
 DMV_SOURCE.load = fsLoad("data/dmv.json");
 DMV_SOURCE.why = fsLoad("data/dmv-why.json");
 for (const b of ["mathcounts", "mathcounts157", "moe"]) registerBank(b, fsLoad(`data/banks/${b}.json`), true);

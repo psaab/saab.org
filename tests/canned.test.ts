@@ -18,9 +18,9 @@ import { reviewProblems } from "../lib/review-gen.js";
 import type { Problem } from "../lib/problem.js";
 
 import { registerBank } from "../lib/legacy.js";
-import { VOCAB_META, DMV_SOURCE } from "../lib/banks.js";
+import { VOCAB_META, VOCAB_FILE, DMV_SOURCE } from "../lib/banks.js";
 const fsLoad = (f: string) => async () => ({ default: JSON.parse(readFileSync(f, "utf8")) });
-for (const [id, f] of Object.entries({ "vocab-sat": "satshuffled", "vocab-toefl": "tofelshuffled", "vocab-french": "french", "vocab-spanish": "spanish", "vocab-german": "german" })) VOCAB_META[id].load = fsLoad(`data/vocab-${f}.json`);
+for (const [id, f] of Object.entries(VOCAB_FILE)) { VOCAB_META[id].load = fsLoad(`data/vocab-${f}.json`); VOCAB_META[id].why = fsLoad(`data/vocab-why-${f}.json`); }
 DMV_SOURCE.load = fsLoad("data/dmv.json");
 DMV_SOURCE.why = fsLoad("data/dmv-why.json");
 for (const b of ["mathcounts", "mathcounts157", "moe"]) registerBank(b, fsLoad(`data/banks/${b}.json`), true);

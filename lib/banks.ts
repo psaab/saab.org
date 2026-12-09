@@ -5,16 +5,22 @@
 import { Rng, shuffle, sampleIdx } from "./rng";
 import type { Problem } from "./problem";
 
-export type Rows = string[][];
-export const VOCAB_META: Record<string, { title: string; load: () => Promise<{ default: unknown }> }> = {
-  "vocab-sat": { title: "SAT Vocabulary (3,456 words)", load: () => import("../data/vocab-satshuffled.json") },
-  "vocab-toefl": { title: "TOEFL Vocabulary (872 words)", load: () => import("../data/vocab-tofelshuffled.json") },
-  "vocab-french": { title: "English → French Vocabulary", load: () => import("../data/vocab-french.json") },
-  "vocab-spanish": { title: "English → Spanish Vocabulary", load: () => import("../data/vocab-spanish.json") },
-  "vocab-german": { title: "English → German Vocabulary", load: () => import("../data/vocab-german.json") },
+export type Rows = string[][]; // [word, meaning, why?]: why says how to remember the meaning (data/vocab-why-*.json)
+type Json = () => Promise<{ default: unknown }>;
+export const VOCAB_META: Record<string, { title: string; load: Json; why: Json }> = {
+  "vocab-sat": { title: "SAT Vocabulary (3,456 words)", load: () => import("../data/vocab-satshuffled.json"), why: () => import("../data/vocab-why-satshuffled.json") },
+  "vocab-toefl": { title: "TOEFL Vocabulary (872 words)", load: () => import("../data/vocab-tofelshuffled.json"), why: () => import("../data/vocab-why-tofelshuffled.json") },
+  "vocab-french": { title: "English → French Vocabulary", load: () => import("../data/vocab-french.json"), why: () => import("../data/vocab-why-french.json") },
+  "vocab-spanish": { title: "English → Spanish Vocabulary", load: () => import("../data/vocab-spanish.json"), why: () => import("../data/vocab-why-spanish.json") },
+  "vocab-german": { title: "English → German Vocabulary", load: () => import("../data/vocab-german.json"), why: () => import("../data/vocab-why-german.json") },
 };
+// The data file behind each list (data/vocab-<file>.json and data/vocab-why-<file>.json).
+export const VOCAB_FILE: Record<string, string> = { "vocab-sat": "satshuffled", "vocab-toefl": "tofelshuffled", "vocab-french": "french", "vocab-spanish": "spanish", "vocab-german": "german" };
+// The lists come from the original site; the explanations (one per row, same order) were written for this site.
 export async function loadVocab(id: string): Promise<Rows> {
-  return (await VOCAB_META[id].load()).default as Rows;
+  const [rows, why] = await Promise.all([VOCAB_META[id].load(), VOCAB_META[id].why()]);
+  const w = (why.default as { why: (string | null)[] }).why;
+  return (rows.default as Rows).map((r, i) => (w[i] ? [r[0], r[1], w[i]!] : r));
 }
 
 // Literal "$" in imported text is currency, never math.
@@ -35,6 +41,7 @@ export function vocabTest(r: Rng, rows: Rows, n: number, lang?: string, pool: Ro
   const allSenses = new Map<string, Set<string>>();
   for (const [w, d] of pool) allSenses.set(w, (allSenses.get(w) ?? new Set()).add(d));
   const defs = [...new Set(pool.map((x) => x[1]))];
+  const why = new Map(rows.filter((x) => x[2]).map((x) => [`${x[0]}\t${x[1]}`, x[2]]));
   const owner = new Map<string, string>(); // a definition → the word it belongs to (for "why it's wrong")
   for (const [w, d] of pool) if (!owner.has(d)) owner.set(d, w);
   const words = [...senses.keys()];
@@ -47,7 +54,7 @@ export function vocabTest(r: Rng, rows: Rows, n: number, lang?: string, pool: Ro
     // Each wrong choice is another word's meaning: say whose (no randomness used, so links are unchanged).
     const whyWrong = all.map((d) => d === def || !owner.has(d) ? undefined
       : lang ? `“${lit(d)}” is the ${lang} for “${lit(owner.get(d)!)}”.` : `“${lit(d)}” is what “${lit(owner.get(d)!)}” means.`);
-    return { prompt: ask(word), choices: all.map(lit), answerIndex: all.indexOf(def), solution: `“${lit(word)}” — ${lit(def)}.`, whyWrong, ...(lang ? {} : { lookup: word }) };
+    return { prompt: ask(word), choices: all.map(lit), answerIndex: all.indexOf(def), solution: `“${lit(word)}” — ${lit(def)}.` + (why.has(`${word}\t${def}`) ? ` ${lit(why.get(`${word}\t${def}`)!)}` : ""), whyWrong, ...(lang ? {} : { lookup: word }) };
   });
 }
 

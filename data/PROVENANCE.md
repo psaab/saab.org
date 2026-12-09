@@ -19,7 +19,8 @@ nobody has checked it against published material.
 | maths online (28 tests) | `data/banks/moe.json`, `public/banks/moe/` | 28 tests: 199 items + 3 random pools; 222 pictures | Mirror of *maths online*, University of Vienna (Franz Embacher, Petra Oberhuemer), at `saab/moe/moe/` | **Third party**, credited; no licence found (see below) |
 | California written driving test | `data/dmv.json`, `public/dmv/` | 579 questions, 33 sign pictures | `saab/TheTest`, `saab/caimages/`; 21 questions corrected by the importer; `divided-highway.svg` drawn for this site | Own work for the questions; **sign pictures not verified** |
 | DMV explanations | `data/dmv-why.json` | 579 | Written for this site from the current California Driver Handbook (dmv.ca.gov), in our own words | Own work |
-| Vocabulary: SAT, TOEFL, French, Spanish, German | `data/vocab-*.json` | 3,456 / 872 / 2,012 / 2,016 / 2,019 words | `saab/words/*.all` | Own work; **definitions not verified** |
+| Vocabulary: SAT, TOEFL, French, Spanish, German | `data/vocab-*.json` | 3,456 / 872 / 2,012 / 2,016 / 2,019 words | `saab/words/*.all`; 659 rows corrected by the importer (`scripts/vocab-fixes.json`) | Own work; **definitions not verified** |
+| Vocabulary explanations | `data/vocab-why-*.json` | one per row: 10,375 | Written for this site: word origins (only where certain) and an example sentence; for the language lists also gender, cognates and false friends | Own work; **not reviewed by a person** |
 | Lookup dictionary | `public/dict/` | 26 files, 167,906 entries | `saab/ALLWORDSNEW`: Webster's Revised Unabridged Dictionary (1913) | Public domain |
 | MathDrills, timed drills, youngsters, elementary drills | `lib/tests/drills*`, `timed.ts`, `youngsters.ts`, `elementary/` | generators | Ports of the original CGIs, or new | Own work |
 | Grade 3 track | `lib/tests/grade3/` (generators and SVG pictures) | 18 topics | Written for this rewrite. Follows the order of Math in Focus chapters; no text, numbers or pictures are copied | Own work |
@@ -74,7 +75,18 @@ The importers change only presentation:
   "no one has the right-of-way", and the failure-to-appear suspension, which a 2022 law (AB 2746)
   may end in 2027.
 - **Vocabulary definitions.** The source of the SAT and TOEFL word lists and their definitions
-  is not recorded.
+  is not recorded. Writing the explanations turned up 659 errors, all corrected by the importer
+  (`scripts/vocab-fixes.json`, keyed by the row as imported; rows are changed, never dropped):
+  - SAT (112) and TOEFL (23): typos ("sneer" for "sheer", "symphony" for "sympathy", "to thrust"
+    for "to trust") and meanings that belong to another word (depreciate/deprecate,
+    statue/statute, obvious/oblivious, heretic/hectic), fixed by changing the word;
+  - French (244), Spanish (157), German (123): accents, umlauts and ß the automatic restoration
+    missed (French "a" for "à" throughout), wrong genders and articles, misspellings, words from
+    the wrong language, wrong parts of speech, and wrong translations ("the contract" as "el
+    contacto", "to transfer" as "traduire"); and four misspelt English words in all three.
+  Still worth a human check: the corrections and explanations were written by AI agents and have
+  not been reviewed by a person; translations that are right but unusual were left (with the
+  usual word named in the explanation).
 
 ## maths online (University of Vienna)
 
