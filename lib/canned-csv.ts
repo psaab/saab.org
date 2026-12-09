@@ -32,9 +32,14 @@ export function parseCsv(text: string): string[][] {
     } else cell += c;
   }
   if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => r.some((c) => c.trim() !== ""));
+  return rows.filter((r) => r.some((c) => c.trim() !== "")).map((r) => r.map(unguard));
 }
-const quote = (s: string) => (/[",\r\n]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+// A cell a spreadsheet would run as a formula (=, +, @, a tab or return first, or "-" that isn't a
+// plain number) is written with a leading ' (shown as text, not run); reading drops it again.
+const FORMULA = /^([=+@\t\r]|-(?!\d+(\.\d+)?$|$))/;
+const guard = (s: string) => (FORMULA.test(s) ? `'${s}` : s);
+const unguard = (s: string) => (s.startsWith("'") && FORMULA.test(s.slice(1)) ? s.slice(1) : s);
+const quote = (raw: string) => { const s = guard(raw); return /[",\r\n]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 export const toCsv = (rows: string[][]) => rows.map((r) => r.map(quote).join(",")).join("\r\n") + "\r\n";
 
 // ---------------------------------------------------------------- bank → rows

@@ -76,7 +76,7 @@ export default function CustomSet() {
               {link && <p>{link.note}{link.url && <><br /><input readOnly value={link.url} onFocus={(e) => e.target.select()} aria-label="Share link" style={{ width: "100%" }} /></>}</p>}
             </div>}
       </div>
-      <Runner key={run} id="custom-set" title={loaded.set.title} counts={counts} options={SET_OPTIONS} shareable={false}
+      <Runner key={run} id="custom-set" title={loaded.shared ? `Shared set (not by saab.org): ${loaded.set.title}` : loaded.set.title} counts={counts} options={SET_OPTIONS} shareable={false}
         gen={async (seed, k, o) => setProblems(loaded.set, mulberry32(seed), k, o)} />
     </>;
   }

@@ -106,6 +106,16 @@ function Credit({ c }: { c: NonNullable<TestDef["credit"]> }) {
   return <>{c.before}<a href={c.href} rel="noopener">{c.link}</a>{c.after ?? ""}</>;
 }
 
+// Does the answer text already end a sentence ("…5.", "$x = 2.$", "\\(3.\\)")? Trailing spaces, $ and }
+// are trimmed first, so no regex runs over a long tail (custom sets come from anyone).
+function endsSentence(answer: string): boolean {
+  let t = answer.replace(/<[^>]*>/g, "").trimEnd();
+  if (t.endsWith("\\)")) t = t.slice(0, -2);
+  let i = t.length;
+  while (i > 0 && /[\s$}]/.test(t[i - 1])) i--;
+  return /[.!?]/.test(t[i - 1] ?? "");
+}
+
 export default function Runner({ id, title, gen, timed: timedProp, options, counts, intro, track, shareable = true, setupExtra, passMark, scoreNote, presets, orderChoice, credit }: {
   id: string; title: string; gen: Gen; timed?: number; options?: OptionGroup[]; counts?: number[]; intro?: string;
   track?: RunKind; shareable?: boolean; setupExtra?: ReactNode;
@@ -1206,7 +1216,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
                       ? (p.creditByTries ? `Correct with ${attempt === 1 ? "1 factor" : `${attempt} factors`} given: ${fmtScore(feedback.score)} of 1.` : "Right on the second try: half a point.")
                       : /<img|data:image|\.(gif|png|svg)/i.test(feedback.answer) || (p.choices && feedback.answer.length > 90)
                         ? <>Not quite — the right answer is marked in green.</>
-                        : <>Not quite — the answer is <Content p={p} text={feedback.answer} />{/[.!?][\s$}]*(\\\))?\s*$/.test(feedback.answer.replace(/<[^>]*>/g, "")) ? "" : "."}</>)}
+                        : <>Not quite — the answer is <Content p={p} text={feedback.answer} />{endsSentence(feedback.answer) ? "" : "."}</>)}
               </p>
               {asksEstimate && estimateNote(estimate, p.answer!) && <p className="whyWrong">{estimateNote(estimate, p.answer!)}</p>}
               {!feedback.ok && <AnswerPicture p={p} given={feedback.given} />}

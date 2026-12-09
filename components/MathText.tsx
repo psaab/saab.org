@@ -22,7 +22,11 @@ function loadMathJax(): Promise<MJ> {
   if (ready) return ready;
   ready = new Promise<MJ>((resolve, reject) => {
     window.MathJax = {
-      loader: { paths: { mathjax: "/mathjax", fonts: "/mathjax/fonts" } },
+      // ui/safe: formulas can come from other people (shared custom sets, vocabulary files), so
+      // links, styles, classes and ids in formulas are dropped (safeOptions below), and the html
+      // extension (\href, \class, …) is never autoloaded.
+      loader: { paths: { mathjax: "/mathjax", fonts: "/mathjax/fonts" }, load: ["ui/safe"] },
+      tex: { autoload: { html: [] } },
       // Display formulas wider than their box break onto more lines (phones)
       // instead of scrolling sideways.
       // Fira (sans-serif) math matches the site's text; self-hosted under /mathjax/fonts.
@@ -35,6 +39,7 @@ function loadMathJax(): Promise<MJ> {
         // blocks; ready() below starts it from /mathjax/sre/boot.js instead.
         // No context menu or keyboard explorer: formulas stay out of the tab
         // order (they sit inside answer buttons).
+        safeOptions: { allow: { URLs: "none", classes: "none", cssIDs: "none", styles: "none" } },
         enableMenu: false, enableEnrichment: true, enableSpeech: true, enableBraille: true, enableExplorer: false,
         menuOptions: { settings: { enrich: true, speech: true, braille: true, assistiveMml: false } },
       },

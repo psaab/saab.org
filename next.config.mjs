@@ -1,7 +1,9 @@
 /** @type {import('next').NextConfig} */
 const dev = process.env.NODE_ENV === "development";
-// Dev only: React's dev build needs eval (never in production).
-const csp = (connect) => `default-src 'self'; script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src ${connect}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+// Pages get their Content-Security-Policy (with a per-request script nonce) from middleware.ts.
+// Pictures are also served on their own, on this origin: an SVG opened directly must never run
+// anything, so they get a policy that allows no scripts at all and a sandbox.
+const pictureCsp = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
 const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -14,13 +16,14 @@ export default {
   pageExtensions: dev ? ["dev.tsx", "dev.ts", "tsx", "ts"] : ["tsx", "ts"],
   // A dev server keeps its own build directory, so it never clobbers a production build in .next.
   distDir: dev ? ".next-dev" : ".next",
-  // The remote problem editor (/cms) alone may talk to GitHub's API; everything else stays 'self'.
+  poweredByHeader: false,
   async headers() {
-    const cms = [{ key: "Content-Security-Policy", value: csp("'self' https://api.github.com") }, { key: "Referrer-Policy", value: "no-referrer" }, ...securityHeaders.filter((h) => h.key !== "Referrer-Policy")];
     return [
-      { source: "/((?!cms(?:/|$)).*)", headers: [{ key: "Content-Security-Policy", value: csp("'self'") }, ...securityHeaders] },
-      { source: "/cms", headers: cms },
-      { source: "/cms/:path*", headers: cms },
+      { source: "/:path*", headers: securityHeaders },
+      // The problem editor's GitHub token must never leave in a Referer header.
+      { source: "/cms", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/cms/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      ...["canned", "banks", "dmv"].map((d) => ({ source: `/${d}/:path*`, headers: [{ key: "Content-Security-Policy", value: pictureCsp }] })),
     ];
   },
 };

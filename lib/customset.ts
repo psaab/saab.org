@@ -26,7 +26,8 @@ export function loadSet(text: string, title = "Your problem set"): Loaded | { er
     const b = x as Partial<CannedBank>;
     if (!b || !Array.isArray(b.items)) return { error: "A JSON file must be a canned bank: { \"title\": …, \"items\": [ … ] }." };
     bank = { bank: NAME, title: typeof b.title === "string" && b.title.trim() ? b.title.trim().slice(0, 120) : title, items: b.items };
-    const v = validateBank(NAME, bank);
+    let v: { errors: string[] } = { errors: [] };
+    try { v = validateBank(NAME, bank); } catch { /* malformed items: each is checked on its own below */ }
     for (const e of v.errors) { const id = e.match(/^your-set\/([^\s:]+)/)?.[1]; if (id) rowErrors.set(id, [...(rowErrors.get(id) ?? []), e.replace(/^[^:]*: /, "")]); }
     for (const it of bank.items) if (it && typeof it === "object") { rowAt.set(it.id, `“${it.id}”`); try { for (const e of gradeItem(NAME, it)) rowErrors.set(it.id, [...(rowErrors.get(it.id) ?? []), e.replace(/^[^:]*: /, "")]); } catch { /* reported by the validator */ } }
   } else {
@@ -50,13 +51,36 @@ export function loadSet(text: string, title = "Your problem set"): Loaded | { er
     const real = errs.filter((e) => !ignore.test(e));
     if (real.length) skipped.push({ where: rowAt.get(id) ?? id, why: [...new Set(real)].join("; ") });
   }
-  for (const it of bank.items) {
+  // Every problem is checked again on its own, by position: an id the error messages can't name
+  // ("a b", none at all) must not let a problem through unchecked. A link may come from anyone.
+  const ids = new Set<string>();
+  for (const [k, it] of bank.items.entries()) {
     if (!it || typeof it !== "object" || it.status === "retired") continue;
-    if (skipped.some((s) => s.where === (rowAt.get(it.id) ?? it.id))) continue;
+    const where = rowAt.get(it.id) ?? (typeof it.id === "string" && it.id ? `“${it.id.slice(0, 40)}”` : `problem ${k + 1}`);
+    if (skipped.some((s) => s.where === where)) continue;
+    const errs = itemErrors(it).filter((e) => !ignore.test(e));
+    if (!errs.length && ids.has(it.id)) errs.push("another problem has the same id");
+    if (errs.length) { skipped.push({ where, why: [...new Set(errs)].join("; ") }); continue; }
+    ids.add(it.id);
     items.push({ ...it, status: "live", skill: it.skill?.trim() || "Problems" });
   }
   if (!items.length) return { error: skipped.length ? `None of the problems can be used: ${skipped.slice(0, 3).map((s) => `${s.where}: ${s.why}`).join(" · ")}` : "No problems found." };
   return { set: { title: bank.title || title, items: items.slice(0, MAX_ITEMS) }, skipped, total: bank.items.length };
+}
+
+const MAX_TEXT = 4000; // characters in any one text of a problem (prompts, choices, solutions, …)
+function tooLong(x: unknown): boolean {
+  if (typeof x === "string") return x.length > MAX_TEXT;
+  if (Array.isArray(x)) return x.some(tooLong);
+  return !!x && typeof x === "object" && Object.values(x).some(tooLong);
+}
+/** Why one problem can't be used (empty: it can). */
+function itemErrors(it: CannedItem): string[] {
+  if (typeof it.id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(it.id)) return ["its id must be lowercase letters, digits and dashes"];
+  if (tooLong(it)) return [`a text is longer than ${MAX_TEXT} characters`];
+  try {
+    return [...validateBank(NAME, { bank: NAME, title: "check", items: [it] }).errors, ...gradeItem(NAME, it)].map((e) => e.replace(/^[^:]*: /, ""));
+  } catch { return ["it can't be read"]; }
 }
 
 /** Options: order, how answers are asked, versions. */
@@ -81,9 +105,20 @@ export function setProblems(set: CustomSet, r: Rng, n: number, o: number[]): Pro
 // ---------------------------------------------------------------- share links
 const b64 = (bytes: Uint8Array) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const unb64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
-  const out = new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(stream));
-  return new Uint8Array(await out.arrayBuffer());
+// At most `limit` bytes come out: a small link must not inflate into gigabytes.
+async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream, limit = Infinity): Promise<Uint8Array> {
+  const reader = new Blob([bytes as BlobPart]).stream().pipeThrough(stream).getReader();
+  const parts: Uint8Array[] = []; let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) { await reader.cancel(); throw new Error("too large"); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size); let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
 }
 /** The set as a link fragment: "z" + deflated JSON (or "j" + plain JSON without CompressionStream). */
 export async function encodeSet(set: CustomSet): Promise<string> {
@@ -97,7 +132,7 @@ export async function decodeSet(code: string): Promise<Loaded | { error: string 
   let x: { v?: number; t?: unknown; i?: unknown };
   try {
     const bytes = unb64(code.slice(1));
-    const json = code[0] === "z" ? await pipe(bytes, new DecompressionStream("deflate-raw")) : code[0] === "j" ? bytes : null;
+    const json = code[0] === "z" ? await pipe(bytes, new DecompressionStream("deflate-raw"), MAX_FILE) : code[0] === "j" ? bytes : null;
     if (!json || json.length > MAX_FILE) return { error: "That link is damaged or too large." };
     x = JSON.parse(new TextDecoder().decode(json));
   } catch { return { error: "That link is damaged (was it cut off when it was copied?)." }; }

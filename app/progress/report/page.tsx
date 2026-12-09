@@ -51,7 +51,7 @@ export default function ReportPage() {
       {!shared && <Link href="/progress" className="crumb">← Progress</Link>}
       <h1>Progress report</h1>
       <p className="lede">
-        {shared ? "Shared with you. " : ""}Made {date(rep.made)}
+        {shared ? "Shared with you: made in the sender’s browser, so saab.org can’t vouch for it. " : ""}Made {date(rep.made)}
         {rep.from !== undefined && rep.to !== undefined ? ` · sessions from ${date(rep.from)} to ${date(rep.to)}` : ""}.
         {" "}From saab.org, which keeps everything in the learner's own browser: no accounts.
       </p>

@@ -57,3 +57,21 @@ test("custom sets: share links round-trip, and damaged or hostile links are refu
   ] }));
   assert.deepEqual(ok(hostile).set.items.map((x) => x.id), ["c"]);
 });
+
+test("custom sets: every problem from a link is checked on its own (security audit, 2026)", async () => {
+  const good = { skill: "S", prompt: "What is $2 + 2$?", answer: { number: 4 }, solution: "$2 + 2 = 4$." };
+  const json = (items: unknown[]) => JSON.stringify({ title: "T", items: items.map((it) => ({ status: "live", provenance: { author: "x", created: "-", origin: "original", basis: "-", license: "-" }, ...(it as object) })) });
+  // An id the error messages can't name used to let a problem through with all its errors.
+  for (const bad of [
+    { ...good, id: "a b", solution: "" }, { ...good, solution: "" }, { ...good, id: "x:y", answer: { choices: ["x"], correct: 7 } },
+    { ...good, id: "pic", image: "data:image/svg+xml,<svg/>", imageAlt: "x" }, { ...good, id: "obj", prompt: { a: 1 } },
+    { ...good, id: "long", prompt: "x".repeat(5000) },
+  ]) {
+    const r = loadSet(json([{ ...good, id: "good" }, bad]));
+    assert.ok(!("error" in r), JSON.stringify(bad).slice(0, 80));
+    if (!("error" in r)) assert.deepEqual(r.set.items.map((i) => i.id), ["good"], JSON.stringify(bad).slice(0, 80));
+  }
+  // A long run of spaces in a formula can't freeze the page (the "ends in a dot" checks were quadratic).
+  const { renderMath } = await import("../lib/mathrender.js");
+  const t0 = Date.now(); renderMath("$$." + " ".repeat(200_000) + "x$$"); assert.ok(Date.now() - t0 < 500, "renderMath is linear");
+});

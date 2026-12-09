@@ -13,6 +13,13 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 // `src` must already be HTML-escaped.
 const span = (src: string, display: boolean) => `<span class="mj" data-display="${display ? 1 : 0}">${src}</span>`;
 
+// Does a formula end in "." (or ".}"), but not "..." or \ldots? Written without nested \s* so a
+// formula with a long run of spaces can't make the regex take quadratic time.
+function endsWithDot(tex: string): boolean {
+  const t = tex.trimEnd(), u = t.endsWith("}") ? t.slice(0, -1).trimEnd() : t;
+  return u.endsWith(".") && !u.endsWith("...") && !tex.includes("\\ldots");
+}
+
 export function renderMath(text: string): string {
   let out = "", last = 0, endsDot = false;
   // "5 ft 2 in.." when an abbreviation ending in "." closes a sentence, in the
@@ -24,7 +31,7 @@ export function renderMath(text: string): string {
     if (m[1]) out += "$";
     else if (m[2] ?? m[3]) out += span(esc(tex), true);
     else out += span(esc(tex), false);
-    endsDot = /\.\s*\}?\s*$/.test(tex) && !/\\ldots|\.\.\.\s*\}?\s*$/.test(tex);
+    endsDot = endsWithDot(tex);
     last = m.index! + m[0].length;
   }
   return out + prose(text.slice(last));

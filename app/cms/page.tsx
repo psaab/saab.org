@@ -2,7 +2,8 @@
 // The remote editor: the local admin's canned-problem editor (components/admin/CannedBanks), with
 // GitHub as the backend (lib/github-cms.ts). Sign in with a fine-grained token limited to the
 // repository; every save is a commit on a cms/… branch with a pull request, which CI checks and
-// the owner merges and deploys. The token stays in this browser (this tab, unless "remember").
+// the owner merges and deploys. The token stays in this tab only (sessionStorage), never kept on the device:
+// a long-lived copy would be a prize for any script that ever ran on this origin.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import CannedBanks, { type Backend } from "@/components/admin/CannedBanks";
@@ -13,27 +14,28 @@ const KEY = "saab-cms-token";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
 
 export default function Cms() {
-  const [token, setToken] = useState(""), [remember, setRemember] = useState(false);
+  const [token, setToken] = useState("");
   const [gh, setGh] = useState<GitHub | null>(null), [who, setWho] = useState<Who | null>(null);
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined: not chosen yet; null: new edits from main
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false), [run, setRun] = useState(0);
   const sessionRef = useRef<Session | null>(null);
 
-  const signIn = async (t: string, keep: boolean) => {
+  const signIn = async (t: string) => {
     setErr(""); setBusy(true);
     try {
       const g = new GitHub(t.trim()), w = await whoAmI(g);
       if (!w.canPush) throw new Error(`Signed in as ${w.login}, but that account can't write to ${REPO}.`);
-      (keep ? localStorage : sessionStorage).setItem(KEY, t.trim());
+      sessionStorage.setItem(KEY, t.trim());
       setGh(g); setWho(w); setToken("");
       setSessions(await openSessions(g, w.main));
     } catch (e) { setErr((e as Error).message); sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); }
     setBusy(false);
   };
   useEffect(() => {
-    const t = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY);
-    if (t) signIn(t, !!localStorage.getItem(KEY));
+    localStorage.removeItem(KEY); // a token "remembered" by an older version: forget it
+    const t = sessionStorage.getItem(KEY);
+    if (t) signIn(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const signOut = () => { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); setGh(null); setWho(null); setSessions(null); setSession(undefined); };
   const choose = (s: Session | null) => { sessionRef.current = s; setSession(s); setRun((n) => n + 1); };
@@ -74,10 +76,9 @@ export default function Cms() {
       {!who ? (
         <section className="card">
           <p style={{ marginTop: 0 }}>Edit the hand-written (canned) problems of saab.org from any browser. Your changes become a <strong>pull request</strong> on <code>{REPO}</code>: nothing reaches the site until the owner merges and deploys it.</p>
-          <p className="small">Sign in with a GitHub <a href={TOKEN_URL} target="_blank" rel="noreferrer">fine-grained personal access token</a>: repository access <strong>only {REPO}</strong>; permissions <strong>Contents</strong> and <strong>Pull requests</strong>, read and write; a short expiry. The token stays in this browser and is sent only to GitHub.</p>
-          <form className="row" onSubmit={(e) => { e.preventDefault(); signIn(token, remember); }}>
+          <p className="small">Sign in with a GitHub <a href={TOKEN_URL} target="_blank" rel="noreferrer">fine-grained personal access token</a>: repository access <strong>only {REPO}</strong>; permissions <strong>Contents</strong> and <strong>Pull requests</strong>, read and write; a short expiry. The token stays in this tab until you close it and is sent only to GitHub.</p>
+          <form className="row" onSubmit={(e) => { e.preventDefault(); signIn(token); }}>
             <label>Token <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_…" style={{ width: "24rem" }} /></label>
-            <label className="small"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> remember on this device</label>
             <button className="primary" disabled={!token.trim() || busy}>{busy ? "Signing in…" : "Sign in"}</button>
           </form>
           {err && <p role="alert" className="warn">{err}</p>}

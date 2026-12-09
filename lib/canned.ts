@@ -321,6 +321,91 @@ export function imageName(file: string): string | null {
   const stem = m[1].normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
   return `${stem || "picture"}.${m[2]}`;
 }
+// An uploaded SVG is also served on its own at /canned/…, on this origin, so it is checked
+// against an allowlist (never a list of bad things to look for, which namespaces, entities and
+// encodings get round): drawing elements only, no namespace prefixes but editors' own, no
+// DOCTYPE, CDATA or processing instructions, no character references, links only to "#id" (and
+// embedded data: pictures), no event handlers, and styles without @rules, escapes or outside url().
+const SVG_NS = "http://www.w3.org/2000/svg", XLINK_NS = "http://www.w3.org/1999/xlink";
+const EDITOR_NS: Record<string, string> = {
+  inkscape: "http://www.inkscape.org/namespaces/inkscape", sodipodi: "http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd",
+  rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#", cc: "http://creativecommons.org/ns#", dc: "http://purl.org/dc/elements/1.1/",
+};
+const SVG_ELEMENTS = new Set(("svg g defs symbol use path rect circle ellipse line polyline polygon text tspan title desc metadata " +
+  "linearGradient radialGradient stop pattern clipPath mask marker image style filter feBlend feColorMatrix feComponentTransfer " +
+  "feComposite feDropShadow feFlood feFuncA feFuncB feFuncG feFuncR feGaussianBlur feMerge feMergeNode feMorphology feOffset").split(" "));
+const NAMED_ENTITY = /&(?!(amp|lt|gt|quot|apos);)/;
+function cssProblem(css: string): string | null {
+  if (/[@\\]/.test(css)) return "a style @rule or escape";
+  if (/url\(\s*(?!["']?#)/i.test(css)) return "a style url() that isn't #id";
+  if (/expression\s*\(|behavior|binding/i.test(css)) return "a scripted style";
+  return null;
+}
+export function svgProblem(t: string): string | null {
+  if (/^\uFEFF/.test(t) || t.includes("\0")) return "a byte-order mark or NUL bytes";
+  let i = 0, rootSeen = false;
+  const stack: string[] = [];
+  const xmlDecl = t.match(/^\s*<\?xml(\s+[a-z]+\s*=\s*("[^"<>]*"|'[^'<>]*'))*\s*\?>/);
+  if (xmlDecl) i = xmlDecl[0].length;
+  while (i < t.length) {
+    const lt = t.indexOf("<", i);
+    const text = t.slice(i, lt < 0 ? t.length : lt);
+    if (NAMED_ENTITY.test(text)) return "a character reference (&#…) or entity";
+    if (stack[stack.length - 1] === "style") { const c = cssProblem(text); if (c) return c; }
+    if (lt < 0) break;
+    if (t.startsWith("<!--", lt)) { const e = t.indexOf("-->", lt + 4); if (e < 0) return "an unclosed comment"; i = e + 3; continue; }
+    if (t[lt + 1] === "!" || t[lt + 1] === "?") return "a DOCTYPE, CDATA section or processing instruction";
+    const close = t[lt + 1] === "/";
+    const nm = t.slice(lt + (close ? 2 : 1)).match(/^([A-Za-z][\w.-]*(?::[A-Za-z][\w.-]*)?)/);
+    if (!nm) return "a malformed tag";
+    const tag = nm[1];
+    let k = lt + (close ? 2 : 1) + tag.length;
+    const prefix = tag.includes(":") ? tag.split(":")[0] : null;
+    if (prefix ? !EDITOR_NS[prefix] : !SVG_ELEMENTS.has(tag)) return `a <${tag}> element`;
+    if (close) {
+      const m = t.slice(k).match(/^\s*>/); if (!m) return "a malformed tag";
+      if (stack.pop() !== tag) return "tags that don't match";
+      i = k + m[0].length; continue;
+    }
+    const attrs = new Map<string, string>();
+    for (;;) {
+      const m = t.slice(k).match(/^\s+([A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?)\s*=\s*("([^"]*)"|'([^']*)')/);
+      if (!m) break;
+      const an = m[1], val = m[3] ?? m[4] ?? "";
+      if (attrs.has(an)) return "a repeated attribute";
+      attrs.set(an, val); k += m[0].length;
+    }
+    const end = t.slice(k).match(/^\s*(\/?)>/);
+    if (!end) return "a malformed tag or an unquoted attribute";
+    k += end[0].length;
+    if (!rootSeen) { if (tag !== "svg") return "something before <svg>"; rootSeen = true; }
+    else if (!stack.length) return "something after </svg>";
+    for (const [an, val] of attrs) {
+      if (/^on/i.test(an)) return "an event handler (on…=)";
+      if (NAMED_ENTITY.test(val)) return "a character reference (&#…) or entity";
+      if (/j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t\s*:/i.test(val)) return "a javascript: link";
+      if (an === "xmlns") { if (val !== SVG_NS) return "a namespace other than SVG"; continue; }
+      if (an.startsWith("xmlns:")) {
+        const px = an.slice(6);
+        if (!(px === "xlink" ? val === XLINK_NS : EDITOR_NS[px] === val)) return `a namespace declaration (${an})`;
+        continue;
+      }
+      const ap = an.includes(":") ? an.split(":")[0] : null;
+      if (ap && !EDITOR_NS[ap] && an !== "xlink:href" && an !== "xml:space" && an !== "xml:lang") return `the attribute ${an}`;
+      if (an === "href" || an === "xlink:href") {
+        const ok = /^#[\w.-]+$/.test(val) || (tag === "image" && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/.test(val));
+        if (!ok) return "a link or reference that isn't #id (or an embedded picture)";
+      }
+      if (an === "style" || /url\(/i.test(val)) { const c = cssProblem(val); if (c) return c; }
+    }
+    if (!end[1]) stack.push(tag);
+    i = k;
+  }
+  if (!rootSeen) return "no <svg> element";
+  if (stack.length) return "an unclosed element";
+  return null;
+}
+
 /** Is this picture fit to serve from the site? SVG or PNG, at most 200 KB. An SVG may not carry
  *  scripts, event handlers, embedded documents or outside references: <img> wouldn't run them,
  *  but the file is also served on its own at /canned/…, on this origin. Returns the errors. */
@@ -334,17 +419,10 @@ export function checkImage(name: string, bytes: Uint8Array): string[] {
     const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
     if (!sig.every((b, i) => bytes[i] === b)) errors.push(`${name}: not a PNG file`);
   } else {
-    const t = new TextDecoder().decode(bytes);
-    if (!/<svg[\s>]/i.test(t)) errors.push(`${name}: not an SVG file`);
-    const bad: [RegExp, string][] = [
-      [/<script/i, "a script"], [/\son[a-z]+\s*=/i, "an event handler (on…=)"], [/javascript:/i, "a javascript: link"],
-      [/<(foreignObject|iframe|embed|object|use)\b[^>]*\s(xlink:)?href\s*=\s*["']\s*(?!#)/i, "an embedded outside document"],
-      [/<(foreignObject|iframe|embed|object)\b/i, "an embedded document"],
-      [/(xlink:)?href\s*=\s*["']\s*(https?:|\/\/|data:(?!image\/(png|jpeg|gif|webp)))/i, "a link or reference to another site"],
-      [/url\(\s*["']?\s*(https?:|\/\/)/i, "a reference to another site in its styles"],
-      [/@import/i, "a style @import"], [/<!ENTITY/i, "an XML entity"],
-    ];
-    for (const [re, what] of bad) if (re.test(t)) errors.push(`${name}: the SVG contains ${what}; pictures must be plain drawings`);
+    let t = "";
+    try { t = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { errors.push(`${name}: the SVG must be saved as UTF-8 text`); }
+    if (t && !/<svg[\s>]/i.test(t)) errors.push(`${name}: not an SVG file`);
+    else if (t) { const why = svgProblem(t); if (why) errors.push(`${name}: the SVG contains ${why}; pictures must be plain drawings`); }
     const root = t.match(/<svg\b[^>]*>/i)?.[0] ?? "";
     if (root && !(/\swidth\s*=/.test(root) && /\sheight\s*=/.test(root))) errors.push(`${name}: the <svg> needs width and height (without them it shows at size 0)`);
   }

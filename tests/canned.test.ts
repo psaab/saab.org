@@ -208,9 +208,24 @@ test("canned pictures: plain SVG and PNG only, at most 200 KB; every picture in 
   const svg = (body: string) => new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10">${body}</svg>`);
   assert.deepEqual(checkImage("a.svg", svg(`<rect width="5" height="5" fill="#2452d6"/><use href="#r"/>`)), []);
   for (const [bad, why] of [
-    [`<script>alert(1)</script>`, /script/], [`<rect onload="alert(1)"/>`, /event handler/], [`<a href="javascript:alert(1)"><text>x</text></a>`, /javascript/],
-    [`<image href="https://evil.example/x.png"/>`, /another site/], [`<foreignObject><div/></foreignObject>`, /embedded/], [`<style>@import url(//evil.example/x.css)</style>`, /import|another site/],
+    [`<script>alert(1)</script>`, /script/], [`<rect onload="alert(1)"/>`, /event handler/], [`<a href="javascript:alert(1)"><text>x</text></a>`, /<a>/],
+    [`<image href="https://evil.example/x.png"/>`, /isn't #id/], [`<foreignObject><div/></foreignObject>`, /foreignObject/], [`<style>@import url(//evil.example/x.css)</style>`, /@rule/],
   ] as [string, RegExp][]) assert.match(checkImage("a.svg", svg(bad)).join(), why, bad);
+  // Ways round a list of bad patterns (security audit, 2026): namespaces, character references,
+  // CSS escapes, unquoted links, DOCTYPE / PIs / CDATA, other elements. All must be refused.
+  for (const bad of [
+    `<h:script xmlns:h="http://www.w3.org/1999/xhtml">alert(1)</h:script>`, `<s:script xmlns:s="http://www.w3.org/2000/svg">alert(1)</s:script>`,
+    `<h:iframe xmlns:h="http://www.w3.org/1999/xhtml" src="/progress"/>`, `<a href="&#106;avascript:alert(1)"><rect/></a>`,
+    `<set attributeName="href" to="javascript:alert(1)"/>`, `<style>&#64;import "//evil/x.css";</style>`, `<style>@\\69mport "//evil/x.css";</style>`,
+    `<style>rect{fill:url(https://evil/a)}</style>`, `<rect style="fill:url(//evil/a)"/>`, `<use href="https://evil/x.svg#a"/>`, `<image href=//evil/x.png />`,
+    `<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="/x"/>`, `<![CDATA[x]]>`, `<rect width="1"\nonload="alert(1)"/>`,
+    `<inkscape:x xmlns:inkscape="http://www.w3.org/1999/xhtml"/>`, `<foreignObject/>`,
+  ]) assert.ok(checkImage("a.svg", svg(bad)).length, bad);
+  for (const bad of [`<!DOCTYPE svg SYSTEM "http://evil/x.dtd">`, `<?xml-stylesheet href="/x.xsl"?>`]) assert.ok(checkImage("a.svg", new TextEncoder().encode(bad + new TextDecoder().decode(svg("")))).length, bad);
+  const utf16 = new Uint8Array([0xff, 0xfe, ...Array.from(new TextDecoder().decode(svg("<script>alert(1)</script>"))).flatMap((c) => [c.charCodeAt(0), 0])]);
+  assert.match(checkImage("a.svg", utf16).join(), /UTF-8/);
+  // What drawing programs write still passes (Inkscape's own namespaces, gradients, #id links, entities).
+  assert.deepEqual(checkImage("a.svg", new TextEncoder().encode(`<?xml version="1.0" encoding="UTF-8"?>\n<!-- Inkscape -->\n<svg width="9" height="9" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"><sodipodi:namedview inkscape:zoom="1"/><defs><linearGradient id="g"><stop offset="0" style="stop-color:#000"/></linearGradient></defs><g inkscape:label="L"><rect style="fill:url(#g)" width="1" height="1"/><use xlink:href="#g"/><text>A &amp; B</text></g></svg>`)), []);
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
   assert.deepEqual(checkImage("a.png", png), []);
   assert.match(checkImage("a.png", svg("")).join(), /not a PNG/);

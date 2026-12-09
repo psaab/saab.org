@@ -96,7 +96,8 @@ saab/             LEGACY Perl tree (39 GB) — git-ignored, read-only reference
 
 ```bash
 npm install
-npm run dev            # http://localhost:3000
+npm run dev            # http://localhost:3000 (127.0.0.1 only; `npm run dev:lan` to test on a
+                       # tablet or phone on your network: it has no admin API)
 npm test               # every test × option × seeds, every bank variant graded
 npx tsc --noEmit       # typecheck — must be clean
 npm run build          # production build — must pass
@@ -174,8 +175,17 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   vocab blocks-of-30, DMV 10/20/30/40). They are `options` on the TestDefs.
 - **No accounts/server state.** Tests run fully client-side; custom vocab
   files are parsed in the browser (1 MB cap, never uploaded); progress is
-  localStorage with a visible failure warning. Keep CSP/security headers
-  in `next.config.mjs` intact (`frame-ancestors 'none'`, nosniff, etc.).
+  localStorage with a visible failure warning. Keep the security headers intact: pages get
+  their CSP from `middleware.ts` (a per-request script nonce, no `'unsafe-inline'` for scripts:
+  any inline script needs `nonce`, as the theme script in app/layout.tsx has), and
+  `next.config.mjs` adds nosniff, `X-Frame-Options`, the referrer policy and a no-script
+  sandbox CSP for the picture folders (`/canned`, `/banks`, `/dmv`), which are also served on
+  their own on this origin.
+- **Text from other people is untrusted.** Custom sets and custom vocabulary come from anyone
+  with a link or a file. MathJax runs with `ui/safe` (no links, styles, classes or ids in
+  formulas; the html extension is never autoloaded); custom-set problems are each validated on
+  their own, with a length cap; never render their text as HTML, and keep regexes over it
+  linear (no `\s*…\s*$` pairs).
 - **Dark mode is cookie-rendered.** `app/layout.tsx` reads the `saab-theme`
   cookie server-side; ThemeToggle writes it. Do not go back to a
   localStorage-only theme (React hydration strips script-set attributes
@@ -188,7 +198,7 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
 `/mathjax/sre/boot.js` (written by `scripts/copy-mathjax.mjs`) instead of a
 `blob:` URL, which the CSP blocks. Keep it that way: never add `blob:` to the CSP.
 If MathJax is upgraded, check the worker still starts: every `mjx-container`
-should get an `aria-label` within a second.
+should get `data-semantic-speech` (and `has-speech`) within a second.
 
 ## Learning record (review queue, mastery)
 
@@ -266,7 +276,9 @@ whose original solution only states the answer gets a reason via `bank(name, { w
 It is kept out of production by file name: admin pages are `*.dev.tsx` and the API is
 `route.dev.ts`, and `next.config.mjs` only adds those extensions under `next dev`. A
 production build never compiles them, so `/admin` is a 404 on the live site. The report API also
-answers only to localhost. `next dev` builds into `.next-dev`, so it never clobbers a production
+answers only to localhost. The admin API exists only when the dev server was started by
+`npm run dev` / `npm run admin` (they listen on 127.0.0.1 and set `SAAB_ADMIN=1`; Host and
+Origin headers can be forged by anything that isn't a browser, so `npm run dev:lan` has none). `next dev` builds into `.next-dev`, so it never clobbers a production
 build in `.next`. Suites describe themselves for the browser via `TestDef.inspect()`, which
 `suite()` provides. Keep admin styles in `app/admin/admin.css`, not in `globals.css`.
 
@@ -280,14 +292,18 @@ bank to a `cms/<login>-<time>` branch; the first opens a pull request, and later
 continue an open one. Commits are refused with a conflict if the file changed on GitHub since it
 was loaded (blob sha), and the same save rules as the local admin apply (`saveGate` in
 lib/canned.ts, against `main`). Nothing reaches the site until the owner merges and deploys.
-Only `/cms` may connect to `https://api.github.com` (path-scoped CSP in next.config.mjs, plus
-`Referrer-Policy: no-referrer`); never widen the site-wide policy. Pictures uploaded there are
+Only `/cms` may connect to `https://api.github.com` (path-scoped CSP in middleware.ts, plus
+`Referrer-Policy: no-referrer` in next.config.mjs); never widen the site-wide policy. The token
+is kept in `sessionStorage` only (this tab), never on the device. Pictures uploaded there are
 committed to the same branch; a new skill still needs a kind in `lib/tests/canned.ts`.
 
 **Pictures in both editors.** "Upload a picture" by a problem's Picture field takes an SVG or PNG
-of at most 200 KB. `checkImage` (lib/canned.ts) refuses SVGs with scripts, event handlers,
-embedded documents, entities or outside references, because files in `public/canned/` are also
-served on their own, on this origin, and SVGs without `width`/`height` (they show at size 0 in
+of at most 200 KB. `checkImage` (lib/canned.ts, `svgProblem`) checks SVGs against an allowlist,
+never a list of bad patterns (namespace prefixes, character references and UTF-16 got round
+that): UTF-8, drawing elements only, no namespace prefixes but the editors' own (Inkscape,
+Sodipodi), no DOCTYPE, CDATA or processing instructions, no `&#…`, links only to `#id` (or an
+embedded data: picture), no event handlers, styles without @rules, escapes or outside `url()`.
+Files in `public/canned/` are also served on their own, on this origin (with a no-script CSP), and SVGs without `width`/`height` (they show at size 0 in
 the picture frame; on upload the editors add them from the `viewBox`). It runs in the browser, in the dev upload route
 (`app/api/admin/canned/image/route.dev.ts`, into `public/canned/<bank>/`) and before a `/cms`
 commit, and `npm test` runs it on every file in `public/canned/`. A taken name gets `-2`, `-3`, …;

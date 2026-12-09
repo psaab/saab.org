@@ -20,7 +20,7 @@ fields/cookies, no shell calls, no uploads.
 
 ```bash
 npm install
-npm run dev    # http://localhost:3000
+npm run dev    # http://localhost:3000 (this machine only; npm run dev:lan for a tablet on your network)
 # or production:
 npm run build && npm run start
 ```
