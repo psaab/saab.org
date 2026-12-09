@@ -103,7 +103,7 @@ export default function Scratchpad({ resetKey }: { resetKey: string | number }) 
       else return; // one stroke at a time
     }
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Safari: the pointer is already gone */ }
     if (type === "pen") penDown.current = true;
     activeRef.current = { id: e.pointerId, type };
     const s: Stroke = { tool, pts: [at(e.nativeEvent, e.currentTarget.getBoundingClientRect(), tool)] };

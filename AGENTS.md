@@ -201,7 +201,8 @@ touch emulation: the scratchpad stays beside the problem down to 741px (only pho
 fills the screen height, and its toolbar fits one row; the exam bar never wraps. Hover styles are
 all inside `@media (hover:hover)` (on a tablet they would stick after a tap); on touch screens
 every text field is at least 16px (Safari zooms the page into smaller ones) and the cross-out
-buttons are 44px. Chrome emulation can't run Safari: keep these rules when adding styles.
+buttons are 44px. Keep these rules when adding styles, and check in Safari's engine with
+`scripts/ipad-webkit.mjs` (WebKit in Playwright's Docker image; how to run it is at its top).
 
 ## Math speech (MathJax 4 + speech rule engine)
 
