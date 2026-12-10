@@ -18,8 +18,11 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const theme = (await cookies()).get("saab-theme")?.value === "dark" ? "dark" : "light";
-  const nonce = (await headers()).get("x-nonce") ?? undefined; // middleware.ts: the page's CSP nonce
+  // A static export (Convex hosting) has no request here: convex/http.ts sets data-theme from the
+  // cookie and puts the CSP nonce on every script as it serves the page.
+  const exported = process.env.STATIC_EXPORT === "1";
+  const theme = !exported && (await cookies()).get("saab-theme")?.value === "dark" ? "dark" : "light";
+  const nonce = exported ? undefined : (await headers()).get("x-nonce") ?? undefined; // middleware.ts: the page's CSP nonce
   return (
     <html lang="en" data-theme={theme} suppressHydrationWarning>
       <head><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} /></head>

@@ -52,6 +52,11 @@ jobs:
           git fetch --no-tags --depth=1 origin "$base"
           node .test-build/scripts/check-canned-edits.js "$base"
       - run: npm run build
+      - name: Static export (Convex hosting) still builds, within the upload limit
+        run: |
+          npm run build:static
+          for d in out out-banks; do n=$(find $d -type f | wc -l); echo "$d: $n files"; [ "$n" -le 1800 ]; done
+          git diff --exit-code -- middleware.ts
 
   browser:
     name: Browser sweep (every test in headless Chrome)

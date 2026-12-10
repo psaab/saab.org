@@ -1,28 +1,14 @@
-// Every page gets a Content-Security-Policy with a fresh nonce: scripts run only from this site
-// or, inline, with the nonce (Next.js puts it on its own scripts; app/layout.tsx on the theme
-// script). No 'unsafe-inline' for scripts, so injected markup can't run code. Pages are already
-// rendered per request (the theme cookie), so this costs nothing in caching. Static files
-// (pictures, MathJax, the dictionary) get their headers from next.config.mjs instead.
+// Every page gets a Content-Security-Policy with a fresh nonce (lib/security.ts): scripts run
+// only from this site or, inline, with the nonce (Next.js puts it on its own scripts;
+// app/layout.tsx on the theme script). Pages are already rendered per request (the theme
+// cookie), so this costs nothing in caching. Static files (pictures, MathJax, the dictionary) get
+// their headers from next.config.mjs instead. On Convex, convex/http.ts does this job.
 import { NextResponse, type NextRequest } from "next/server";
+import { newNonce, pageCsp } from "@/lib/security";
 
 export function middleware(req: NextRequest) {
-  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
-  const dev = process.env.NODE_ENV === "development";
-  // Only the remote problem editor (/cms) may talk to GitHub's API.
-  const cms = /^\/cms(\/|$)/.test(req.nextUrl.pathname);
-  const csp = [
-    "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}'${dev ? " 'unsafe-eval'" : ""}`, // dev: React's dev build needs eval
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
-    "font-src 'self' data:",
-    "worker-src 'self'",
-    `connect-src 'self'${cms ? " https://api.github.com" : ""}`,
-    "object-src 'none'",
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join("; ");
+  const nonce = newNonce();
+  const csp = pageCsp(nonce, req.nextUrl.pathname, process.env.NODE_ENV === "development");
   const headers = new Headers(req.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", csp); // Next.js reads the nonce from here

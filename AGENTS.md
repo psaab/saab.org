@@ -8,7 +8,7 @@ archaeology that is already documented.
 
 A modern Next.js + TypeScript replacement for the legacy Perl/CGI site
 saab.org (free online math tests, 1999–2026). Live at
-https://saab-weld.vercel.app · repo `github.com/psaab/saab.org` (`main`).
+https://saab-weld.vercel.app (and, as a static export, on Convex: see "Convex hosting" under Deploy) · repo `github.com/psaab/saab.org` (`main`).
 
 ## Read these before changing code
 
@@ -350,3 +350,34 @@ Production alias: https://saab-weld.vercel.app. The repo also builds
 cleanly for Vercel's GitHub import (root `./`, framework Next.js, no env
 vars). Confirm `curl -o /dev/null -w '%{http_code}'` 200 on `/` and one
 `/test/...` route after deploying.
+
+### Convex hosting (alternative)
+
+The same site can also be served from Convex (`convex/`, `@convex-dev/static-hosting`):
+
+```bash
+npm run build:static   # static export into out/ (and out-banks/, see below)
+CONVEX_DEPLOY_KEY=$(cat convex.token) npx convex deploy --yes
+CONVEX_DEPLOY_KEY=$(cat convex.token) npx @convex-dev/static-hosting upload --dist out --no-spa [--prod]
+CONVEX_DEPLOY_KEY=$(cat convex.token) npx @convex-dev/static-hosting upload --dist out-banks --component bankPictures --no-spa [--prod]
+```
+
+(`npm run deploy:convex` runs all four for production.) `convex.token` is a deploy key from the
+Convex dashboard (deployment → Settings → Deploy keys); the one in the workspace is for the
+development deployment, https://peaceful-octopus-860.convex.site. Production needs a production key.
+
+How it differs from Vercel, and what keeps it equal:
+- `npm run build:static` (`scripts/build-static.mjs`) builds with `STATIC_EXPORT=1`: Next.js
+  `output: "export"`, with middleware.ts set aside for the build (a static export can't have it;
+  it is always put back), and app/layout.tsx doesn't read the request.
+- There is no Next.js server, so `convex/http.ts` serves every file itself (the component's own
+  routes are not mounted: they send no security headers). It gives pages the CSP with a fresh nonce
+  (put on every `<script>` as the page is served), sets `data-theme` from the `saab-theme` cookie,
+  and sends the picture sandbox, nosniff and the other headers. Both hosts take the policy from
+  `lib/security.ts`; `next.config.mjs` repeats the plain headers and `tests/security.test.ts`
+  checks they agree. Change the policy there, never in only one host.
+- One upload holds at most 1,800 files, so the imported problems' pictures (`/banks`, about 1,500)
+  go to their own component instance, `bankPictures` (`out-banks/`). CI fails if either side passes
+  the limit.
+- Convex serves each file through a function, so files arrive slower than from Vercel's CDN
+  (about 0.4 s against 0.1 s, uncached): the first MathJax load takes longer.

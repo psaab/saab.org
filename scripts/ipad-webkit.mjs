@@ -33,6 +33,8 @@ for (const name of DEVS) for (const land of [false, true]) {
     }
     if (scratch) { await page.locator('button[aria-label="Scratchpad"]').click(); await page.waitForTimeout(600); }
     await page.waitForTimeout(800);
+    // Math typesets after MathJax's files arrive: wait for it (up to 8 s) rather than a fixed time.
+    await page.waitForFunction(() => [...document.querySelectorAll(".mj")].every((e) => e.querySelector("mjx-container")), null, { timeout: 8000 }).catch(() => {});
     const m = await page.evaluate(() => {
       const de = document.documentElement, t = document.querySelector(".scratchTools");
       const fit = t ? [...t.children].every((b) => b.getBoundingClientRect().right <= t.getBoundingClientRect().right + 0.5) : null;
