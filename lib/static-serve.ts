@@ -1,0 +1,67 @@
+// How the site's static export (npm run build) is served: by convex/http.ts in production
+// (files in Convex storage) and by scripts/serve-static.ts locally and in CI (files in out/ and
+// out-banks/). One function, so what CI tests is what production does. The policy itself is in
+// lib/security.ts.
+import {
+  PICTURE_CSP, PICTURE_DIRS, SECURITY_HEADERS, darkCookie, exportedFiles, isCms, newNonce, pageCsp, preparePage,
+} from "./security.js";
+
+export interface StoredFile {
+  contentType: string;
+  etag?: string; // quoted, e.g. "\"abc\""
+  open(): Promise<Response>; // the file's bytes (a failed response for a storage error)
+}
+// Looks a file of the export up by its path ("/test/calculus.html"); null if there is none.
+export type FindFile = (file: string) => Promise<StoredFile | null>;
+
+const PICTURES = new RegExp(`^/(${PICTURE_DIRS.join("|")})/`);
+
+function plain(status: number, text: string): Response {
+  return new Response(text, { status, headers: { ...SECURITY_HEADERS, "Content-Type": "text/plain; charset=utf-8" } });
+}
+
+export async function serveExport(request: Request, find: FindFile): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return plain(405, "Method Not Allowed");
+  let path: string;
+  try { path = decodeURIComponent(new URL(request.url).pathname); } catch { return plain(400, "Bad Request"); }
+  if (path.includes("\0") || path.includes("\\") || path.split("/").includes("..")) return plain(400, "Bad Request");
+
+  let file = "", stored: StoredFile | null = null, status = 200;
+  for (const f of exportedFiles(path)) {
+    stored = await find(f);
+    if (stored) { file = f; break; }
+  }
+  if (!stored) {
+    stored = await find("/404.html");
+    if (!stored) return plain(404, "Not Found");
+    file = "/404.html"; status = 404;
+  }
+  const html = stored.contentType.startsWith("text/html");
+  const headers: Record<string, string> = { ...SECURITY_HEADERS, "Content-Type": stored.contentType };
+
+  if (!html) {
+    if (PICTURES.test(file)) headers["Content-Security-Policy"] = PICTURE_CSP;
+    headers["Cache-Control"] = file.startsWith("/_next/static/")
+      ? "public, max-age=31536000, immutable" // content-hashed names
+      : "public, max-age=0, must-revalidate";
+    if (stored.etag) {
+      headers.ETag = stored.etag;
+      const inm = request.headers.get("If-None-Match");
+      if (status === 200 && inm?.split(",").some((t) => t.trim().replace(/^W\//, "") === stored.etag)) {
+        return new Response(null, { status: 304, headers });
+      }
+    }
+  }
+  const body = await stored.open();
+  if (!body.ok || !body.body) return plain(502, "Storage error");
+  if (!html) return new Response(request.method === "HEAD" ? null : body.body, { status, headers });
+
+  // A page: a fresh nonce and the theme from the cookie, so never cached.
+  const nonce = newNonce();
+  headers["Content-Security-Policy"] = pageCsp(nonce, path);
+  headers["Cache-Control"] = "private, no-store";
+  headers.Vary = "Cookie";
+  if (isCms(path)) headers["Referrer-Policy"] = "no-referrer";
+  const page = preparePage(await body.text(), nonce, darkCookie(request.headers.get("Cookie")));
+  return new Response(request.method === "HEAD" ? null : page, { status, headers });
+}

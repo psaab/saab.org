@@ -112,7 +112,7 @@ async function ensurePr(gh: GitHub, who: Who, s: Session): Promise<{ session: Se
         `Edits to \`${DIR}/\` (and pictures in \`public/canned/\`) made in the web editor (\`/cms\`) by ${who.login}. Each save is a commit on this branch.`,
         "",
         "- CI runs `npm test`: the validator, grading in every answer mode, MathJax, duplicates, pictures, every live item served by a test, and that no live id or variant was removed.",
-        "- To publish: merge, then deploy as usual (`npx vercel deploy --prod`).",
+        "- To publish: merge, then deploy as usual (`npm run deploy`, to Convex).",
       ].join("\n"),
     });
     return { session: { ...s, number: pr.number, url: pr.html_url, title: pr.title } };

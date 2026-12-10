@@ -40,7 +40,7 @@ templates (`data/banks/`, regenerated from the original Perl) and the generators
 
 ## From anywhere: the web editor
 
-`https://saab-weld.vercel.app/cms` is the same editor without a local checkout. Sign in with a
+`https://tests.saab.org/cms` is the same editor without a local checkout. Sign in with a
 GitHub [fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to
 the repository, with **Contents** and **Pull requests** read and write. Choose **Start new edits**
 (or continue an open pull request from the editor), edit, and press **Commit**: each commit goes

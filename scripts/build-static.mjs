@@ -1,4 +1,4 @@
-// Static export of the site for Convex hosting (convex/http.ts serves it): `npm run build:static`
+// Static export of the site for Convex hosting (convex/http.ts serves it): `npm run build`
 // writes out/. A static export can't have middleware, so middleware.ts is set aside during the
 // build and always put back; convex/http.ts does its job (the CSP nonce, the theme cookie).
 // One Convex upload holds at most 1,800 files, so the imported problems' pictures move to

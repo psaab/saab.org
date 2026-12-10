@@ -12,7 +12,7 @@ Never trust HTTP 200s or unit tests alone for visual/UI changes—drive the real
 
 ## Steps
 
-1. **Build the production app** (also copies self-hosted MathJax into `public/mathjax/` via `prebuild`):
+1. **Build the static export** that is deployed (also copies self-hosted MathJax into `public/mathjax/`):
    ```bash
    npm run build
    ```
@@ -25,7 +25,7 @@ Never trust HTTP 200s or unit tests alone for visual/UI changes—drive the real
      ```bash
      bash .agents/skills/browser-verify/scripts/verify-sweep.sh grade3-2020a-1,calculus,moe-duv /tmp/saab-shots --home --dark
      ```
-   - The helper verifies CDP on `127.0.0.1:9222`, starts a fresh `npx next start` on a free port (so it never hits a stale `.next/` manifest), navigates headless Chrome via the Docker gateway `http://172.18.0.1:<port>`, checks MathJax typesetting (`mathErr === 0`, `solMathErr === 0`), broken images, console/network errors, grading feedback, and dark-mode reload persistence, and stops the server on exit.
+   - The helper verifies CDP on `127.0.0.1:9222`, serves `out/` on a free port through `scripts/serve-static.ts` (the same code as production, `lib/static-serve.ts`), navigates headless Chrome via the Docker gateway `http://172.18.0.1:<port>`, checks MathJax typesetting (`mathErr === 0`, `solMathErr === 0`), broken images, console/network errors, grading feedback, and dark-mode reload persistence, and stops the server on exit.
    - Exits **non-zero** if any check fails.
 3. **Inspect screenshots visually**:
    - Open at least one question (`<id>-q.png`) and answer (`<id>-a.png`) screenshot (plus `home.png` / `dark-progress.png` when `--home`/`--dark` were used) using `read_file`.
@@ -34,5 +34,5 @@ Never trust HTTP 200s or unit tests alone for visual/UI changes—drive the real
 ## Troubleshooting
 
 - **CDP unreachable (`127.0.0.1:9222`)**: confirm the `headless-shell` container is running; if it is unavailable, report the block instead of faking browser checks.
-- **Connection refused from Chrome to `172.18.0.1:3100`**: ensure Next.js binds to `0.0.0.0` (default for `next start -p 3100`), not `127.0.0.1`.
-- **Untypeset math (`.mj:not([data-done])`)**: confirm `public/mathjax/tex-svg.js` exists (`node scripts/copy-mathjax.mjs`) and check CSP headers in `next.config.mjs`.
+- **Connection refused from Chrome to `172.18.0.1:3100`**: ensure the server binds to `0.0.0.0` (`npm run serve:static` does by default), not `127.0.0.1`.
+- **Untypeset math (`.mj:not([data-done])`)**: confirm `public/mathjax/tex-svg.js` exists (`node scripts/copy-mathjax.mjs`) and check the CSP in `lib/security.ts`. To check the live site, pass `https://tests.saab.org` to `scripts/browser-sweep.mjs` directly.

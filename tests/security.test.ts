@@ -46,3 +46,49 @@ test("Convex: URL paths map to exported files", () => {
   assert.deepStrictEqual(exportedFiles("/test/calculus.txt"), ["/test/calculus.txt"]);
   assert.deepStrictEqual(exportedFiles("/banks/a/p1.gif"), ["/banks/a/p1.gif"]);
 });
+
+test("serveExport (Convex and serve:static): status, headers, nonce, 304, no escaping the export", async () => {
+  const { serveExport } = await import("../lib/static-serve.js");
+  const files: Record<string, [string, string]> = {
+    "/index.html": ["text/html; charset=utf-8", '<html lang="en" data-theme="light"><script>x()</script></html>'],
+    "/test/calculus.html": ["text/html; charset=utf-8", "<p>calc</p><script src=\"/a.js\"></script>"],
+    "/404.html": ["text/html; charset=utf-8", "<p>not here</p>"],
+    "/banks/a.gif": ["image/gif", "GIF89a"],
+    "/_next/static/chunks/a-1b2c3d.js": ["application/javascript", "1"],
+    "/cms.html": ["text/html; charset=utf-8", "<p>cms</p>"],
+  };
+  const find = async (f: string) => files[f] ? { contentType: files[f][0], etag: `"e${f.length}"`, open: async () => new Response(files[f][1]) } : null;
+  const get = (path: string, h: Record<string, string> = {}) => serveExport(new Request(`https://x${path}`, { headers: h }), find);
+
+  const home = await get("/", { Cookie: "saab-theme=dark" });
+  const nonce = home.headers.get("Content-Security-Policy")!.match(/'nonce-([^']+)'/)![1];
+  const body = await home.text();
+  assert.ok(body.includes(`<script nonce="${nonce}">`) && body.includes('data-theme="dark"'));
+  assert.strictEqual(home.headers.get("Cache-Control"), "private, no-store");
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) assert.strictEqual(home.headers.get(k), v);
+  assert.notStrictEqual(nonce, (await get("/")).headers.get("Content-Security-Policy")!.match(/'nonce-([^']+)'/)![1]);
+
+  assert.match(await (await get("/test/calculus")).text(), /calc/);
+  const miss = await get("/nope");
+  assert.strictEqual(miss.status, 404); assert.match(await miss.text(), /not here/);
+  assert.ok(miss.headers.get("Content-Security-Policy")?.includes("'nonce-"));
+
+  const pic = await get("/banks/a.gif");
+  assert.strictEqual(pic.headers.get("Content-Security-Policy"), PICTURE_CSP);
+  assert.strictEqual(pic.headers.get("Content-Type"), "image/gif");
+  assert.strictEqual((await get("/banks/a.gif", { "If-None-Match": pic.headers.get("ETag")! })).status, 304);
+  assert.match((await get("/_next/static/chunks/a-1b2c3d.js")).headers.get("Cache-Control")!, /immutable/);
+
+  const cms = await get("/cms");
+  assert.strictEqual(cms.headers.get("Referrer-Policy"), "no-referrer");
+  assert.match(cms.headers.get("Content-Security-Policy")!, /api\.github\.com/);
+
+  // Paths out of the export: the URL parser folds "..", the rest is refused; never a lookup outside.
+  const asked: string[] = [];
+  const spy = async (f: string) => { asked.push(f); return find(f); };
+  for (const bad of ["/%2e%2e/etc/passwd", "/a/../../x", "/%00", "/%E0%A4%A", "/a%5c..%5cb", "/a/%2e%2e%2f%2e%2e%2fx"]) {
+    const r = await serveExport(new Request(`https://x${bad}`), spy);
+    assert.ok(r.status === 400 || r.status === 404, `${bad}: ${r.status}`);
+  }
+  assert.ok(asked.every((f) => !f.split("/").includes("..") && !f.includes("\\") && !f.includes("\0")), asked.join(" "));
+});

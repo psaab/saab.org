@@ -7,7 +7,7 @@ for his grandchildren. The problem banks, templates, worked solutions and
 drills here are his; this rewrite modernises how they are delivered. See
 the site's About page (`app/about/page.tsx`).*
 
-**Live: https://saab-weld.vercel.app**
+**Live: https://tests.saab.org**
 
 Free online tests and math drills, rebuilt from the original Perl/CGI site
 (1999–2026, Elias Saab) as a modern Next.js + TypeScript app. The problems
@@ -22,7 +22,7 @@ fields/cookies, no shell calls, no uploads.
 npm install
 npm run dev    # http://localhost:3000 (this machine only; npm run dev:lan for a tablet on your network)
 # or production:
-npm run build && npm run start
+npm run build && npm run serve:static   # the static export, served as in production (:3100)
 ```
 
 ## What's here
@@ -100,5 +100,5 @@ prefer `chmod 600`).
 ```bash
 npm test         # 100+ tests: every test, option and bank variant is graded
 npm run typecheck
-npm run build    # production build
+npm run build    # the static export that is deployed (to Convex: npm run deploy)
 ```

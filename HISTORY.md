@@ -179,6 +179,16 @@ maths-online puzzles became real drag-or-click boards scored per pair
 (partial credit also restores the factor drill's per-factor scoring), and
 the sixteen orphaned elementary one-topic drills became tests of their own.
 
+## Moving to Convex (December 2026)
+
+The site moved from Vercel to Convex, at https://tests.saab.org. Convex serves files, not a
+Next.js server, so the site became a static export, and a small Convex HTTP function serves it.
+Convex's hosting component sends no security headers, so that function does what middleware
+did on Vercel: a fresh CSP nonce on every page's scripts, the theme from the cookie, the
+picture sandbox. The same code serves the export locally and in CI (`npm run serve:static`), so
+what is tested is what runs. Convex takes at most 1,800 files per upload, so the 1,483 imported
+problem pictures went into a second instance.
+
 ## Where things stand
 
 The site now serves the original problems: about 5,700 templates across

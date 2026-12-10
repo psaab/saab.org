@@ -8,7 +8,7 @@ archaeology that is already documented.
 
 A modern Next.js + TypeScript replacement for the legacy Perl/CGI site
 saab.org (free online math tests, 1999–2026). Live at
-https://saab-weld.vercel.app and https://tests.saab.org (Convex, a static export: see "Convex hosting" under Deploy) · repo `github.com/psaab/saab.org` (`main`).
+https://tests.saab.org (Convex, a static export: see "Deploy (Convex)") · repo `github.com/psaab/saab.org` (`main`).
 
 ## Read these before changing code
 
@@ -103,8 +103,8 @@ npm run dev            # http://localhost:3000 (127.0.0.1 only; `npm run dev:lan
                        # tablet or phone on your network: it has no admin API)
 npm test               # every test × option × seeds, every bank variant graded
 npx tsc --noEmit       # typecheck — must be clean
-npm run build          # production build — must pass
-npm run start -- -p 3100
+npm run build          # the static export (what is deployed) into out/ — must pass
+npm run serve:static   # serve out/ on :3100 exactly as production does (for the browser sweep)
 python3 scripts/import-banks.py [bank]   # regenerate data/banks from ./saab (bank: calculus, hsm, …)
 python3 scripts/import-data.py [vocab|dmv|dict]  # regenerate vocabulary, DMV, dictionary (DMV corrections: DMV_FIXES;
                                          # explanations: data/dmv-why.json, one per question, same order;
@@ -126,8 +126,8 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
 
 - **Never commit** `saab/`, `*.token`, `.vercel/`, `node_modules/`, `.next/`.
   `.gitignore` already covers them — check `git status` before committing.
-  `github-saab.token` (GitHub push) and `./vercel.token` (project-scoped
-  Vercel token for project `saab`) live in the workspace root. Use them via
+  `github-saab.token` (GitHub push), `convex.token` (Convex production deploy key) and
+  `convex-dev.token` (development deployment) live in the workspace root. Use them via
   env/`--token` without printing their contents. `chmod 600` them.
 - **Legacy tree is reference only.** Port behavior from `./saab/<same path
   as the old URL>` (see TEST_MAP §8). Do not copy its defects: shared tmp
@@ -178,12 +178,13 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   vocab blocks-of-30, DMV 10/20/30/40). They are `options` on the TestDefs.
 - **No accounts/server state.** Tests run fully client-side; custom vocab
   files are parsed in the browser (1 MB cap, never uploaded); progress is
-  localStorage with a visible failure warning. Keep the security headers intact: pages get
-  their CSP from `middleware.ts` (a per-request script nonce, no `'unsafe-inline'` for scripts:
-  any inline script needs `nonce`, as the theme script in app/layout.tsx has), and
-  `next.config.mjs` adds nosniff, `X-Frame-Options`, the referrer policy and a no-script
-  sandbox CSP for the picture folders (`/canned`, `/banks`, `/dmv`), which are also served on
-  their own on this origin.
+  localStorage with a visible failure warning. Keep the security headers intact. The policy is in `lib/security.ts`:
+  pages get a CSP with a per-request script nonce (no `'unsafe-inline'` for scripts), and every
+  file gets nosniff, `X-Frame-Options`, the referrer policy, and for the picture folders
+  (`/canned`, `/banks`, `/dmv`, also served on their own on this origin) a no-script sandbox CSP.
+  In production `serveExport` (lib/static-serve.ts, run by convex/http.ts) applies it and puts
+  the nonce on every script of the exported page, so a new inline script needs nothing more;
+  under `next dev` middleware.ts and next.config.mjs apply it.
 - **Text from other people is untrusted.** Custom sets and custom vocabulary come from anyone
   with a link or a file. MathJax runs with `ui/safe` (no links, styles, classes or ids in
   formulas; the html extension is never autoloaded); custom-set problems are each validated on
@@ -305,8 +306,8 @@ bank to a `cms/<login>-<time>` branch; the first opens a pull request, and later
 continue an open one. Commits are refused with a conflict if the file changed on GitHub since it
 was loaded (blob sha), and the same save rules as the local admin apply (`saveGate` in
 lib/canned.ts, against `main`). Nothing reaches the site until the owner merges and deploys.
-Only `/cms` may connect to `https://api.github.com` (path-scoped CSP in middleware.ts, plus
-`Referrer-Policy: no-referrer` in next.config.mjs); never widen the site-wide policy. The token
+Only `/cms` may connect to `https://api.github.com` (path-scoped CSP in lib/security.ts, plus
+`Referrer-Policy: no-referrer`, set by serveExport and next.config.mjs); never widen the site-wide policy. The token
 is kept in `sessionStorage` only (this tab), never on the device. Pictures uploaded there are
 committed to the same branch; a new skill still needs a kind in `lib/tests/canned.ts`.
 
@@ -327,7 +328,7 @@ canonical order.
 
 `.github/workflows/ci.yml` runs on pushes to `main`, pull requests and by hand, with three jobs:
 - **check** (required): `npm ci`, typecheck, `npm test`, the canned permanent-id rules against
-  the pull request's base or the previous push (`scripts/check-canned-edits.ts`), `npm run build`;
+  the pull request's base or the previous push (`scripts/check-canned-edits.ts`), `npm run build` (the static export, within the upload limit);
 - **browser**: the production build in headless Chrome, sweeping every test plus home and dark
   mode (`scripts/browser-sweep.mjs`; `CDP=host:port` picks the Chrome). Screenshots are
   uploaded when it fails;
@@ -339,48 +340,41 @@ CI only checks; deploys stay manual (below). Changing `.github/workflows/` needs
 workflow permission (the workspace token has it). Check a run with
 `gh run list -R psaab/saab.org -L 3`.
 
-## Deploy
+## Deploy (Convex)
+
+The site is hosted on Convex (`convex/`, `@convex-dev/static-hosting`) at **https://tests.saab.org**
+(a custom domain on the production deployment, https://proper-mosquito-620.convex.site). It used
+to be on Vercel (https://saab-weld.vercel.app, no longer deployed).
 
 ```bash
 git push origin main    # GitHub (credential helper with GH_TOKEN from github-saab.token)
-VERCEL_TOKEN=$(cat vercel.token) npx vercel deploy --prod --yes   # project `saab`
+CONVEX_DEPLOY_KEY=$(cat convex.token) npm run deploy   # build, functions, then both uploads
 ```
 
-Production alias: https://saab-weld.vercel.app. The repo also builds
-cleanly for Vercel's GitHub import (root `./`, framework Next.js, no env
-vars). Confirm `curl -o /dev/null -w '%{http_code}'` 200 on `/` and one
-`/test/...` route after deploying.
+`npm run deploy` runs `npm run build`, `npx convex deploy`, and two uploads:
+`npx @convex-dev/static-hosting upload --dist out --no-spa --prod` and the same for `out-banks`
+with `--component bankPictures`. Deploy keys come from the Convex dashboard (deployment →
+Settings → Deploy keys): `convex.token` is production, `convex-dev.token` the development
+deployment (https://peaceful-octopus-860.convex.site; run the steps by hand without `--prod`,
+with `CONVEX_DEPLOY_KEY=$(cat convex-dev.token)`, to try something there first). A picture upload
+can fail with a passing 500 from Convex storage: rerun that upload. After deploying, run the
+browser sweep against https://tests.saab.org (it takes the live URL like any other).
 
-### Convex hosting (alternative)
-
-The same site can also be served from Convex (`convex/`, `@convex-dev/static-hosting`):
-
-```bash
-npm run build:static   # static export into out/ (and out-banks/, see below)
-CONVEX_DEPLOY_KEY=$(cat convex.token) npx convex deploy --yes
-CONVEX_DEPLOY_KEY=$(cat convex.token) npx @convex-dev/static-hosting upload --dist out --no-spa [--prod]
-CONVEX_DEPLOY_KEY=$(cat convex.token) npx @convex-dev/static-hosting upload --dist out-banks --component bankPictures --no-spa [--prod]
-```
-
-(`npm run deploy:convex` runs all four for production.) Deploy keys come from the Convex
-dashboard (deployment → Settings → Deploy keys). In the workspace, `convex.token` is the
-production key (https://proper-mosquito-620.convex.site, also at https://tests.saab.org: a custom domain, CNAME to convex.domains) and `convex-dev.token` the development
-one (https://peaceful-octopus-860.convex.site, uploads without `--prod`). A picture upload can fail
-with a passing 500 from Convex storage: rerun that upload. A custom domain needs the Convex Pro
-plan and is added under the production deployment's settings.
-
-How it differs from Vercel, and what keeps it equal:
-- `npm run build:static` (`scripts/build-static.mjs`) builds with `STATIC_EXPORT=1`: Next.js
-  `output: "export"`, with middleware.ts set aside for the build (a static export can't have it;
-  it is always put back), and app/layout.tsx doesn't read the request.
-- There is no Next.js server, so `convex/http.ts` serves every file itself (the component's own
-  routes are not mounted: they send no security headers). It gives pages the CSP with a fresh nonce
-  (put on every `<script>` as the page is served), sets `data-theme` from the `saab-theme` cookie,
-  and sends the picture sandbox, nosniff and the other headers. Both hosts take the policy from
-  `lib/security.ts`; `next.config.mjs` repeats the plain headers and `tests/security.test.ts`
-  checks they agree. Change the policy there, never in only one host.
+How the site is served:
+- `npm run build` (`scripts/build-static.mjs`) is a static export: `STATIC_EXPORT=1`, Next.js
+  `output: "export"` into `out/`, with middleware.ts set aside for the build (a static export
+  can't have it; it is always put back) and app/layout.tsx not reading the request.
+- There is no Next.js server. `convex/http.ts` serves every file through `serveExport`
+  (`lib/static-serve.ts`); the component's own routes are not mounted, as they send no security
+  headers. Pages get the CSP with a fresh nonce, put on every `<script>` as the page is served,
+  and `data-theme` from the `saab-theme` cookie; everything gets the picture sandbox, nosniff and
+  the other headers (`lib/security.ts`). `npm run serve:static` (`scripts/serve-static.ts`) serves
+  `out/` locally through the same `serveExport`, so local checks and CI test what production does.
+- `npm run dev` / `npm run admin` still run `next dev`, where middleware.ts and the headers in
+  next.config.mjs apply the same policy (`tests/security.test.ts` checks the copies agree).
+  Change the policy in lib/security.ts, never in only one place.
 - One upload holds at most 1,800 files, so the imported problems' pictures (`/banks`, about 1,500)
   go to their own component instance, `bankPictures` (`out-banks/`). CI fails if either side passes
   the limit.
-- Convex serves each file through a function, so files arrive slower than from Vercel's CDN
-  (about 0.4 s against 0.1 s, uncached): the first MathJax load takes longer.
+- Convex serves each file through a function, so files arrive slower than from a CDN (about
+  0.2–0.4 s each, uncached): the first MathJax load takes longer.

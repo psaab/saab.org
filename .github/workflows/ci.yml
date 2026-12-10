@@ -1,13 +1,13 @@
 # CI for saab.org (docs/ADMIN_RESEARCH.md, phase 5). Three jobs, in parallel:
 #   check    typecheck, npm test (every test × options × seeds, every bank variant graded,
 #            every canned item in every answer mode, MathJax), the canned permanent-id rules
-#            against the previous version (scripts/check-canned-edits.ts), production build.
-#   browser  the production build in headless Chrome: every test opened, started, answered and
+#            against the previous version (scripts/check-canned-edits.ts), the build (the static export).
+#   browser  the static export, served as in production (npm run serve:static), in headless Chrome: every test opened, started, answered and
 #            checked (scripts/browser-sweep.mjs), plus home and dark mode. Screenshots are
 #            uploaded when it fails.
 #   content  the content report (npm run content-report): inventory and quality flags, shown in
 #            the run summary and uploaded. Informational: it never fails the run.
-# Deploys stay manual (Vercel CLI); this only checks.
+# Deploys stay manual (npm run deploy, to Convex); this only checks.
 name: CI
 on:
   push:
@@ -51,10 +51,9 @@ jobs:
           else echo "nothing to compare with"; exit 0; fi
           git fetch --no-tags --depth=1 origin "$base"
           node .test-build/scripts/check-canned-edits.js "$base"
-      - run: npm run build
-      - name: Static export (Convex hosting) still builds, within the upload limit
+      - name: Build the static export (what Convex serves), within Convex's upload limit
         run: |
-          npm run build:static
+          npm run build
           for d in out out-banks; do n=$(find $d -type f | wc -l); echo "$d: $n files"; [ "$n" -le 1800 ]; done
           git diff --exit-code -- middleware.ts
 
@@ -70,9 +69,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Start the site and Chrome
+      - name: Start the site (the static export, served as in production) and Chrome
         run: |
-          npm run start -- -p 3100 > server.log 2>&1 &
+          npm run serve:static -- 3100 127.0.0.1 > server.log 2>&1 &
           google-chrome --headless=new --remote-debugging-port=9222 --no-first-run --no-default-browser-check \
             --disable-gpu --user-data-dir="$RUNNER_TEMP/chrome" about:blank > chrome.log 2>&1 &
           for i in $(seq 60); do

@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const dev = process.env.NODE_ENV === "development";
-// `npm run build:static` (scripts/build-static.mjs): a static export for Convex hosting. There is no
+// `npm run build` (scripts/build-static.mjs): a static export for Convex hosting. There is no
 // Next.js server then, so convex/http.ts sends the headers below and the page CSP instead.
 const staticExport = process.env.STATIC_EXPORT === "1";
 // Pages get their Content-Security-Policy (with a per-request script nonce) from middleware.ts.

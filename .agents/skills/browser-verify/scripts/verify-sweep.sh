@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build-checked browser sweep runner: ensures CDP is up, starts Next.js on
-# port 3100 if needed, runs scripts/browser-sweep.mjs against the Docker
+# Build-checked browser sweep runner: ensures CDP is up, serves the static export
+# (npm run build) as production does, on a free port, runs scripts/browser-sweep.mjs against the Docker
 # gateway (172.18.0.1:3100), and cleans up any server it launched.
 #
 # Usage:
@@ -24,7 +24,7 @@ if ! curl -sf http://127.0.0.1:9222/json/version >/dev/null; then
   exit 1
 fi
 
-# Always start a fresh server on a free port so we never hit a stale .next/ manifest.
+# Always start a fresh server on a free port.
 if [ -z "$PORT" ]; then
   PORT=$(node -e 'const s = require("net").createServer(); s.listen(0, "0.0.0.0", () => { console.log(s.address().port); s.close(); });')
 fi
@@ -38,15 +38,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
-node scripts/copy-mathjax.mjs >/dev/null
-npx next start -H 0.0.0.0 -p "$PORT" >/tmp/saab-verify-server.log 2>&1 &
+npx tsc -p tsconfig.test.json
+node .test-build/scripts/serve-static.js "$PORT" 0.0.0.0 >/tmp/saab-verify-server.log 2>&1 &
 STARTED_PID=$!
 for _ in $(seq 1 40); do
   if curl -sf "http://127.0.0.1:${PORT}/" >/dev/null 2>&1; then break; fi
   sleep 0.25
 done
 if ! curl -sf "http://127.0.0.1:${PORT}/" >/dev/null 2>&1; then
-  echo "ERROR: Next.js server failed to start on port ${PORT}:" >&2
+  echo "ERROR: the static server failed to start on port ${PORT}:" >&2
   cat /tmp/saab-verify-server.log >&2
   exit 1
 fi
