@@ -362,9 +362,12 @@ CONVEX_DEPLOY_KEY=$(cat convex.token) npx @convex-dev/static-hosting upload --di
 CONVEX_DEPLOY_KEY=$(cat convex.token) npx @convex-dev/static-hosting upload --dist out-banks --component bankPictures --no-spa [--prod]
 ```
 
-(`npm run deploy:convex` runs all four for production.) `convex.token` is a deploy key from the
-Convex dashboard (deployment → Settings → Deploy keys); the one in the workspace is for the
-development deployment, https://peaceful-octopus-860.convex.site. Production needs a production key.
+(`npm run deploy:convex` runs all four for production.) Deploy keys come from the Convex
+dashboard (deployment → Settings → Deploy keys). In the workspace, `convex.token` is the
+production key (https://proper-mosquito-620.convex.site) and `convex-dev.token` the development
+one (https://peaceful-octopus-860.convex.site, uploads without `--prod`). A picture upload can fail
+with a passing 500 from Convex storage: rerun that upload. A custom domain needs the Convex Pro
+plan and is added under the production deployment's settings.
 
 How it differs from Vercel, and what keeps it equal:
 - `npm run build:static` (`scripts/build-static.mjs`) builds with `STATIC_EXPORT=1`: Next.js
