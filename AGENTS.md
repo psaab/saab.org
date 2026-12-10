@@ -8,7 +8,7 @@ archaeology that is already documented.
 
 A modern Next.js + TypeScript replacement for the legacy Perl/CGI site
 saab.org (free online math tests, 1999–2026). Live at
-https://saab-weld.vercel.app (and, as a static export, on Convex: see "Convex hosting" under Deploy) · repo `github.com/psaab/saab.org` (`main`).
+https://saab-weld.vercel.app and https://tests.saab.org (Convex, a static export: see "Convex hosting" under Deploy) · repo `github.com/psaab/saab.org` (`main`).
 
 ## Read these before changing code
 
@@ -364,7 +364,7 @@ CONVEX_DEPLOY_KEY=$(cat convex.token) npx @convex-dev/static-hosting upload --di
 
 (`npm run deploy:convex` runs all four for production.) Deploy keys come from the Convex
 dashboard (deployment → Settings → Deploy keys). In the workspace, `convex.token` is the
-production key (https://proper-mosquito-620.convex.site) and `convex-dev.token` the development
+production key (https://proper-mosquito-620.convex.site, also at https://tests.saab.org: a custom domain, CNAME to convex.domains) and `convex-dev.token` the development
 one (https://peaceful-octopus-860.convex.site, uploads without `--prod`). A picture upload can fail
 with a passing 500 from Convex storage: rerun that upload. A custom domain needs the Convex Pro
 plan and is added under the production deployment's settings.
