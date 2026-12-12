@@ -7,6 +7,8 @@ import { CATALOG, type Entry } from "@/lib/catalog";
 import { LEVELS as STAGES, levelCount, levelOf, type Level } from "@/lib/levels";
 import { loadResults, type Result } from "@/lib/progress";
 import { dueItems, dueLabel, loadLearning, nextDue, LEVELS, type Skill } from "@/lib/learning";
+import { PLAY } from "@/lib/features";
+import { TRACKS, loadPlay } from "@/lib/play";
 
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]));
 const LEVEL_KEY = "saab-level";
@@ -30,10 +32,12 @@ export default function Home() {
   const [skillsBy, setSkillsBy] = useState<Record<string, Skill[]>>({});
   const [recent, setRecent] = useState<Result[]>([]);
   const [review, setReview] = useState<{ due: number; queued: number; next?: number; practiced: number } | null>(null);
+  const [playOn, setPlayOn] = useState(false); // the Grade 3 daily practice (/play), unless turned off on this device
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const rows = loadResults();
+    setPlayOn(PLAY && !loadPlay().off);
     // The level shown: a /?level= link, else the one picked last in this browser, else the level
     // of the most recent test taken here (a calculus student isn't sent to Grade 3), else Grade 3.
     const want = new URLSearchParams(window.location.search).get("level")
@@ -194,6 +198,12 @@ export default function Home() {
           </div>
           <section className="levelPanel" aria-label={current.name}>
             <h2>{current.name}</h2>
+            {playOn && TRACKS.some((t) => t.id === current.id) && (
+              <div className="reviewStrip">
+                <div><strong>Daily practice.</strong><span className="muted small"> One button: about ten {current.name} problems picked for you, with hints, stars and a review of what was missed.</span></div>
+                <div className="row"><Link className="btn primary" href={`/play?track=${current.id}`}>Start today’s practice</Link></div>
+              </div>
+            )}
             {groups(current)}
           </section>
         </>

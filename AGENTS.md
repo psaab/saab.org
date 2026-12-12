@@ -21,6 +21,7 @@ https://tests.saab.org (Convex, a static export: see "Deploy (Convex)") · repo 
 | [docs/AUDIT.md](docs/AUDIT.md) | Audit of every original CGI vs this rewrite, and what was done about each finding |
 | [docs/GRADE3_PLAN.md](docs/GRADE3_PLAN.md) | The Grade 3 track: chapters, lessons, objectives, how to use it, quality gates |
 | [docs/UX_RESEARCH.md](docs/UX_RESEARCH.md) | UX research (two merged passes): what shipped (A1–A8, layout pass), the open roadmap (P0-n/P1-n/P2-n), decisions owed, what not to do |
+| [docs/PLAY.md](docs/PLAY.md) | Daily practice at `/play` (a trial; Grade 3 and Elementary tracks): how a session is chosen, how to add a track, what it reuses, how to check it, how to turn it off or remove it |
 
 ## Layout
 
@@ -35,6 +36,7 @@ app/            Next.js App Router pages
   about/          About saab.org and Elias Saab
   admin/          local admin browser (*.dev.tsx, dev only; see "Local admin")
   review/         spaced review queue and mixed review (lib/learning.ts, lib/review-gen.ts)
+  play/           daily practice (Grade 3 and Elementary tracks): one button, the site picks the problems (docs/PLAY.md; switch in lib/features.ts)
 components/
   Runner.tsx      setup → run → results → try again; option groups, retries, timed mode (timer can be
                   turned off), exam mode (answers at the end, flag / jump), endless practice

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { loadResults, clearResults, importResults, type Result } from "@/lib/progress";
 import { fmtScore } from "@/lib/grade";
 import { clearLog, importLog, loadLog } from "@/lib/problemlog";
+import { clearPlay, loadPlay, mergePlay, parsePlay, savePlay } from "@/lib/play";
 import { LEVELS, clearLearning, dueItems, loadLearning, loadRewards, mergeStores, milestones, parseStore, rhythm, saveLearning, saveRewards, skillKey, streakInfo, toMastered, type Store } from "@/lib/learning";
 
 const REVIEW_IDS = new Set(["review", "mixed-review"]);
@@ -21,7 +22,7 @@ export default function Progress() {
 
   const exportJson = () => {
     // A backup: test results plus the review queue, skill levels and problem log.
-    const blob = new Blob([JSON.stringify({ version: 2, results: rows, learning: learn, log: loadLog() }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ version: 2, results: rows, learning: learn, log: loadLog(), play: loadPlay() }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = `saab-progress-${new Date().toISOString().slice(0, 10)}.json`;
@@ -33,7 +34,7 @@ export default function Progress() {
     // Version 2 backups are {results, learning}; older ones are a list of results.
     let data: unknown = null;
     try { data = JSON.parse(text); } catch { /* importResults reports it */ }
-    const backup = data && typeof data === "object" && !Array.isArray(data) ? data as { results?: unknown; learning?: unknown; log?: unknown } : null;
+    const backup = data && typeof data === "object" && !Array.isArray(data) ? data as { results?: unknown; learning?: unknown; log?: unknown; play?: unknown } : null;
     const res = importResults(backup ? JSON.stringify(backup.results ?? []) : text);
     if (!res.ok) { setMsg({ ok: false, text: res.error }); return; }
     let extra = "";
@@ -42,6 +43,7 @@ export default function Progress() {
       if (saveLearning(merged)) { setLearn(merged); extra = " and the review queue and skill levels"; }
     }
     if (backup?.log) importLog(backup.log);
+    if (backup?.play) savePlay(mergePlay(loadPlay(), parsePlay(backup.play))); // pets and the practice record of /play
     setRows(res.rows); setMsg({ ok: true, text: `Restored ${res.added} new ${res.added === 1 ? "run" : "runs"}${extra}.` });
   };
 
@@ -190,7 +192,7 @@ export default function Progress() {
             <div className="row">
               <button type="button" onClick={exportJson}>Back up (download)</button>
               <button type="button" onClick={() => fileRef.current?.click()}>Restore a backup</button>
-              <button className="danger" onClick={() => { if (confirm("Delete all saved results, skill levels, review problems and the problem log from this browser?")) { clearResults(); clearLearning(); clearLog(); setRows([]); setLearn(loadLearning()); setMsg(null); } }}>Clear progress</button>
+              <button className="danger" onClick={() => { if (confirm("Delete all saved results, skill levels, review problems and the problem log from this browser?")) { clearResults(); clearLearning(); clearLog(); clearPlay(); setRows([]); setLearn(loadLearning()); setMsg(null); } }}>Clear progress</button>
             </div>
           </div>
         </>
