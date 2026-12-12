@@ -688,7 +688,9 @@ def engine_items(specs, lib, item_id=lambda f: os.path.basename(f)[:-4]):
     for r in rows:
         if r.get("error") or not r.get("finish_called"): r["error"] = r.get("error") or "no FinishProblem"; continue
         if r["file"] in ENGINE_DROP: r["error"] = "dropped: broken in the original"; continue
-        for pat, rep in ENGINE_PATCH.get(r["file"], ()):
+        if ENGINE_SKIP.get(r["file"], lambda _r: False)(r): r["skip"] = True; continue
+        # The elementary series (2021–23) shares a few slips of English across many templates.
+        for pat, rep in (ELEMENTARY_WORDING if r["file"].startswith("forab/allforabtest/") else ()) + tuple(ENGINE_PATCH.get(r["file"], ())):
             fix = lambda s: re.sub(pat, rep, s) if isinstance(s, str) else s
             r["prompt"], r["solution"], r["correct_value"] = fix(r.get("prompt")), fix(r.get("solution")), fix(r.get("correct_value"))
             r["choices"] = [fix(c) for c in (r.get("choices") or [])]
@@ -705,11 +707,44 @@ def engine_items(specs, lib, item_id=lambda f: os.path.basename(f)[:-4]):
         else:
             r["answer"], r["distractors"] = ch[li], ch[:li] + ch[li+1:]
         r["question"] = r.get("prompt") or ""
-    by, errors = item_variants(rows, img)
+    by, errors = item_variants([r for r in rows if not r.get("skip")], img)
     items = [{"id": item_id(f), "v": vs} for f, vs in sorted(by.items(), key=lambda kv: int(re.search(r"p(\d+)\.cgi$", kv[0]).group(1)))]
     return items, errors
 
+# Parameter sets whose answer key is wrong in the original (the other sets of the template stay).
+ENGINE_SKIP = {
+    # "to the nearest half inch", answer n + 1, but the arrow is drawn at n + 5/8 + 1/16 when p = 5,
+    # which is nearer n + 1/2 (found by tests/bankpics.test.ts: the redrawn ruler disagreed).
+    "forab/allforabtest/measurement/p18.cgi": lambda r: any(int(m) % 8 == 5 for m in re.findall(r"ReadRulerNearestQuarter_(\d+)\.gif", r.get("prompt") or "")),
+}
 FORAB_LIB = ["--lib", "forab/mylibforab.cgi"]
+# Wording fixed in every elementary template (question, choices, answer and solution). These
+# templates are about whole numbers only, so "tenths" there always means the tens place.
+BR = r"(?:\s|<br\s*/?>)*"
+GAP, CLOCK = r"(?:\s|&nbsp;|<[^>]*>)*", r"[\d:]+(?:\s|&nbsp;)*[AP]\.M\."
+ELEMENTARY_WORDING = (
+    (r"stands\s+is\s+in", "is in"),
+    (r"\btenths\b", "tens"),
+    (r"Some,\s+also\s+will\s+ask:", "In other words:"),
+    (r"How much time has pass\?" + BR, "How much time passes from "),
+    (r"\?" + BR + r"\?", "?"),                                   # "...P.M.? ?"
+    (r"(from" + GAP + CLOCK + GAP + "to" + GAP + CLOCK + r")\?(?=" + GAP + r"How long)", r"\1"),
+    (r"hike," + GAP + "They" + GAP + "arrived" + GAP, "hike. They arrived at "),
+    (r"(left" + GAP + "at" + GAP + CLOCK + r")\?", r"\1"),
+    (r"\b1 hours\b", "1 hour"),
+    (r"Find of all factors", "Find all the factors"),
+    (r"in an ascending order", "in ascending order"),
+    (r"(factor)\s*;", r"\1?"),
+    (r"\bnineth\b", "ninth"),
+    (r"Between the choices below", "Among the choices below"),
+    (r"Eddie make square", "Eddie makes a square"),
+    (r"(\d+ cm long)(?=" + BR + r"He\b)", r"\1."),
+    (r"width of the pool", "width of the field"),
+    (r"Do not put comma", "Do not put a comma"),
+    (r"^(\s*)find(?=\s*\\\[)", r"\1Find"),
+    (r"\bKm\b", "km"),
+    (GAP + r"The following time line could help you\.?", "<br>The time line below can help."),
+)
 def engine(only=None):
     for suite, kind, d, cap in ENGINE:
         if only and suite != only: continue

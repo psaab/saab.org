@@ -25,6 +25,7 @@ const perpendicularLetters = (without: boolean): Source => ({
     const ans = without ? l2.length : l1.length;
     return {
       prompt: `How many letters ${without ? "do not have" : "have"} perpendicular segments in the list below?\n\n${list.join("  ")}`,
+      hint: "Perpendicular segments meet at a right angle, like the corner of a square. Check each letter's strokes.",
       answer: ans, tolerance: 0, placeholder: "How many?",
       solution: `The letters that have perpendicular segments are ${l1.join(", ")}.\nThe letters that do not have perpendicular segments are ${l2.join(", ")}.\nSo the answer is $${ans}$.`,
     };
@@ -45,7 +46,7 @@ const primeFactorization: Source = {
     let nums: [number, string][] = [];
     do nums = Array.from({ length: 5 }, () => genNumber(r, primes)); while (new Set(nums.map((x) => x[0])).size < 5);
     const [n, tex] = nums[0];
-    const base = { prompt: `What is the prime factorization of $${n}$?`, solution: `Notice that $${tex} = ${n}$.\nHence the answer is $${tex}$.` };
+    const base = { prompt: `What is the prime factorization of $${n}$?`, hint: "A prime factorization multiplies back to the number. Multiply each one out and compare.", solution: `Notice that $${tex} = ${n}$.\nHence the answer is $${tex}$.` };
     if (mode === "typed") return { ...base, check: primeFactorCheck(n), answerLabel: `$${tex}$`, placeholder: "e.g. 2^2 3 5" };
     return { ...base, ...mc(r, `$${tex}$`, nums.slice(1).map(([, t]) => `$${t}$`)) };
   },
@@ -78,7 +79,56 @@ const MEASURE_HINTS: Record<number, string> = {
   ...Object.fromEntries(range(25, 27).map((i) => [i, "A km is 1,000 m."])),
   ...Object.fromEntries(range(28, 30).map((i) => [i, "A m is 100 cm."])),
 };
-const COUNT_SIDES = { 17: "Count the sides.", 23: "Count the sides." };
+const CONGRUENT = "Congruent shapes have the same shape and the same size. Turning or flipping a shape does not change either.";
+const COUNT_SIDES = { 17: "Count the sides.", 23: "Count the sides.", 24: "Count the sides.", 25: CONGRUENT, 26: CONGRUENT };
+// Hints written for this site (the original drills had none for these templates). A hint names
+// the first step or the idea to use; it never gives the answer.
+const PLACES = "From the right, the places are ones, tens, hundreds, thousands.";
+const COMPARE = "Compare the digits from the left. The first place where the numbers differ decides.";
+const PATTERN = "Find which digit changes from one number to the next, and by how much.";
+const BY_PLACE = "Add place by place: thousands to thousands, hundreds to hundreds.";
+const PLACE_HINTS: Record<number, string> = {
+  1: PLACES, 3: PLACES, 2: "A digit's value depends on its place: a digit in the tens place is worth that many tens.",
+  4: "Expanded form adds the value of each digit. What is the missing digit worth in its place?",
+  5: "Say the largest place first, then what is left over, just as you would read it aloud.",
+  6: "Write the digits place by place, starting with the largest place named.",
+  7: COMPARE, 8: COMPARE, 9: "Ascending means from the smallest to the greatest.", 10: "Descending means from the greatest to the smallest.",
+  11: PATTERN, 12: PATTERN, 13: BY_PLACE, 14: BY_PLACE,
+  15: "Which digit is different in the two numbers? Its place tells you how much more.",
+  16: "If a number is that much less than the blank, the blank is that much more than the number.",
+  17: "Look at the digit just to the right of the place you are rounding to: 5 or more rounds up.",
+  18: "Which numbers round down to it? The greatest one is just below halfway to the next step.",
+  19: "The smallest number that rounds up to it is exactly halfway up from the step below.",
+};
+const PAIRS = "List the factors in pairs: 1 and the number, then try 2, 3, 4 and so on until the pairs meet.";
+const LIMIT = "List the factor pairs of the product. Which pair has both numbers below the limit?";
+const NTH = "The first multiple of a number is the number itself, the second is 2 times it, and so on.";
+const TREE = "Break the number into a product of prime numbers, for example with a factor tree.";
+const MULT_HINTS: Record<number, string> = {
+  1: PAIRS, 2: PAIRS, 3: PAIRS + " Then put them in order.", 4: PAIRS + " Then put them in order.",
+  5: PAIRS + " Then keep the even ones.", 6: PAIRS + " Then keep the odd ones.",
+  7: "List the factors of each number. Which ones are in both lists?",
+  8: "1 and the number itself are always factors. What is the smallest other factor a number can have?",
+  9: LIMIT, 10: LIMIT,
+  11: "List the factors of each number, then find the greatest one that is in both lists.",
+  12: "A prime number has exactly two factors: 1 and itself.", 13: "A composite number has more than two factors.",
+  14: "Count by that number to list its multiples, and keep the ones between the two limits.",
+  15: "It must be a multiple of the largest number in the list. Try those multiples, starting just below the limit.",
+  16: NTH, 17: NTH, 18: "Work backwards: undo the subtraction first, then divide.", 19: "Work backwards: undo the addition first, then divide.",
+  20: "List the multiples of the larger number until one is also a multiple of the smaller number.",
+  21: TREE, 22: TREE,
+};
+const NEXT_HOUR = "Jump to the next whole hour first, then count on from there.";
+const VIA_TWELVE = "Jump to 12 o'clock first, then count on from there.";
+const TIME_HINTS: Record<number, string> = {
+  9: "If there are not enough minutes to take away, trade 1 hour for 60 minutes first.",
+  18: NEXT_HOUR, 19: NEXT_HOUR, 20: NEXT_HOUR, 21: NEXT_HOUR, 22: NEXT_HOUR, 25: NEXT_HOUR, 31: NEXT_HOUR,
+  23: VIA_TWELVE, 24: VIA_TWELVE, 26: VIA_TWELVE, 27: VIA_TWELVE, 29: VIA_TWELVE, 30: VIA_TWELVE,
+  32: "Add the hours first, then the minutes. 60 minutes make one more hour.",
+};
+const CORNER = "Compare each angle with the corner of a sheet of paper: that corner is a right angle.";
+const NEVER_MEET = "Parallel lines stay the same distance apart and never meet, however far they go.";
+const ANGLE_HINTS: Record<number, string> = { 1: CORNER, 2: CORNER, 3: CORNER, 4: CORNER, 5: NEVER_MEET, 6: NEVER_MEET };
 
 // Each drill is a suite of the generic framework (lib/suite.ts): its kinds
 // are template subsets, answered as in the original, by choice or by typing.
@@ -92,25 +142,25 @@ export const BANKED_TESTS: TestDef[] = [
     one(templates("geometry", [...range(7, 20), ...range(27, 40)], AREA_HINTS))),
   drill("time-number-line", "Elapsed Time on a Number Line",
     "How much time has passed? Elapsed time across the hour, noon and midnight, worked out on a time number line.",
-    one(templates("time", [9, ...range(18, 27), ...range(29, 32)]))),
+    one(templates("time", [9, ...range(18, 27), ...range(29, 32)], TIME_HINTS))),
   drill("measurement", "Measurement",
     "Read a ruler to the nearest eighth, quarter or half inch, and convert kilograms, litres, kilometres and metres.",
     [["Rulers and metric units", templates("measurement", range(9, 30), MEASURE_HINTS)],
      ["Metric units only (kg, L, km, m)", templates("measurement", range(19, 30), MEASURE_HINTS)]]),
   drill("place-value", "Place Value",
     "Digits and their places, numbers in words, expanded form, abacus pictures and rounding — 19 original templates.",
-    one(templates("placevalue", range(1, 19)))),
+    one(templates("placevalue", range(1, 19), PLACE_HINTS))),
   drill("multiples-factors", "Multiples and Factors",
     "Multiples, factors, common factors, primes and composites — 22 original templates.",
-    one(templates("multfact", range(1, 22)))),
+    one(templates("multfact", range(1, 22), MULT_HINTS))),
   drill("primes", "Prime Numbers",
     "Spot the prime or the composite number, add or find prime factors, and pick a prime factorization.",
-    one(union(templates("multfact", [12, 13, 21, 22]), fixed([primeFactorization])))),
+    one(union(templates("multfact", [12, 13, 21, 22], MULT_HINTS), fixed([primeFactorization])))),
   drill("shapes", "Shapes: Polygons and Congruence",
     "Name polygons, count regular polygons, and decide whether two shapes are congruent.",
     ([["All", [17, 23, 24, 25, 26]], ["Polygons", [17, 23, 24]], ["Regular polygons", [17, 23]], ["Congruent shapes", [25, 26]]] as [string, number[]][])
       .map(([l, ids]): [string, Sources] => [l, templates("geometry", ids, COUNT_SIDES)])),
   drill("parallel-perpendicular", "Angles, Parallel and Perpendicular Lines",
     "Right angles, angles greater or less than a right angle, parallel lines, and letters with perpendicular segments.",
-    one(union(templates("geometry", range(1, 6)), fixed([perpendicularLetters(false), perpendicularLetters(true)])))),
+    one(union(templates("geometry", range(1, 6), ANGLE_HINTS), fixed([perpendicularLetters(false), perpendicularLetters(true)])))),
 ];
