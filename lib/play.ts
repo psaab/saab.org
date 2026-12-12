@@ -81,22 +81,51 @@ const GRADE3 = makeTrack("grade3", "Grade 3", "A full year of third-grade math, 
     "grade3-shapes": "Fold paper shapes in half to test for a line of symmetry.",
   });
 
-// ---- Elementary: the one-topic elementary tests built on the suite framework (so each has
-// "same kind, new numbers" versions). A test without kinds is one lesson, whose problems carry
-// no skill label; a test with kinds gives one lesson per kind (its mixed kind left out).
-const one = (t: string, title: string, name: string, objective: string): TopicDef => ({ t, title, name, lessons: [{ label: "", o: "0", objective }] });
-const ELEMENTARY = makeTrack("elementary", "Elementary", "Place value, word problems, measuring, shapes, factors and primes", [
+// ---- Elementary: the one-topic elementary tests. A test without kinds is one lesson, whose
+// problems carry no skill label; a test with kinds gives one lesson per kind (its mixed kind
+// left out), in the order the skills build on each other.
+const one = (t: string, title: string, name: string, objective: string, o = "0"): TopicDef => ({ t, title, name, lessons: [{ label: "", o, objective }] });
+const ELEMENTARY = makeTrack("elementary", "Elementary", "Place value, division, fractions, time, measuring, shapes, factors and primes", [
   one("place-value", "Place Value", "Place value", "Digits and their places, numbers in words, comparing and rounding."),
   { t: "word-problems", title: "Word Problems: Everyday Math", name: "Word problems", lessons: [
     { label: "Two-step problems", o: "0.0", objective: "Stories that take two steps to solve." },
     { label: "Money", o: "1.0", objective: "Coins, prices and change." },
     { label: "Fractions in stories", o: "2.0", objective: "Fractions of things shared, eaten and left over." },
   ] },
+  { t: "long-division", title: "Long Division", name: "Long division", lessons: [
+    { label: "Quotient (dividing by 2–9)", name: "Long division: the quotient", o: "1", objective: "Divide a three- or four-digit number by a one-digit number." },
+    { label: "Remainder (dividing by 2–9)", name: "Long division: the remainder", o: "2", objective: "Find what is left over after dividing by a one-digit number." },
+    { label: "Remainder (dividing by 5–12)", name: "Dividing by bigger numbers", o: "3", objective: "Find the remainder when dividing by numbers up to 12." },
+  ] },
+  one("fractions-of-a-picture", "Fractions of a Picture", "Fractions of a picture", "What fraction of a pie, a rectangle or a group of shapes is colored."),
+  one("equivalent-fractions", "Equivalent Fractions", "Equivalent fractions", "Find the missing number that makes two fractions equal."),
+  one("compare-fractions", "Comparing Fractions", "Comparing fractions", "Decide which of two fractions is greater, using a common denominator.", ""),
+  { t: "mixed-whole-fractions", title: "Mixed, Whole and Number-Line Fractions", name: "Mixed numbers", lessons: [
+    { label: "Mixed numbers (disks)", name: "Mixed numbers", o: "1", objective: "Read a mixed number from a picture of disks." },
+    { label: "Whole numbers as fractions (disks)", name: "Whole numbers as fractions", o: "2", objective: "Write a whole number as a fraction." },
+    { label: "Points on a number line", name: "Fractions on a number line", o: "3", objective: "Read a fraction or mixed number from a point on the number line." },
+  ] },
+  { t: "reading-a-clock", title: "Reading a Clock", name: "Reading a clock", lessons: [
+    { label: "Minutes past the hour", o: "1", objective: "Read a clock as minutes past the hour." },
+    { label: "As h:mm", name: "Clock times as h:mm", o: "2", objective: "Read a clock and write the time as h:mm." },
+    { label: "Minutes to the hour", o: "3", objective: "Read a clock as minutes to the next hour." },
+  ] },
+  { t: "converting-time", title: "Converting Time", name: "Converting time", lessons: [
+    { label: "Hours and minutes → minutes", name: "Hours to minutes", o: "1", objective: "Change hours and minutes into minutes." },
+    { label: "Minutes → hours and minutes", name: "Minutes to hours", o: "2", objective: "Change minutes into hours and minutes." },
+  ] },
+  { t: "add-subtract-time", title: "Adding and Subtracting Time", name: "Adding and subtracting time", lessons: [
+    { label: "Adding (no carrying)", name: "Adding time", o: "1", objective: "Add hours and minutes." },
+    { label: "Adding with carrying", name: "Adding time, carrying an hour", o: "2", objective: "Add hours and minutes when the minutes pass 60." },
+    { label: "Subtracting (no borrowing)", name: "Subtracting time", o: "3", objective: "Subtract hours and minutes." },
+    { label: "Subtracting, same hours", name: "Subtracting time within the hour", o: "4", objective: "Subtract times in the same hour." },
+    { label: "Subtracting with borrowing", name: "Subtracting time, borrowing an hour", o: "5", objective: "Subtract hours and minutes when an hour must be traded for 60 minutes." },
+  ] },
+  one("time-number-line", "Elapsed Time on a Number Line", "Elapsed time", "How much time has passed, across the hour, noon and midnight."),
   { t: "measurement", title: "Measurement", name: "Measuring", lessons: [
     { label: "Rulers and metric units", name: "Reading a ruler", o: "0.0", objective: "Read a ruler to the nearest half, quarter or eighth of an inch." },
     { label: "Metric units only (kg, L, km, m)", name: "Metric units", o: "1.0", objective: "Change between kilograms and grams, liters and milliliters, kilometers and meters." },
   ] },
-  one("time-number-line", "Elapsed Time on a Number Line", "Elapsed time", "How much time has passed, across the hour, noon and midnight."),
   { t: "shapes", title: "Shapes: Polygons and Congruence", name: "Shapes", lessons: [
     { label: "Polygons", o: "1.0", objective: "Name polygons by their sides." },
     { label: "Regular polygons", o: "2.0", objective: "Tell regular polygons from the rest." },
@@ -109,14 +138,25 @@ const ELEMENTARY = makeTrack("elementary", "Elementary", "Place value, word prob
 ], [
   { name: "Numbers", c: "#22a55b", topics: ["place-value"] },
   { name: "Word problems", c: "#ea7a1f", topics: ["word-problems"] },
-  { name: "Measuring and time", c: "#12a3b8", topics: ["measurement", "time-number-line"] },
+  { name: "Division", c: "#e0a008", topics: ["long-division"] },
+  { name: "Fractions", c: "#e0559a", topics: ["fractions-of-a-picture", "equivalent-fractions", "compare-fractions", "mixed-whole-fractions"] },
+  { name: "Time", c: "#12a3b8", topics: ["reading-a-clock", "converting-time", "add-subtract-time", "time-number-line"] },
+  { name: "Measuring", c: "#4f6fe8", topics: ["measurement"] },
   { name: "Shapes", c: "#d6583f", topics: ["shapes", "parallel-perpendicular", "area-perimeter"] },
   { name: "Factors and primes", c: "#8a63e6", topics: ["multiples-factors", "primes"] },
 ], {
   "place-value": "Read big numbers aloud from signs and receipts, then ask what one of the digits is worth.",
   "word-problems": "Ask for the story back in their own words before any arithmetic: what do we know, and what is the question?",
+  "long-division": "Share real things in equal groups first, then write the same sharing as a long division, one digit at a time.",
+  "fractions-of-a-picture": "Cut a sandwich or fold paper into equal parts. The bottom number is how many equal parts; the top is how many you take.",
+  "equivalent-fractions": "Fold a paper strip in half, then in half again: one half is the same as two quarters.",
+  "compare-fractions": "Use two equal strips of paper folded into different numbers of parts, and lay them side by side.",
+  "mixed-whole-fractions": "Count pizza slices: 5 quarter slices make one whole pizza and one quarter more.",
+  "reading-a-clock": "Ask the time from a clock with hands twice a day, and how many minutes until the next hour.",
+  "converting-time": "A film lasts 95 minutes. How many hours and minutes is that?",
+  "add-subtract-time": "Plan something together: it starts at 3:40 and takes 35 minutes. When does it end?",
   "measurement": "Measure things around the house with a ruler, and read the weights and volumes on food labels.",
-  "time-number-line": "Plan something together: it starts at 11:15 and ends at 3:55. How long is that? Jump to the next hour first.",
+  "time-number-line": "Work out how long something lasted: it starts at 11:15 and ends at 3:55. Jump to the next hour first.",
   "shapes": "Count the sides of signs and tiles and name the shapes: triangle, quadrilateral, pentagon, hexagon, octagon.",
   "parallel-perpendicular": "Go on a corner hunt: find right angles and pairs of parallel lines in a room.",
   "area-perimeter": "Count floor tiles: the tiles inside a shape are its area; the tile edges around the outside are its perimeter.",

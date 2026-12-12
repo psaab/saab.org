@@ -4,7 +4,7 @@
 import { ri, type Rng } from "../../rng";
 import type { Problem } from "../../problem";
 import type { TestDef } from "../types";
-import { mc, unique, kindOf, hm } from "./common";
+import { mc, byKind, hm } from "./common";
 import { clockPicture } from "./pictures";
 
 const T = (s: string) => `$${s}$`;
@@ -106,21 +106,24 @@ function readClock(r: Rng, ch: number): Problem {
   return { ...base(min, `\nSo $60 - ${min} = ${diff}$ minutes are left to $${h + 1}$.\nThe answer is ${ans}.`), ...mc(r, ans, [to(diff, h), to(min, h), to(diff + ri(r, 1, 3), h + 1)]) };
 }
 
+const ADD_SUB_KINDS = ["As the original: carrying, same hours, borrowing", "Adding (no carrying)", "Adding with carrying", "Subtracting (no borrowing)", "Subtracting, same hours", "Subtracting with borrowing"];
+const CONVERT_KINDS = ["Both kinds", "Hours and minutes → minutes", "Minutes → hours and minutes"];
+const CLOCK_KINDS = ["All three kinds", "Minutes past the hour", "As h:mm", "Minutes to the hour"];
 export const ADD_SUB_TIME_TEST: TestDef = {
   id: "add-subtract-time", title: "Adding and Subtracting Time",
   intro: "Add and subtract hours and minutes, carrying and borrowing 60 minutes. Each problem has a hint and a worked solution.",
-  options: [{ label: "Kind", choices: ["As the original: carrying, same hours, borrowing", "Adding (no carrying)", "Adding with carrying", "Subtracting (no borrowing)", "Subtracting, same hours", "Subtracting with borrowing"] }],
-  gen: unique((r, [k]) => addSubTime(r, kindOf(r, k, [2, 4, 5]))),
+  options: [{ label: "Kind", choices: ADD_SUB_KINDS }],
+  gen: byKind(ADD_SUB_KINDS, [2, 4, 5], addSubTime),
 };
 export const CONVERT_TIME_TEST: TestDef = {
   id: "converting-time", title: "Converting Time",
   intro: "Hours and minutes to minutes, and minutes to hours and minutes.",
-  options: [{ label: "Kind", choices: ["Both kinds", "Hours and minutes → minutes", "Minutes → hours and minutes"] }],
-  gen: unique((r, [k]) => convertTime(r, kindOf(r, k, [1, 2]))),
+  options: [{ label: "Kind", choices: CONVERT_KINDS }],
+  gen: byKind(CONVERT_KINDS, [1, 2], convertTime),
 };
 export const READ_CLOCK_TEST: TestDef = {
   id: "reading-a-clock", title: "Reading a Clock",
   intro: "Read the time on an analog clock: minutes past, minutes to, or as h:mm.",
-  options: [{ label: "Kind", choices: ["All three kinds", "Minutes past the hour", "As h:mm", "Minutes to the hour"] }],
-  gen: unique((r, [k]) => readClock(r, kindOf(r, k, [1, 2, 3]))),
+  options: [{ label: "Kind", choices: CLOCK_KINDS }],
+  gen: byKind(CLOCK_KINDS, [1, 2, 3], readClock),
 };

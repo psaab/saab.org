@@ -7,7 +7,7 @@
 import { ri, type Rng } from "../../rng";
 import type { Problem } from "../../problem";
 import type { TestDef } from "../types";
-import { unique, kindOf } from "./common";
+import { byKind } from "./common";
 
 // The long division of n by q (n >= q), as a right-aligned array, plus its steps in words.
 export function longDivisionWork(n: number, q: number): { layout: string; steps: string[] } {
@@ -41,9 +41,10 @@ function longDivision(r: Rng, kind: number): Problem {
   };
 }
 
+const KINDS = ["All three kinds", "Quotient (dividing by 2–9)", "Remainder (dividing by 2–9)", "Remainder (dividing by 5–12)"];
 export const LONG_DIVISION_TEST: TestDef = {
   id: "long-division", title: "Long Division",
   intro: "Divide a three- or four-digit number by a one- or two-digit number and give the quotient or the remainder. The solution writes out the long division.",
-  options: [{ label: "Kind", choices: ["All three kinds", "Quotient (dividing by 2–9)", "Remainder (dividing by 2–9)", "Remainder (dividing by 5–12)"] }],
-  gen: unique((r, [k]) => longDivision(r, kindOf(r, k, [1, 2, 3]))),
+  options: [{ label: "Kind", choices: KINDS }],
+  gen: byKind(KINDS, [1, 2, 3], longDivision),
 };

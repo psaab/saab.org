@@ -24,7 +24,7 @@ const answersOf = (ps: PlayProblem[], score: (q: PlayProblem, i: number) => numb
   ps.filter((q) => q.group !== "again").map((q, i) => ({ ref: q.p.ref!, title: q.title, label: q.label, o: q.o, score: score(q, i), group: q.group as Answered["group"] }));
 
 test("play: every lesson of every track is a skill of a real test, in one world, with a tip", async () => {
-  assert.deepEqual(TRACKS.map((t) => [t.id, t.topics.length, t.lessons.length]), [["grade3", 18, 78], ["elementary", 9, 14]]);
+  assert.deepEqual(TRACKS.map((t) => [t.id, t.topics.length, t.lessons.length]), [["grade3", 18, 78], ["elementary", 17, 33]]);
   const all = TRACKS.flatMap((t) => t.lessons);
   assert.equal(new Set(all.map((l) => l.key)).size, all.length, "a lesson is in one track only");
   for (const tr of TRACKS) {
@@ -35,17 +35,28 @@ test("play: every lesson of every track is a skill of a real test, in one world,
     for (const t of tr.topics) assert.ok(tr.tips[t.t]?.length > 20, `tip for ${t.t}`);
     for (const p of tr.probes) for (const l of p.lessons) assert.ok(l && !l.challenge && l.t === p.topic.t);
     for (const l of tr.lessons) {
-      const def = TESTS[l.t], o = l.o.split(".").map(Number), kinds = def.options!.find((g) => g.label === KIND_GROUP);
-      assert.ok(def && !def.timed && def.variant, `${l.t}: an untimed test with new-number versions`);
+      const def = TESTS[l.t], o = l.o ? l.o.split(".").map(Number) : [], groups = def.options ?? [], kinds = groups.find((g) => g.label === KIND_GROUP);
+      assert.ok(def && !def.timed && !def.recall, `${l.t}: an untimed test with new numbers each time`);
       assert.equal(def.title, l.title);
       assert.equal(lessonByKey(l.key), l);
       assert.ok(inTrack(l.t, tr) && l.name);
       // Its options choose this skill (a test without kinds is one lesson with no label), answered the test's first way.
-      assert.equal(o.length, def.options!.length);
-      if (kinds) assert.equal(kinds.choices[o[0]], l.label, `${l.t} kind ${o[0]}`); else assert.equal(l.label, "");
-      assert.equal(o[o.length - 1], 0);
+      assert.equal(o.length, groups.length);
+      o.forEach((v, i) => assert.ok(v >= 0 && v < groups[i].choices.length, `${l.t}: option ${i}`));
+      if (kinds) { assert.equal(kinds.choices[o[0]], l.label, `${l.t} kind ${o[0]}`); assert.equal(o[o.length - 1], 0); }
+      else if (l.label) assert.equal(groups[0].choices[o[0]], l.label, `${l.t} kind ${o[0]}`);
       // And its problems are recorded under exactly this lesson.
-      for (const p of await def.gen(3, 6, o)) assert.equal(p.skill ?? "", l.label, `${l.t} ${l.label}: skill of its problems`);
+      const ps = await def.gen(3, 6, o);
+      for (const p of ps) assert.equal(p.skill ?? "", l.label, `${l.t} ${l.label}: skill of its problems`);
+      // A missed problem can come back as the same kind with other numbers (a hand-written
+      // problem with a single version cannot, so not every one of them has to).
+      let again = 0;
+      for (const [i, p] of ps.entries()) {
+        const q: PlayProblem = { p: { ...p, ref: { t: l.t, s: 3, o: l.o, n: 6, i } }, group: "new", title: l.title, label: l.label, name: l.name, o: l.o };
+        const v = await againProblem(q, 12345, TESTS);
+        if (v) { again++; assert.ok((v.p.skill ?? "") === l.label && !v.p.ref, `${l.t} ${l.label}: the other version is the same skill, unrecorded`); }
+      }
+      assert.ok(again >= 3, `${l.t} ${l.label}: ${again} of 6 problems have another version`);
     }
   }
   for (const l of LESSONS) assert.equal(l.o, `${l.n + 1}.0`);
@@ -251,7 +262,7 @@ test("play: the Elementary track plays, records and masters like Grade 3", async
     store = recordSession(store, answers, now).store;
     play = syncPets(play, store, now).play;
   }
-  assert.ok(days < 30, `took ${days} days`);
+  assert.ok(days < 50, `took ${days} days`);
   assert.equal(play.pets.length, EL.lessons.length);
   assert.equal(planSize(planSession(EL, store, T0 + 90 * DAY)), 10);
 });

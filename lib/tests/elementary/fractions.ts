@@ -6,7 +6,7 @@
 import { ri, gcd, type Rng } from "../../rng";
 import type { Problem } from "../../problem";
 import type { TestDef } from "../types";
-import { mc, unique, kindOf } from "./common";
+import { mc, unique, kindOf, byKind } from "./common";
 import { fractionFormCheck } from "../drills/numbers";
 import { barModelPicture, fractionPiePicture, fractionRectanglePicture, polygonSetPicture, piesPicture, numberLinePicture } from "./pictures";
 
@@ -139,9 +139,10 @@ export const PICTURE_FRACTIONS_TEST: TestDef = {
   options: [{ label: "Picture", choices: ["Any", "Pies", "Rectangles", "Groups of shapes"] }],
   gen: unique((r, [k]) => pictureFraction(r, k)),
 };
+const MIXED_KINDS = ["All three kinds", "Mixed numbers (disks)", "Whole numbers as fractions (disks)", "Points on a number line"];
 export const MIXED_FRACTIONS_TEST: TestDef = {
   id: "mixed-whole-fractions", title: "Mixed, Whole and Number-Line Fractions",
   intro: "Which fraction or mixed number does a picture of disks, or a point on the number line, show?",
-  options: [{ label: "Kind", choices: ["All three kinds", "Mixed numbers (disks)", "Whole numbers as fractions (disks)", "Points on a number line"] }],
-  gen: unique((r, [k]) => [mixedPies, wholePies, numberLine][kindOf(r, k, [1, 2, 3]) - 1](r)),
+  options: [{ label: "Kind", choices: MIXED_KINDS }],
+  gen: byKind(MIXED_KINDS, [1, 2, 3], (r, kind) => [mixedPies, wholePies, numberLine][kind - 1](r)),
 };

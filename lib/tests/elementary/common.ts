@@ -31,5 +31,11 @@ export function unique(one: (r: Rng, opts: number[], i: number) => Problem, trie
 // "Kind" option: index 0 mixes the given kinds, index k > 0 is kind k.
 export const kindOf = (r: Rng, opt: number, mix: number[]) => (opt > 0 ? opt : mix[Math.floor(r() * mix.length)]);
 
+// A drill whose "Kind" option lists its skills after a mixed first choice: every problem carries
+// the kind it came from as its skill, so each kind has its own level (lib/learning.ts) and can be
+// a lesson of the daily practice (lib/play.ts). The numbers drawn are the same as without it.
+export const byKind = (labels: string[], mix: number[], one: (r: Rng, kind: number) => Problem) =>
+  unique((r, [k]) => { const kind = kindOf(r, k, mix); return { ...one(r, kind), skill: labels[kind] }; });
+
 // "4 h 25 min" in LaTeX.
 export const hm = (h: number, m: number) => `${h} \\text{ h } ${m} \\text{ min}`;

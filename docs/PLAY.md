@@ -30,17 +30,22 @@ starting quiz are kept per lesson or per track, so switching loses nothing.
 | Track | Lessons | From |
 |---|---|---|
 | Grade 3 | 78 | every lesson of the 18 Grade 3 suites (`lib/tests/grade3/meta.json`) |
-| Elementary | 14 | Place Value, Word Problems (3), Measurement (2), Elapsed Time, Shapes (3), Angles and Lines, Area and Perimeter, Multiples and Factors, Prime Numbers |
+| Elementary | 33 | Place Value; Word Problems (3); Long Division (3); Fractions of a Picture, Equivalent Fractions, Comparing Fractions, Mixed and Whole Fractions (3); Reading a Clock (3), Converting Time (2), Adding and Subtracting Time (5), Elapsed Time; Measurement (2); Shapes (3), Angles and Lines, Area and Perimeter; Multiples and Factors, Prime Numbers |
 
-To add a test to a track it must be untimed and provide `variant` (suites do), so a missed problem
-can come back with new numbers. A test without kinds is one lesson whose problems carry no skill
-label, exactly as its own page records it. `tests/play.test.ts` checks every lesson against the
-registry (options, skill labels, new-number versions); `scripts/play-check.mjs` plays every one.
+To add a test to a track it must be untimed and give new numbers for the same kind of problem:
+a suite does through `variant`; a plain generator is asked for the same place in a new set. A
+test without kinds is one lesson whose problems carry no skill label, exactly as its own page
+records it. A hand-written drill whose "Kind" option lists different skills tags each problem
+with its kind (`byKind` in `lib/tests/elementary/common.ts`), so each kind is a lesson with its
+own level. `tests/play.test.ts` checks every lesson against the registry (options, skill labels,
+new-number versions); `scripts/play-check.mjs` plays every one.
 
-Still outside the Elementary track: the hand-written drills (Long Division, the fraction and
-clock drills) need skill labels and a `variant`; Fruit Addition and Fraction Attack need hints.
-Six Elementary lessons come from imported problems that have no hint, so a first miss there only
-says to read the question again; their wording is the original site's.
+Every Elementary lesson has a hint for a first miss. The ones the original drills lacked were
+written for this site in `lib/tests/elementary/banked.ts`. The imported problems' English is
+corrected in the importer (`ELEMENTARY_WORDING` in `scripts/import-banks.py`).
+
+Still outside the Elementary track: Fruit Addition and Fraction Attack (no hints), the timed
+ArithmAttack, the two fill-in tables, and the big mixed Elementary suite.
 
 ## A session (`lib/play.ts` `planSession`)
 

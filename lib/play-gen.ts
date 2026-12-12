@@ -49,9 +49,14 @@ const same = (p: Problem) => JSON.stringify([p.prompt, p.image ?? "", p.choices 
  *  It carries no reference, so it is practice only: never recorded. */
 export async function againProblem(q: PlayProblem, seed: number, tests: Record<string, TestDef>): Promise<PlayProblem | null> {
   const p = q.p, ref = p.ref, t = ref ? tests[ref.t] : undefined;
-  if (!ref || !t?.variant || !p.slot || t.recall) return null;
+  if (!ref || !t || t.recall || t.timed || (t.variant && !p.slot)) return null;
   for (let a = 0; a < 4; a++) {
-    const v = await t.variant((seed + 7919 * a) % 2_147_483_647 || 1, opts(ref.o), p.slot, !p.choices).catch(() => null);
+    const sd = (seed + 7919 * a) % 2_147_483_647 || 1;
+    // A suite's own template with other numbers; a plain generator: the same place in a new set
+    // (as lib/retry.ts does), kept only if it practises the same skill.
+    const v = t.variant ? await t.variant(sd, opts(ref.o), p.slot!, !p.choices).catch(() => null)
+      : await Promise.resolve().then(() => t.gen(sd, ref.n, opts(ref.o))).then((ps) => ps[ref.i] ?? null, () => null);
+    if (v && !t.variant && (v.skill ?? "") !== (p.skill ?? "")) continue;
     if (v && same(v) !== same(p)) return { ...q, group: "again", p: { ...v, skill: v.skill ?? p.skill, origin: p.origin, fresh: true, ref: undefined } };
   }
   return null;

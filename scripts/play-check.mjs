@@ -7,6 +7,8 @@
 //
 // How it knows the right answers: Math.random is pinned in the page, so the session's seed is
 // known, and Node builds the same problems with lib/play.ts and lib/play-gen.ts.
+// QUICK=1 skips the every-lesson pass; SWEEP=1 runs only that; TRACK=<id> limits it to one track;
+// SHOTS=1 saves the first question of every lesson.
 // Needs Chrome with CDP on 127.0.0.1:9222 (CDP=host:port to change it) and Node >= 22.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -262,6 +264,7 @@ for (const l of process.env.QUICK ? [] : P.TRACKS.flatMap((t) => t.lessons).filt
   const list = await G.buildSession(P.lessonPlan(l), SEED, TESTS);
   for (const [i, q] of list.entries()) {
     await settled(); await promptShown(q.p);
+    if (process.env.SHOTS && i === 0) await shot(`lesson-${l.track}-${String(l.at).padStart(2, "0")}`);
     await give(q.p, true);
     if (await ev("[...document.querySelectorAll('.play img')].some((im) => im.complete && !im.naturalWidth)")) errs.push(`broken picture: ${l.t} ${l.name} q${i + 1}`);
     await until("!!document.querySelector('.plFb.good')", `${l.t} ${l.name} q${i + 1} graded right (${JSON.stringify(rightInput(q.p)).slice(0, 80)})`, 3000);
