@@ -207,6 +207,19 @@ every text field is at least 16px (Safari zooms the page into smaller ones) and 
 buttons are 44px. Keep these rules when adding styles, and check in Safari's engine with
 `scripts/ipad-webkit.mjs` (WebKit in Playwright's Docker image; how to run it is at its top).
 
+## Bank pictures (SVG redraws)
+
+The elementary bank's most used pictures are drawn again as SVG when a problem is built
+(`lib/bankpics.ts`, called from `toProblem` in `lib/legacy.ts`), in place of the original GIFs in
+`public/banks/img/forabgif`: rulers, time lines, labelled rectangles and the unit-square shapes.
+The first three are drawn from the numbers in the file name; the unit-square shapes from
+`data/bankpics.json`, which `python3 scripts/bank-pictures.py` (needs Pillow) reads out of the
+GIFs. A picture with no redraw keeps its GIF. `tests/bankpics.test.ts` checks every redraw against
+the problems that use it (the ruler's arrow must give the answer, the squares the area and
+perimeter, the time line the problem's two times): that check is how a wrong answer key in the
+original was found (`ENGINE_SKIP` in `scripts/import-banks.py`). The imported data is unchanged
+by this; a redraw is only what is shown.
+
 ## Math speech (MathJax 4 + speech rule engine)
 
 `components/MathText.tsx` enables speech/braille labels and overrides

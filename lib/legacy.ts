@@ -6,6 +6,7 @@
 import { type Rng, shuffle, ri, sampleIdx } from "./rng";
 import type { Problem } from "./problem";
 import { normText } from "./grade";
+import { redrawPictures } from "./bankpics";
 
 export interface Variant { q: string; a: string; d: string[]; s: string; g?: 1 } // g: the original asked for a typed answer
 export interface BankItem { id: string; topic?: string; round?: string; kind?: string; v: Variant[] }
@@ -39,7 +40,8 @@ export type Mode = "mc" | "typed";
 const unmath = (a: string) => a.replace(/^\s*\\\(\s*([\s\S]*?)\s*\\\)\s*$/, "$1");
 export function toProblem(r: Rng, item: BankItem, mode: Mode, prefix = ""): Problem {
   const v = item.v[ri(r, 0, item.v.length - 1)];
-  const base = { prompt: prefix + v.q, solution: v.s || "(No worked solution for this problem.)", html: true };
+  // The most used elementary pictures are drawn again as SVG (lib/bankpics.ts) in place of their GIFs.
+  const base = { prompt: prefix + redrawPictures(v.q), solution: redrawPictures(v.s) || "(No worked solution for this problem.)", html: true };
   const canChoose = v.d.length >= 2;
   if ((mode === "typed" && typeable(unmath(v.a))) || !canChoose) {
     const want = plainText(unmath(v.a));
@@ -50,7 +52,7 @@ export function toProblem(r: Rng, item: BankItem, mode: Mode, prefix = ""): Prob
     return { ...base, check, accept: [want], answerLabel: v.a, placeholder: /\//.test(want) ? "Your answer (fractions in lowest terms, e.g. 3/4)" : "Your answer" };
   }
   const all = shuffle(r, [v.a, ...v.d]);
-  return { ...base, choices: all, answerIndex: all.indexOf(v.a) };
+  return { ...base, choices: all.map(redrawPictures), answerIndex: all.indexOf(v.a) };
 }
 
 // n problems from distinct templates (repeating only if n > templates).

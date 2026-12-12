@@ -93,6 +93,10 @@
 .plPrompt{font-family:var(--font-display);font-size:var(--pl-q);font-weight:600;line-height:1.4;margin:8px 0 12px;white-space:pre-wrap;overflow-x:auto;overflow-y:hidden}
 .plPrompt img{max-width:100%;height:auto;background:#fff;border-radius:8px}
 .plPrompt table{display:inline-table;margin:.3rem 0}
+/* Wide redrawn pictures (rulers, time lines) keep their size and scroll sideways on a phone,
+   instead of shrinking until the marks cannot be told apart. */
+.plPrompt img[src*="widepic"],.plSolution img[src*="widepic"]{max-width:none}
+.plSolution{overflow-x:auto}
 .plFigure{display:flex;justify-content:center;margin:10px 0 14px;overflow-x:auto}
 .plFigure img{display:block;max-width:min(100%,460px);height:auto;background:#fff;border-radius:10px}
 .plFigure img[src*="widepic"]{max-width:min(100%,640px)}

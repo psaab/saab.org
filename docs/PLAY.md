@@ -42,7 +42,9 @@ new-number versions); `scripts/play-check.mjs` plays every one.
 
 Every Elementary lesson has a hint for a first miss. The ones the original drills lacked were
 written for this site in `lib/tests/elementary/banked.ts`. The imported problems' English is
-corrected in the importer (`ELEMENTARY_WORDING` in `scripts/import-banks.py`).
+corrected in the importer (`ELEMENTARY_WORDING` in `scripts/import-banks.py`), and their most
+used pictures (rulers, time lines, unit-square shapes, labelled rectangles) are redrawn as SVG by
+`lib/bankpics.ts`; see AGENTS.md "Bank pictures".
 
 Still outside the Elementary track: Fruit Addition and Fraction Attack (no hints), the timed
 ArithmAttack, the two fill-in tables, and the big mixed Elementary suite.
