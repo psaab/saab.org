@@ -136,7 +136,7 @@ export default function ReviewPage() {
       <Runner
         key="due" id="review" title="Review" track="review" shareable={false}
         counts={[5, 10, SESSION_MAX]}
-        intro={t("Problems you missed, brought back to see what stuck. The first time it's the same problem; after that, the same kind of problem with new numbers. A right answer moves it to a longer gap (1, 3, 7, 16, then 35 days); a miss brings it back tomorrow. At most {n} of one skill per session, mixed together.", { n: PER_SKILL })}
+        intro={<>{t("Problems you missed, brought back to see what stuck. The first time it's the same problem; after that, the same kind of problem with new numbers. A right answer moves it to a longer gap (1, 3, 7, 16, then 35 days); a miss brings it back tomorrow. At most {n} of one skill per session, mixed together.", { n: PER_SKILL })}</>}
         setupExtra={<>
           {tabs}
           <ExamDate onChange={() => setStore(loadLearning())} />
@@ -185,7 +185,7 @@ export default function ReviewPage() {
       key="mixed" id="mixed-review" title="Mixed review" track="mixed" shareable={false}
       counts={[6, 10, 16]}
       options={cats.length > 1 ? [{ label: "From", choices: scopes }] : []}
-      intro={t("Two problems from each of several skills you have practiced (you have {n}), mixed together: skills still to master first, kinds that are easy to confuse side by side. Each session can move up to {m} of them up or down a level: right answers count toward Mastered (3, on at least 2 days, once a skill is Proficient); missing all of a skill's problems moves it down one.", { n: practiced.length, m: Math.min(practiced.length, 8) })}
+      intro={<>{t("Two problems from each of several skills you have practiced (you have {n}), mixed together: skills still to master first, kinds that are easy to confuse side by side. Each session can move up to {m} of them up or down a level: right answers count toward Mastered (3, on at least 2 days, once a skill is Proficient); missing all of a skill's problems moves it down one.", { n: practiced.length, m: Math.min(practiced.length, 8) })}</>}
       setupExtra={<>
         {tabs}
         <ConfidenceSetting />

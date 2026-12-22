@@ -127,7 +127,7 @@ function endsSentence(answer: string): boolean {
 }
 
 export default function Runner({ id, title, gen, timed: timedProp, options, counts, intro, track, shareable = true, setupExtra, passMark, scoreNote, presets, orderChoice, credit }: {
-  id: string; title: string; gen: Gen; timed?: number; options?: OptionGroup[]; counts?: number[]; intro?: string;
+  id: string; title: string; gen: Gen; timed?: number; options?: OptionGroup[]; counts?: number[]; intro?: ReactNode; // (a string is looked up in the page's language; an element is shown as it is)
   track?: RunKind; shareable?: boolean; setupExtra?: ReactNode;
   passMark?: TestDef["passMark"]; scoreNote?: string; credit?: TestDef["credit"]; presets?: TestDef["presets"]; orderChoice?: boolean;
 }) {
@@ -646,7 +646,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
         <KidHero quest={quest} goal={timed ? t(`Collect as many ${quest.many} as you can in ${timed} seconds!`) : t(`Collect ${count} ${quest.many}: one for every right answer.`)} />
       ) : (
         <p className="lede" style={{ marginBottom: "1.35rem" }}>
-          {intro != null ? t(intro) : t("Fresh problems every time, with worked solutions and missed-problem review.")}
+          {intro != null ? (typeof intro === "string" ? t(intro) : intro) : t("Fresh problems every time, with worked solutions and missed-problem review.")}
         </p>
       )}
       {credit && <p className="muted small credit" style={{ marginTop: "-.9rem" }}><Credit c={credit} /></p>}
