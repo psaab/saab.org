@@ -4,6 +4,7 @@
 // one — two fraction bars for small fractions, else a number line. Nothing
 // is drawn when the answer isn't a single number or the input isn't one.
 import type { Problem } from "@/lib/problem";
+import { useT } from "@/lib/lang";
 import type { Given } from "@/lib/grade";
 import { parseAnswer } from "@/lib/rng";
 
@@ -21,6 +22,7 @@ function niceStep(span: number) {
 }
 
 export default function AnswerPicture({ p, given }: { p: Problem; given: Given }) {
+  const { t } = useT();
   if (p.answer === undefined || p.choices || p.fields || p.board || p.plot) return null;
   const mine = parseAnswer(given.input ?? ""), right = p.answer;
   if (mine === null || !Number.isFinite(mine) || !Number.isFinite(right) || Math.abs(mine - right) < 1e-12) return null;
@@ -74,9 +76,9 @@ export default function AnswerPicture({ p, given }: { p: Problem; given: Given }
         <line x1={14} y1={44} x2={W - 14} y2={44} stroke="var(--ink-soft)" strokeWidth="1.4" />
         {ticks.map((t) => <g key={t}><line x1={X(t)} y1={39} x2={X(t)} y2={49} stroke="var(--ink-soft)" /><text x={X(t)} y={64} fontSize="11" textAnchor="middle" fill="var(--muted)">{tickLabel(t)}</text></g>)}
         <circle cx={X(right)} cy={44} r="6" fill="var(--good)" />
-        <text x={X(right)} y={close && right < mine ? 16 : 28} fontSize="12" fontWeight="700" textAnchor="middle" fill="var(--good)">answer {show(right, fr)}</text>
+        <text x={X(right)} y={close && right < mine ? 16 : 28} fontSize="12" fontWeight="700" textAnchor="middle" fill="var(--good)">{t("answer {v}", { v: show(right, fr) })}</text>
         <circle cx={X(mine)} cy={44} r="6" fill="var(--bad)" />
-        <text x={X(mine)} y={close && mine < right ? 16 : 28} fontSize="12" fontWeight="700" textAnchor="middle" fill="var(--bad)">yours {show(mine, fm)}</text>
+        <text x={X(mine)} y={close && mine < right ? 16 : 28} fontSize="12" fontWeight="700" textAnchor="middle" fill="var(--bad)">{t("yours {v}", { v: show(mine, fm) })}</text>
       </svg>
     </div>
   );

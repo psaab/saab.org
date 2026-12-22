@@ -45,7 +45,7 @@ const ev = async (e) => { const r = await cmd("Runtime.evaluate", { expression: 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (expr, what, ms = 8000) => { for (let t = 0; t < ms; t += 100) { if (await ev(expr)) return true; await sleep(100); } errs.push(`timed out: ${what}`); return false; };
 await cmd("Runtime.enable"); await cmd("Page.enable"); await cmd("Network.enable");
-await cmd("Page.addScriptToEvaluateOnNewDocument", { source: "Math.random = () => 0.5; window.confirm = () => true;" });
+await cmd("Page.addScriptToEvaluateOnNewDocument", { source: "Math.random = () => 0.5; window.confirm = () => true; document.cookie = 'saab-lang=en;path=/';" });
 const size = (w, h) => cmd("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
 const nav = async (u) => { await cmd("Page.navigate", { url: base + u }); await until("document.readyState === 'complete' && !!document.querySelector('main')", `load ${u}`); await sleep(350); };
 const settled = () => until("!document.querySelector('.play span.mj:not([data-done])')", "MathJax typesetting");

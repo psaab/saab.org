@@ -58,7 +58,7 @@ function fractionAttack(r: Rng, opts: number[]): Problem {
   if (!res.ok) throw new Error(res.error); // cannot happen: n2 >= 1, parts <= 100
   const ans = res.result, plain = textMixed(ans), imp = ans.d === 1 ? `${ans.n}` : `${ans.n}/${ans.d}`;
   return {
-    prompt: `$${texFrac(n1, d1)} ${opTex[op]} ${texFrac(n2, d2)} = \\;?$\nGive the answer in lowest terms (a whole number, a fraction like 7/4, or a mixed number like 1 3/4).`,
+    prompt: `$${texFrac(n1, d1)} ${opTex[op]} ${texFrac(n2, d2)} = \\;?$\n\nGive the answer in lowest terms (a whole number, a fraction like 7/4, or a mixed number like 1 3/4).`,
     solution: res.steps.join("\n"),
     answer: ans.n / ans.d,
     accept: [...new Set([plain, imp])],

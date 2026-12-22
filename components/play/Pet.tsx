@@ -1,13 +1,28 @@
+"use client";
 // The drawings of /play: pets (one per Mastered lesson), the egg a Proficient lesson shows
 // until then, and stars (a level drawn differently). Plain SVG, so they look the same on every
 // device and in print; colours come from the pet's hue.
 import type { Pet as PetData } from "@/lib/play";
+import { useT, type T } from "@/lib/lang";
 
 export const BUDDY: PetData = { k: "", when: 0, name: "Pip", kind: 3, hue: 222 };
 const KIND_NAME = ["cat", "bunny", "bear", "owl", "frog", "dragon"];
 export const petKind = (p: PetData) => KIND_NAME[p.kind % KIND_NAME.length];
+/** "Pip the owl" in the page's language: one whole line per kind, so a language can choose its article. */
+export function petTitle(t: T["t"], p: PetData): string {
+  const name = p.name;
+  switch (p.kind % KIND_NAME.length) {
+    case 0: return t("{name} the cat", { name });
+    case 1: return t("{name} the bunny", { name });
+    case 2: return t("{name} the bear", { name });
+    case 3: return t("{name} the owl", { name });
+    case 4: return t("{name} the frog", { name });
+    default: return t("{name} the dragon", { name });
+  }
+}
 
 export function Pet({ pet, size = 72, title }: { pet: PetData; size?: number; title?: string }) {
+  const { t } = useT();
   const h = pet.hue, body = `hsl(${h} 68% 62%)`, belly = `hsl(${h} 75% 88%)`, dark = `hsl(${h} 45% 30%)`, blush = `hsl(${(h + 330) % 360} 85% 78%)`;
   const kind = pet.kind % KIND_NAME.length;
   const eyes = (y: number, dx = 11, r = 4.2) => (<>
@@ -17,7 +32,7 @@ export function Pet({ pet, size = 72, title }: { pet: PetData; size?: number; ti
   const smile = (y: number, w = 5) => <path d={`M${50 - w} ${y} Q50 ${y + w} ${50 + w} ${y}`} fill="none" stroke={dark} strokeWidth="2.2" strokeLinecap="round" />;
   const cheeks = (y: number, dx = 19) => (<><circle cx={50 - dx} cy={y} r="4" fill={blush} opacity=".75" /><circle cx={50 + dx} cy={y} r="4" fill={blush} opacity=".75" /></>);
   return (
-    <svg className="plPet" width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={title ?? `${pet.name} the ${KIND_NAME[kind]}`}>
+    <svg className="plPet" width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={title ?? petTitle(t, pet)}>
       {kind === 0 && <>
         <path d="M74 80 Q94 78 88 58" fill="none" stroke={body} strokeWidth="7" strokeLinecap="round" />
         <path d="M24 34 L28 10 L46 26 Z M76 34 L72 10 L54 26 Z" fill={body} />
@@ -77,8 +92,9 @@ export function Pet({ pet, size = 72, title }: { pet: PetData; size?: number; ti
 
 /** A lesson's egg while it is Proficient: one more crack for every right review answer (0–3). */
 export function Egg({ hue = 40, cracks = 0, size = 60 }: { hue?: number; cracks?: number; size?: number }) {
+  const { t } = useT();
   return (
-    <svg className="plPet" width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={`An egg, ${cracks} of 3 cracks`}>
+    <svg className="plPet" width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={t("An egg, {n} of 3 cracks", { n: cracks })}>
       <ellipse cx="50" cy="90" rx="24" ry="4" fill="#000" opacity=".08" />
       <path d="M50 10 C28 10 18 42 18 60 C18 79 32 90 50 90 C68 90 82 79 82 60 C82 42 72 10 50 10 Z" fill={`hsl(${hue} 80% 92%)`} stroke={`hsl(${hue} 45% 62%)`} strokeWidth="2.5" />
       <circle cx="38" cy="38" r="5" fill={`hsl(${hue} 70% 76%)`} /><circle cx="62" cy="56" r="7" fill={`hsl(${hue} 70% 76%)`} /><circle cx="40" cy="70" r="4.5" fill={`hsl(${hue} 70% 76%)`} />
@@ -92,8 +108,9 @@ export function Egg({ hue = 40, cracks = 0, size = 60 }: { hue?: number; cracks?
 const STAR = "M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.05 1.1-6.5-4.7-4.6 6.5-.95z";
 /** 0–3 stars. The level's name is in the label, so nothing depends on seeing the colour. */
 export function Stars({ n, label, size = 18 }: { n: number; label?: string; size?: number }) {
+  const { t } = useT();
   return (
-    <span className="plStars" role="img" aria-label={label ?? `${n} of 3 stars`}>
+    <span className="plStars" role="img" aria-label={label ?? t("{n} of 3 stars", { n })}>
       {[1, 2, 3].map((i) => (
         <svg key={i} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className={i <= n ? "on" : "off"}><path d={STAR} /></svg>
       ))}

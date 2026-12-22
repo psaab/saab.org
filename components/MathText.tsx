@@ -9,6 +9,8 @@
 // into a <span class="mj"> placeholder; this component typesets them.
 import { memo, useEffect, useMemo, useRef } from "react";
 import { renderMath, renderHtmlMath } from "@/lib/mathrender";
+import { translate } from "@/lib/i18n";
+import { missOf, useT } from "@/lib/lang";
 export { renderMath, renderHtmlMath };
 
 interface MJ {
@@ -109,7 +111,12 @@ function typeset(root: HTMLElement) {
 function MathText({ text, html: isHtml }: { text: string; html?: boolean }) {
   // The same object while the text is unchanged: React then leaves the
   // element's contents (the typeset SVG) alone when the parent re-renders.
-  const inner = useMemo(() => ({ __html: isHtml ? renderHtmlMath(text) : renderMath(text) }), [text, isHtml]);
+  // In another language the text is looked up sentence by sentence first (lib/i18n.ts).
+  const { dict } = useT();
+  const inner = useMemo(() => {
+    const shown = dict ? translate(text, dict, isHtml, missOf) : text;
+    return { __html: isHtml ? renderHtmlMath(shown) : renderMath(shown) };
+  }, [text, isHtml, dict]);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => { if (ref.current) typeset(ref.current); }, [inner]);
   return <span ref={ref} dangerouslySetInnerHTML={inner} />;

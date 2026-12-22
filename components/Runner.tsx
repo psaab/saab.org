@@ -19,11 +19,16 @@ import { levelOf } from "@/lib/levels";
 import { decodeRun, encodeRun, RUN_KEYS } from "@/lib/sharelink";
 import { choiceWhy, diagnose, echoTex, unreadable } from "@/lib/answerecho";
 import { clearRun, loadRun, saveRun, type SavedRun } from "@/lib/runstate";
+import { Buddy, Confetti, KidFinish, KidHero, KidTrail, kidStyle, useKid } from "@/components/kid/Kid";
+import { levelOfQuest, reaction, waiting } from "@/lib/kid";
+import ToyBox from "@/components/kid/Toys";
+import { useT, type T } from "@/lib/lang";
+import { westernDigits } from "@/lib/i18n";
 
 // Young learners' whole-number answers need no minus or fraction keys.
 const YOUNG = new Set(["grade3", "elementary"]);
 import { KIND_GROUP } from "@/lib/suite";
-import { LEVELS, MIN_TEST, loadExamDate, loadLearning, loadRewards, milestones, recordRun, rhythm, saveLearning, skillKey, streakInfo, toMastered, type Change, type Outcome, type RunKind, type Skill, skillName } from "@/lib/learning";
+import { LEVELS, MIN_TEST, loadExamDate, loadLearning, loadRewards, milestones, recordRun, rhythm, saveLearning, skillKey, streakInfo, toMastered, type Change, type Outcome, type RunKind, type Skill } from "@/lib/learning";
 import { TESTS } from "@/lib/registry";
 import { loadResults } from "@/lib/progress";
 import { freshMissed } from "@/lib/retry";
@@ -53,7 +58,7 @@ const newSeed = () => Math.floor(Math.random() * 1e9);
 // 576×58 with tiny printed labels). Small figures are shown larger; wide
 // strips keep their natural size and scroll sideways on a narrow screen
 // rather than shrinking until their labels can't be read.
-function fitImages(root: HTMLElement | null, zoom?: (src: string, alt: string) => void) {
+function fitImages(root: HTMLElement | null, t: T["t"], zoom?: (src: string, alt: string) => void) {
   if (!root) return;
   for (const img of root.querySelectorAll<HTMLImageElement>(".prompt img, .promptSmall img, .solution img, .mediaStage img.qimg")) {
     if (img.closest(".choice, .board")) continue;
@@ -65,9 +70,9 @@ function fitImages(root: HTMLElement | null, zoom?: (src: string, alt: string) =
         img.dataset.figure = "1";
         img.classList.add("figure");
         const q = img.closest(".runnerCard, .missed")?.querySelector(".prompt, .promptSmall")?.textContent?.replace(/\s+/g, " ").trim().slice(0, 90);
-        if (/^(figure|picture for this question)?$/i.test(img.alt.trim()) && q) img.alt = `Figure for: ${q}`;
+        if ((/^(figure|picture for this question)?$/i.test(img.alt.trim()) || img.alt.trim() === t("Picture for this question")) && q) img.alt = t("Figure for: {q}", { q });
         if (zoom) {
-          img.tabIndex = 0; img.setAttribute("role", "button"); img.title = "Enlarge";
+          img.tabIndex = 0; img.setAttribute("role", "button"); img.title = t("Enlarge");
           img.addEventListener("click", () => zoom(img.src, img.alt));
           img.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); zoom(img.src, img.alt); } });
         }
@@ -89,11 +94,13 @@ function toNext(k: Skill): string {
 }
 const MIN_ENDLESS = 4;
 /** How an unscored estimate compares with the answer (said after checking, never before). */
-function estimateNote(est: string, answer: number): string {
+function estimateNote(est: string, answer: number, t: T["t"]): string {
   const v = parseAnswer(est);
   if (v === null || !Number.isFinite(answer)) return "";
   const off = answer === 0 ? Math.abs(v) : Math.abs(v - answer) / Math.abs(answer);
-  return `Your estimate was ${est.trim()}: ${off <= 0.1 ? "a good estimate." : off <= 0.5 ? "in the right range." : "far off — think about how big the numbers are before working it out."}`;
+  const e = est.trim();
+  return off <= 0.1 ? t("Your estimate was {e}: a good estimate.", { e }) : off <= 0.5 ? t("Your estimate was {e}: in the right range.", { e })
+    : t("Your estimate was {e}: far off — think about how big the numbers are before working it out.", { e });
 } // an endless run with fewer answers is labelled partial
 
 export function Content({ p, text }: { p: Problem; text: string }) {
@@ -103,7 +110,10 @@ export function Content({ p, text }: { p: Problem; text: string }) {
 /** track: record results in the learning store (review queue, skill levels) as this kind of run.
  *  shareable: offer the quiz number and links (not for review sessions, whose problems are personal). */
 function Credit({ c }: { c: NonNullable<TestDef["credit"]> }) {
-  return <>{c.before}<a href={c.href} rel="noopener">{c.link}</a>{c.after ?? ""}</>;
+  const { tx } = useT();
+  // One sentence with the link inside it: "From {link} by …".
+  const line = c.before + "{link}" + (c.after ?? "");
+  return <>{tx(line, { link: <a href={c.href} rel="noopener">{c.link}</a> })}</>;
 }
 
 // Does the answer text already end a sentence ("…5.", "$x = 2.$", "\\(3.\\)")? Trailing spaces, $ and }
@@ -123,6 +133,15 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
 }) {
   // A timed drill can be taken with the timer off: the same problems, no clock (P1-10).
   const [timerOff, setTimerOff] = useState(false);
+  const { t, tx, lang } = useT();
+  // A learning-record line "Prime Numbers: Familiar. All right in a run of 4 or more for Proficient."
+  // in the page's language: the name, then each sentence.
+  const tl = (line: string) => {
+    if (lang === "en") return line;
+    const m = /^(.+): (.+)$/.exec(line); // (the last colon: a name may have one, "Real-World Problems: Money")
+    const body = (m ? m[2] : line).split(/(?<=[.!?]) /).map((x) => t(x)).join(" ");
+    return m ? `${t(m[1])}: ${body}` : body;
+  };
   const timed = timedProp && !timerOff ? timedProp : undefined;
   const groups = options ?? [];
   const baseCounts = counts ?? [5, 10, 15, 20, 30];
@@ -196,6 +215,8 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
   const [estimate, setEstimate] = useState("");
   const runN = useRef(0);
   const young = YOUNG.has(levelOf.get(id) ?? "");
+  // The playful look of the Elementary tests (docs/KID.md): presentation only.
+  const { quest, setOff: setKidOff, available: kidAvailable } = useKid(id, track === "test");
   const examOK = !timed && track === "test" && !young; // never a Grade 3 / elementary default, nor offered there
   const saving = track === "test" && !timed; // runs that can be resumed
   const tracking = !!track && !timed;
@@ -243,7 +264,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
   };
 
   const begin = (ps: Problem[], s: number, redo: boolean, mode: { exam?: boolean; endless?: boolean } = {}) => {
-    if (!ps.length) { setErr("No problems were generated."); setPhase("setup"); return; }
+    if (!ps.length) { setErr(t("No problems were generated.")); setPhase("setup"); return; }
     runSeed.current = s; isRedo.current = redo;
     examRun.current = !!mode.exam; endlessRun.current = !!mode.endless;
     drafts.current = {}; setFlags([]); setShowNav(false); setSubmitView(false); setRetryNote("");
@@ -258,7 +279,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
   const copyLink = async (s: number, o: number[], n: number) => {
     const link = shareUrl(s, o, n);
     try { await navigator.clipboard.writeText(link); }
-    catch { window.prompt("Copy this link:", link); return; }
+    catch { window.prompt(t("Copy this link:"), link); return; }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -283,14 +304,14 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
       }
       begin(run, s, false, { exam: isExam, endless: isEndless });
     }
-    catch (e) { setErr(`Could not load this test: ${(e as Error).message}`); setPhase("setup"); }
+    catch (e) { setErr(t("Could not load this test: {msg}", { msg: (e as Error).message })); setPhase("setup"); }
   };
   const pendingRun = useRef<{ ps: Problem[]; s: number; mode: { endless?: boolean } } | null>(null);
   // Print or present this problem set (P1-5): the same problems the link gives.
   const openSheet = async (mode: "print" | "present", s: number, o = opts, n = count) => {
     setErr(""); setPhase("loading"); setSeed(s); runOpts.current = o; runSeed.current = s;
     try { setPrintPs(await gen(s, n, o)); setPhase(mode); }
-    catch (e) { setErr(`Could not load this test: ${(e as Error).message}`); setPhase("setup"); }
+    catch (e) { setErr(t("Could not load this test: {msg}", { msg: (e as Error).message })); setPhase("setup"); }
   };
 
   // Resume a saved run: regenerate every problem from its reference, then restore the answers.
@@ -302,7 +323,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
       for (const ref of r.refs) {
         const p0 = ref.t === id && ref.s === r.seed && ref.n === r.n && ref.o === key ? base[ref.i]
           : (await (TESTS[ref.t]?.gen ?? gen)(ref.s, ref.n, ref.o ? ref.o.split(".").map(Number) : []))[ref.i];
-        if (!p0) throw new Error("the saved problems no longer exist");
+        if (!p0) throw new Error(t("the saved problems no longer exist"));
         ps.push({ ...p0, ref });
       }
       runSeed.current = r.seed; runOpts.current = r.o; runN.current = r.n; isRedo.current = false;
@@ -310,7 +331,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
       const as: Answer[] = r.answers.map((a) => ({ p: ps[a.i], given: a.given, ok: a.ok, tries: a.tries, score: a.score, hints: a.hints, solution: a.solution }));
       answersRef.current = as; setAnswers(as); setProblems(ps); resetQuestion(); setSaveWarn(false);
       setIdx(r.idx); setPhase("run");
-    } catch (e) { clearRun(id); setResume(null); setErr(`Could not resume: ${(e as Error).message}. Start a new test.`); setPhase("setup"); }
+    } catch (e) { clearRun(id); setResume(null); setErr(t("Could not resume: {msg}. Start a new test.", { msg: (e as Error).message })); setPhase("setup"); }
   };
   // Save the run after every answer (and when a problem is added), so it can be resumed.
   const persist = (ps: Problem[], at: number, as: Answer[]) => {
@@ -512,7 +533,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
   };
 
   const cardRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { fitImages(cardRef.current, (src, alt) => setZoom({ src, alt })); }, [idx, feedback, phase, problems]);
+  useEffect(() => { fitImages(cardRef.current, t, (src, alt) => setZoom({ src, alt })); }, [idx, feedback, phase, problems, t]);
   useEffect(() => { if (feedback) nextRef.current?.focus({ preventScroll: true }); }, [feedback]);
   useEffect(() => {
     if (!zoom) return;
@@ -561,7 +582,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
   const exampleOn = exampleOK && (withExample ?? (young && (kindSkill?.level ?? 0) < 2));
 
   if (phase === "example" && example) return (
-    <WorkedExample title={title} problems={example} onDone={() => {
+    <WorkedExample title={title} problems={example} quest={quest} onDone={() => {
       const r = pendingRun.current; setExample(null);
       if (r) begin(r.ps, r.s, false, r.mode); else setPhase("setup");
     }} />
@@ -572,24 +593,73 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
       onVersionB={() => openSheet(phase, newSeed(), runOpts.current, printPs.length)} />
   );
 
+  const advanced = (<>
+        {examOK && (
+          <div className="optBlock">
+            <h3>{t("Show answers")}</h3>
+            <div className="segmented" role="group" aria-label={t("Show answers")}>
+              <button aria-pressed={!examPick} onClick={() => setExamPick(false)}>{t("After each problem")}</button>
+              <button aria-pressed={examPick} onClick={() => setExamPick(true)}>{t("At the end (exam)")}</button>
+            </div>
+            {orderChoice && (
+              <div className="segmented" role="group" aria-label={t("Order in exams and simulations")} style={{ marginTop: ".5rem" }}>
+                <button aria-pressed={!grouped} onClick={() => setGrouped(false)}>{t("Exam order: shuffled")}</button>
+                <button aria-pressed={grouped} onClick={() => setGrouped(true)}>{t("Grouped (related problems together)")}</button>
+              </div>
+            )}
+            {examPick && <p className="optNote">{t("Exam: no feedback until you submit. Skip, flag problems to come back to, and jump between them; the results then go through every problem.")}</p>}
+          </div>
+        )}
+        {exampleOK && (
+          <label className="toggleRow">
+            <input type="checkbox" checked={exampleOn} onChange={(e) => setWithExample(e.target.checked)} />
+            {t("Start with a worked example")} <span className="muted small">{t("(not scored)")}</span>
+          </label>
+        )}
+        {track === "test" && !timed && !examPick && !TESTS[id]?.recall && (
+          <label className="toggleRow">
+            <input type="checkbox" checked={estimateOn} onChange={(e) => setEstimateOn(e.target.checked)} />
+            {t("Estimate first")} <span className="muted small">{t("(for number answers: “about how big?”, not scored)")}</span>
+          </label>
+        )}
+  </>);
+  const justPractice = !timed && track === "test" && !examPick ? (
+            <button type="button" disabled={phase === "loading" || seed === null} onClick={() => seed !== null && start(seed, opts, { endless: true, example: exampleOn })}
+              title={t("No set length: stop whenever you like")}>{t("Just practice (no end)")}</button>
+          ) : null;
+  const shareLine = (<>
+        {shareable && <p className="seedLine">
+          <span title={seed !== null ? t("Problem set #{seed}: the same link always gives the same problems", { seed }) : undefined}>{t("Same problems for someone else?")}</span>
+          <span className="seedActions">
+            {seed !== null && <button className="link" type="button" onClick={() => copyLink(seed, opts, count)}>{copied ? t("Link copied") : t("Copy link")}</button>}
+            {seed !== null && !timed && <button className="link" type="button" onClick={() => openSheet("print", seed)}>{t("Print")}</button>}
+            {seed !== null && !timed && <button className="link" type="button" onClick={() => openSheet("present", seed)}>{t("Present")}</button>}
+            <button className="link" type="button" onClick={() => { setSeed(newSeed()); setSample(null); }}>{t("New problems")}</button>
+          </span>
+        </p>}
+  </>);
   if (phase === "setup" || phase === "loading") return (
-    <main className="wrap wrapNarrow">
-      <Link href="/" className="crumb">← All tests</Link>
-      <h1>{title}</h1>
-      <p className="lede" style={{ marginBottom: "1.35rem" }}>
-        {intro ?? "Fresh problems every time, with worked solutions and missed-problem review."}
-      </p>
+    <main className={`wrap wrapNarrow${quest ? " kd" : ""}`} style={quest ? kidStyle(quest) : undefined}>
+      <Link href={quest ? "/?level=elementary" : "/"} className="crumb">{t("← All tests")}</Link>
+      <h1 className={quest ? "kdTitle" : undefined}>{t(title)}</h1>
+      {quest ? (
+        <KidHero quest={quest} goal={timed ? t(`Collect as many ${quest.many} as you can in ${timed} seconds!`) : t(`Collect ${count} ${quest.many}: one for every right answer.`)} />
+      ) : (
+        <p className="lede" style={{ marginBottom: "1.35rem" }}>
+          {intro != null ? t(intro) : t("Fresh problems every time, with worked solutions and missed-problem review.")}
+        </p>
+      )}
       {credit && <p className="muted small credit" style={{ marginTop: "-.9rem" }}><Credit c={credit} /></p>}
       {setupExtra}
       {resume && (
         <div className="resumeCard" role="status">
           <div>
-            <strong>Test in progress</strong>
-            <span className="muted small"> — {resume.answers.length} of {resume.refs.length} answered, {new Date(resume.when).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}.</span>
+            <strong>{t("Test in progress")}</strong>
+            <span className="muted small"> — {t("{a} of {n} answered", { a: resume.answers.length, n: resume.refs.length })}, {new Date(resume.when).toLocaleString(lang === "en" ? undefined : lang === "ar" ? "ar-u-nu-latn" : lang, { weekday: "short", hour: "numeric", minute: "2-digit" })}.</span>
           </div>
           <div className="row">
-            <button className="primary" onClick={() => resumeRun(resume)}>Resume</button>
-            <button onClick={() => { clearRun(id); setResume(null); }}>Discard</button>
+            <button className="primary" onClick={() => resumeRun(resume)}>{t("Resume")}</button>
+            <button onClick={() => { clearRun(id); setResume(null); }}>{t("Discard")}</button>
           </div>
         </div>
       )}
@@ -603,8 +673,8 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
                 const o = c >= 0 ? opts.map((v, j) => (j === kIdx ? c : v)) : opts;
                 setOpts(o); setCount(q.n); setExamPick(!!q.exam); start(seed, o, { n: q.n, exam: q.exam, minutes: q.minutes });
               }}>
-              <strong>{q.label}</strong>
-              <span>{q.desc}</span>
+              <strong>{t(q.label)}</strong>
+              <span>{t(q.desc)}</span>
             </button>
           ))}
         </div>
@@ -612,133 +682,106 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
       <div className="card">
         {collapsible && !customise ? (
           <div className="setupSummary">
-            <span><span className="muted small">Set to </span>{summary}</span>
-            <button type="button" className="link" aria-expanded={false} onClick={() => setCustomise(true)}>Customise</button>
+            <span><span className="muted small">{t("Set to")} </span>{shown.map(({ g, gi }) => t(g.choices[opts[gi]])).join(" · ")}</span>
+            <button type="button" className="link" aria-expanded={false} onClick={() => setCustomise(true)}>{t("Customise")}</button>
           </div>
         ) : groups.map((g, gi) => {
           if (g.choices.length <= 1) return null;
           const useSelect = g.choices.length > 5 || g.choices.some((v) => v.length > 34);
           return (
             <div key={g.label} className="optBlock">
-              <h3>{g.label}</h3>
+              <h3>{t(g.label)}</h3>
               {useSelect ? (
-                <select value={opts[gi]} onChange={(e) => setOpts(opts.map((x, j) => j === gi ? +e.target.value : x))} aria-label={g.label}>
-                  {g.choices.map((v, i) => <option key={v} value={i}>{v}</option>)}
+                <select value={opts[gi]} onChange={(e) => setOpts(opts.map((x, j) => j === gi ? +e.target.value : x))} aria-label={t(g.label)}>
+                  {g.choices.map((v, i) => <option key={v} value={i}>{t(v)}</option>)}
                 </select>
               ) : (
-                <div className="segmented" role="group" aria-label={g.label}>
+                <div className="segmented" role="group" aria-label={t(g.label)}>
                   {g.choices.map((v, i) => (
-                    <button key={v} aria-pressed={opts[gi] === i} onClick={() => setOpts(opts.map((x, j) => j === gi ? i : x))}>{v}</button>
+                    <button key={v} aria-pressed={opts[gi] === i} onClick={() => setOpts(opts.map((x, j) => j === gi ? i : x))}>{t(v)}</button>
                   ))}
                 </div>
               )}
-              {g.notes?.[opts[gi]] && <p className="optNote">{g.notes[opts[gi]]}</p>}
+              {g.notes?.[opts[gi]] && <p className="optNote">{t(g.notes[opts[gi]]!)}</p>}
             </div>
           );
         })}
 
         {timedProp && (
           <div className="optBlock">
-            <h3>Timer</h3>
-            <div className="segmented" role="group" aria-label="Timer">
-              <button aria-pressed={!timerOff} onClick={() => setTimerOff(false)}>{timedProp} seconds</button>
-              <button aria-pressed={timerOff} onClick={() => setTimerOff(true)}>No timer</button>
+            <h3>{t("Timer")}</h3>
+            <div className="segmented" role="group" aria-label={t("Timer")}>
+              <button aria-pressed={!timerOff} onClick={() => setTimerOff(false)}>{t("{n} seconds", { n: timedProp })}</button>
+              <button aria-pressed={timerOff} onClick={() => setTimerOff(true)}>{t("No timer")}</button>
             </div>
-            <p className="optNote">{timerOff ? "The same problems, at your own pace. Untimed runs count toward your levels." : "Go as far as you can. Your result is compared only with your own earlier runs."}</p>
+            <p className="optNote">{timerOff ? t("The same problems, at your own pace. Untimed runs count toward your levels.") : t("Go as far as you can. Your result is compared only with your own earlier runs.")}</p>
           </div>
         )}
         {!timed && countList.length > 1 && (
           <div className="optBlock">
-            <h3>How many problems?</h3>
-            <div className="segmented" role="group" aria-label="Number of problems">
+            <h3>{quest ? t(`How many ${quest.many}?`) : t("How many problems?")}</h3>
+            <div className="segmented" role="group" aria-label={t("Number of problems")}>
               {baseCounts.map((n) => <button key={n} aria-pressed={count === n} onClick={() => setCount(n)}>{n}</button>)}
               {!baseCounts.includes(count) && <button aria-pressed>{count}</button>}
             </div>
           </div>
         )}
-        {examOK && (
-          <div className="optBlock">
-            <h3>Show answers</h3>
-            <div className="segmented" role="group" aria-label="Show answers">
-              <button aria-pressed={!examPick} onClick={() => setExamPick(false)}>After each problem</button>
-              <button aria-pressed={examPick} onClick={() => setExamPick(true)}>At the end (exam)</button>
-            </div>
-            {orderChoice && (
-              <div className="segmented" role="group" aria-label="Order in exams and simulations" style={{ marginTop: ".5rem" }}>
-                <button aria-pressed={!grouped} onClick={() => setGrouped(false)}>Exam order: shuffled</button>
-                <button aria-pressed={grouped} onClick={() => setGrouped(true)}>Grouped (related problems together)</button>
-              </div>
-            )}
-            {examPick && <p className="optNote">Exam: no feedback until you submit. Skip, flag problems to come back to, and jump between them; the results then go through every problem.</p>}
-          </div>
-        )}
-        {exampleOK && (
-          <label className="toggleRow">
-            <input type="checkbox" checked={exampleOn} onChange={(e) => setWithExample(e.target.checked)} />
-            Start with a worked example <span className="muted small">(not scored)</span>
-          </label>
-        )}
-        {track === "test" && !timed && !examPick && !TESTS[id]?.recall && (
-          <label className="toggleRow">
-            <input type="checkbox" checked={estimateOn} onChange={(e) => setEstimateOn(e.target.checked)} />
-            Estimate first <span className="muted small">(for number answers: “about how big?”, not scored)</span>
-          </label>
-        )}
-        {timed && <p className="optNote">Timed drill: the next problem appears immediately after each answer. You can hide the timer while solving.</p>}
-        {passMark && <p className="optNote">{passMark.note}</p>}
-        {scoreNote && <p className="optNote">{scoreNote}</p>}
+        {!quest && advanced}
+        {timed && <p className="optNote">{t("Timed drill: the next problem appears immediately after each answer. You can hide the timer while solving.")}</p>}
+        {passMark && <p className="optNote">{t(passMark.note)}</p>}
+        {scoreNote && <p className="optNote">{t(scoreNote)}</p>}
 
         <div className="row" style={{ marginTop: "1.1rem" }}>
           <button className="primary startBtn" disabled={phase === "loading" || seed === null} onClick={() => seed !== null && start(seed, opts, { exam: examPick, example: exampleOn })}>
-            {phase === "loading" ? "Loading…" : examPick && examOK ? "Start exam" : "Start test"}
+            {phase === "loading" ? t("Loading…") : quest ? t("Let’s go!") : examPick && examOK ? t("Start exam") : t("Start test")}
           </button>
-          {!timed && track === "test" && !examPick && (
-            <button type="button" disabled={phase === "loading" || seed === null} onClick={() => seed !== null && start(seed, opts, { endless: true, example: exampleOn })}
-              title="No set length: stop with End test whenever you like">Just practice (no end)</button>
-          )}
+          {!quest && justPractice}
         </div>
         <p className="muted small setupMeta">
-          {timed ? `${timed} seconds` : `${count} problems · about ${Math.max(1, Math.round(count * (young ? 0.5 : 1)))} minutes`}
-          {track === "test" ? " · No account: progress stays in this browser." : ""}
+          {timed ? t("{n} seconds", { n: timed }) : t("{n} problems · about {m} minutes", { n: count, m: Math.max(1, Math.round(count * (young ? 0.5 : 1))) })}
+          {track === "test" && !quest ? ` · ${t("No account: progress stays in this browser.")}` : ""}
           {" "}{!timed && <button type="button" className="link" onClick={async () => {
             if (sample && sample !== "loading") { setSample(null); return; }
             setSample("loading");
             try { setSample((await gen(((seed ?? 1) * 13 + 7) % 2_147_483_647 || 1, 1, opts))[0] ?? null); } catch { setSample(null); }
-          }}>{sample && sample !== "loading" ? "Hide the sample" : "See a sample problem"}</button>}
+          }}>{sample && sample !== "loading" ? t("Hide the sample") : t("See a sample problem")}</button>}
         </p>
         {sample && sample !== "loading" && (
           <div className="samplePreview" data-bigfrac="">
             <div className="promptSmall"><Content p={sample} text={sample.prompt.trim()} /></div>
-            {sample.image && <div className="mediaStage"><img className="qimg" src={sample.image} alt="Picture for this problem" /></div>}
+            {sample.image && <div className="mediaStage"><img className="qimg" src={sample.image} alt={t("Picture for this question")} /></div>}
             {sample.graph && <div className="mediaStage"><FunctionGraph spec={sample.graph} /></div>}
             {sample.choices && <ol className="sampleChoices">{sample.choices.map((c, i) => <li key={i}><Content p={sample} text={c} /></li>)}</ol>}
           </div>
         )}
         {err && <p role="alert" className="warn" style={{ marginTop: ".8rem" }}>{err}</p>}
 
-        {shareable && <p className="seedLine">
-          <span title={seed !== null ? `Problem set #${seed}: the same link always gives the same problems` : undefined}>Same problems for someone else?</span>
-          <span className="seedActions">
-            {seed !== null && <button className="link" type="button" onClick={() => copyLink(seed, opts, count)}>{copied ? "Link copied" : "Copy link"}</button>}
-            {seed !== null && !timed && <button className="link" type="button" onClick={() => openSheet("print", seed)}>Print</button>}
-            {seed !== null && !timed && <button className="link" type="button" onClick={() => openSheet("present", seed)}>Present</button>}
-            <button className="link" type="button" onClick={() => { setSeed(newSeed()); setSample(null); }}>New problems</button>
-          </span>
-        </p>}
+        {!quest && shareLine}
+        {!quest && kidAvailable && <p className="muted small" style={{ marginBottom: 0 }}><button type="button" className="link" onClick={() => setKidOff(false)}>{t("Switch to the playful look")}</button></p>}
+        {quest && (
+          <details className="kdGrown">
+            <summary>{t("More settings (for grown-ups)")}</summary>
+            {advanced}
+            {justPractice && <div className="row" style={{ marginTop: ".8rem" }}>{justPractice}</div>}
+            {shareLine}
+            <p className="muted small" style={{ marginBottom: 0 }}>{t("The playful look changes only how this page looks: the problems and the levels are the same.")} <button type="button" className="link" onClick={() => setKidOff(true)}>{t("Use the plain look on this device")}</button></p>
+          </details>
+        )}
       </div>
+      {quest && <div className="card kdToyCard"><ToyBox toy={quest.toy} /></div>}
       {tracking && track === "test" && skills.length > 0 && (
         <div className="card skillCard">
-          <h3>Your levels</h3>
+          <h3>{t("Your levels")}</h3>
           <ul className="skillList">
             {[...skills].sort((a, b) => a.label.localeCompare(b.label)).map((sk) => (
               <li key={skillKey(sk.t, sk.label)}>
-                <span className={`lvl lvl${sk.level}`}>{LEVELS[sk.level]}</span>
-                <span className="skillName">{sk.label || "All of this test"}{sk.level === 3 && <span className="muted small"> · {toMastered(sk)}</span>}</span>
-                {groups.length > 0 && sk.label && <button type="button" className="link" onClick={() => practice(sk)}>Practice</button>}
+                <span className={`lvl lvl${sk.level}`}>{t(LEVELS[sk.level])}</span>
+                <span className="skillName">{sk.label ? t(sk.label) : t("All of this test")}{sk.level === 3 && <span className="muted small"> · {t(toMastered(sk))}</span>}</span>
+                {groups.length > 0 && sk.label && <button type="button" className="link" onClick={() => practice(sk)}>{t("Practice")}</button>}
               </li>
             ))}
           </ul>
-          <p className="muted small">Levels go up with right answers and down with misses. <strong>Mastered</strong> takes 3 right answers in <Link href="/review">reviews</Link>, on at least 2 days.</p>
+          <p className="muted small">{tx("Levels go up with right answers and down with misses. Mastered takes 3 right answers in {reviews}, on at least 2 days.", { reviews: <Link href="/review">{t("reviews")}</Link> })}</p>
         </div>
       )}
     </main>
@@ -754,9 +797,9 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
     // Pass/fail tests (P1-3): judged against the whole test's length; unanswered problems don't pass.
     const passN = passMark && !redo && !endless && !timed ? Math.ceil(passMark.pct * problems.length - 1e-9) : 0;
     const passed = passN ? right >= passN : undefined;
-    const headline = !answers.length ? "Session ended" : redo ? "Redo finished" : partial ? "Ended early"
-      : passed !== undefined ? (passed ? "Pass" : "Not a pass yet")
-      : pct === 100 ? "Perfect score" : pct >= 80 ? "Well done" : pct >= 60 ? "Solid progress" : "Keep practicing";
+    const headline = !answers.length ? t("Session ended") : redo ? t("Redo finished") : partial ? t("Ended early")
+      : passed !== undefined ? (passed ? t("Pass") : t("Not a pass yet"))
+      : pct === 100 ? t("Perfect score") : pct >= 80 ? t("Well done") : pct >= 60 ? t("Solid progress") : t("Keep practicing");
     const recallTest = missed.length > 0 && missed.every((m) => (m.p.ref ? TESTS[m.p.ref.t]?.recall : TESTS[id]?.recall));
     // By skill (P1-4): only worth a table when the run mixed skills.
     const by = new Map<string, { n: number; r: number }>();
@@ -771,13 +814,13 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
     let next: null | { text: ReactNode; label: string; act: () => void } = null;
     if (!redo && !partial && answers.length && !timed && track === "test") {
       if (weakest && weakest.pct < 80 && weakKind >= 0)
-        next = { text: <>Weakest: <strong>{weakest.label}</strong> ({weakest.pct}%).</>, label: `Practice it (${baseCounts[0]} problems)`, act: () => { const o = withOpt(ki, weakKind); setOpts(o); start(newSeed(), o, { n: baseCounts[0] }); } };
+        next = { text: <>{t("Weakest:")} <strong>{t(weakest.label)}</strong> ({weakest.pct}%).</>, label: t("Practice it ({n} problems)", { n: baseCounts[0] }), act: () => { const o = withOpt(ki, weakKind); setOpts(o); start(newSeed(), o, { n: baseCounts[0] }); } };
       else if (li >= 0 && pct >= 90 && lv + 1 < groups[li].choices.length)
-        next = { text: <>{fmtScore(right)} of {answers.length} at {groups[li].choices[lv]}.</>, label: `Next: ${groups[li].choices[lv + 1]}`, act: () => { const o = withOpt(li, lv + 1); setOpts(o); start(newSeed(), o); } };
+        next = { text: <>{t("{r} of {n} right", { r: fmtScore(right), n: answers.length })}: {t(groups[li].choices[lv])}.</>, label: `${t("Next:")} ${t(groups[li].choices[lv + 1])}`, act: () => { const o = withOpt(li, lv + 1); setOpts(o); start(newSeed(), o); } };
       else if (li >= 0 && pct < 50 && lv > 0)
-        next = { text: <>That level was hard going.</>, label: `Step back to ${groups[li].choices[lv - 1]}`, act: () => { const o = withOpt(li, lv - 1); setOpts(o); start(newSeed(), o, { example: true }); } };
+        next = { text: <>{t("That level was hard going.")}</>, label: `${t("Step back to:")} ${t(groups[li].choices[lv - 1])}`, act: () => { const o = withOpt(li, lv - 1); setOpts(o); start(newSeed(), o, { example: true }); } };
       else if (missed.length && pct < 80 && !recallTest)
-        next = { text: <>Practice what you missed while the solutions are fresh.</>, label: `The ${missed.length} missed, new numbers`, act: () => retryMissed() };
+        next = { text: <>{t("Practice what you missed while the solutions are fresh.")}</>, label: t("The {n} missed, new numbers", { n: missed.length }), act: () => retryMissed() };
     }
     const sameAgain = () => {
       if (!redo && track === "test" && !timed) start(runSeed.current, runOpts.current, { n: runN.current, exam: wasExam, endless, minutes: examMins.current });
@@ -795,18 +838,18 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
     // Pace against the learner's own earlier runs (P1-10), never a norm.
     const earlier = timed ? loadResults().filter((r) => r.suite === id && r.timed).slice(1, 6).map((r) => r.total) : [];
     const copyRef = async (q: Problem, k: number) => {
-      const r = q.ref, link = r && shareable ? `${shareUrl(r.s, r.o ? r.o.split(".").map(Number) : [], r.n)} — problem ${r.i + 1}` : `${title} — problem ${k + 1}`;
-      try { await navigator.clipboard.writeText(link); setNote("Problem reference copied."); } catch { window.prompt("Problem reference:", link); }
+      const r = q.ref, link = r && shareable ? t("{what} — problem {n}", { what: shareUrl(r.s, r.o ? r.o.split(".").map(Number) : [], r.n), n: r.i + 1 }) : t("{what} — problem {n}", { what: t(title), n: k + 1 });
+      try { await navigator.clipboard.writeText(link); setNote("Problem reference copied."); } catch { window.prompt(t("Problem reference:"), link); }
     };
     const item = (m: Answer, k: number) => (
       <div key={k} className={`missed${m.ok ? " wasRight" : ""}`}>
-        <p className="itemHead"><span className={m.ok ? "ok" : m.score > 0 ? "" : "bad"}>{m.ok ? "✓" : m.score > 0 ? "½" : "✗"}</span> Problem {answers.indexOf(m) + 1}
-          {m.p.ref && shareable && !m.p.fresh && <> · <button type="button" className="link small" onClick={() => copyRef(m.p, answers.indexOf(m))}>Copy reference</button></>}</p>
+        <p className="itemHead"><span className={m.ok ? "ok" : m.score > 0 ? "" : "bad"}>{m.ok ? "✓" : m.score > 0 ? "½" : "✗"}</span> {t("Problem {n}", { n: answers.indexOf(m) + 1 })}
+          {m.p.ref && shareable && !m.p.fresh && <> · <button type="button" className="link small" onClick={() => copyRef(m.p, answers.indexOf(m))}>{t("Copy reference")}</button></>}</p>
         <div className="promptSmall" data-bigfrac=""><Content p={m.p} text={m.p.prompt.trim()} /></div>
-        {m.p.image && <div className="mediaStage"><img className="qimg" src={m.p.image} alt="Picture for this question" /></div>}
+        {m.p.image && <div className="mediaStage"><img className="qimg" src={m.p.image} alt={t("Picture for this question")} /></div>}
         {m.p.graph && <div className="mediaStage"><FunctionGraph spec={m.p.graph} /></div>}
         {m.score > 0 && m.score < 1 && (
-          <p className="muted small">Score: {fmtScore(m.score)} of 1{m.p.creditByTries ? ` (${m.tries === 2 ? "1 factor" : `${m.tries - 1} factors`} given as hint)` : m.p.board ? "" : " (right on the second try)"}.</p>
+          <p className="muted small">{m.p.creditByTries || m.p.board ? (!m.p.creditByTries ? t("Score: {s} of 1.", { s: fmtScore(m.score) }) : m.tries === 2 ? t("Score: {s} of 1 (1 factor given as hint).", { s: fmtScore(m.score) }) : t("Score: {s} of 1 ({n} factors given as hint).", { s: fmtScore(m.score), n: m.tries - 1 })) : t("Half a point: right on the second try.")}</p>
         )}
         {m.p.plot ? (
           <PlotInput spec={m.p.plot.spec} value={m.given.point} marks={{ right: m.p.plot.target, ok: m.ok }} />
@@ -817,93 +860,103 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
         ) : (
           <>
             <div className="missedCompare" data-bigfrac="">
-              <span className="missedPill"><span className={m.ok ? "ok" : "bad"}>Yours:</span> {m.p.choices ? <Content p={m.p} text={givenAnswer(m.p, m.given)} /> : <span className="typed">{givenAnswer(m.p, m.given)}</span>}</span>
-              {!m.ok && <span className="missedPill"><span className="ok">Correct:</span> <Content p={m.p} text={rightAnswer(m.p)} /></span>}
+              <span className="missedPill"><span className={m.ok ? "ok" : "bad"}>{t("Yours:")}</span> {m.p.choices ? <Content p={m.p} text={givenAnswer(m.p, m.given)} /> : <span className="typed">{givenAnswer(m.p, m.given)}</span>}</span>
+              {!m.ok && <span className="missedPill"><span className="ok">{t("Correct:")}</span> <Content p={m.p} text={rightAnswer(m.p)} /></span>}
             </div>
-            {!m.ok && (() => { const w = choiceWhy(m.p, m.given.picked); return w && <p className="whyWrong"><span className="muted">Your pick:</span> <Content p={m.p} text={w.text} /></p>; })()}
+            {!m.ok && (() => { const w = choiceWhy(m.p, m.given.picked); return w && <p className="whyWrong"><span className="muted">{t("Your pick:")}</span> <Content p={m.p} text={w.text} /></p>; })()}
             {!repeatsAnswer(m.p.solution, rightAnswer(m.p)) && <div className="solution"><Content p={m.p} text={m.p.solution} /></div>}
           </>
         )}
       </div>
     );
     return (
-      <main className="wrap wrapNarrow">
-        <Link href="/" className="crumb">← All tests</Link>
-        <h1>{title}</h1>
+      <main className={`wrap wrapNarrow${quest ? " kd" : ""}`} style={quest ? kidStyle(quest) : undefined}>
+        <Link href={quest ? "/?level=elementary" : "/"} className="crumb">{t("← All tests")}</Link>
+        <h1 className={quest ? "kdTitle" : undefined}>{t(title)}</h1>
         <div className="card" ref={cardRef}>
-          <div className="resultsHero">
-            <div className="scoreRing" aria-label={`Score: ${pct} percent`}>
+          {quest && (
+            <KidFinish quest={quest} right={right} answered={answers.length} counts={!redo && !partial && answers.length > 0}>
+              <p className="kdScoreLine">{timed ? t("{r} of {n} right in {s} seconds", { r: fmtScore(right), n: answers.length, s: timed }) : t("{r} of {n} right", { r: fmtScore(right), n: answers.length })}{missed.length ? "" : answers.length ? t(": not one miss!") : ""}</p>
+              <div className="row kdFinishActions">
+                <button className="primary startBtn" onClick={() => start(newSeed(), runOpts.current, { n: runN.current, endless: endless && !redo })}>{t("Play again")}</button>
+                <Link className="btn" href={`/?level=${levelOfQuest(id)}#stickers`}>{t("My sticker book")}</Link>
+              </div>
+            </KidFinish>
+          )}
+          <div className="resultsHero" hidden={!!quest}>
+            <div className="scoreRing" aria-label={t("Score: {pct} percent", { pct })}>
               <svg viewBox="0 0 108 108">
                 <circle className="scoreRingTrack" cx="54" cy="54" r={radius} />
                 <circle className="scoreRingFill" cx="54" cy="54" r={radius} stroke={passed === false ? "var(--bad)" : strokeColor} strokeDasharray={circ} strokeDashoffset={circ * (1 - pct / 100)} />
               </svg>
               <div className="scoreRingText">
                 <strong>{pct}%</strong>
-                <span>{partial ? "Partial" : "Score"}</span>
+                <span>{partial ? t("Partial") : t("Score")}</span>
               </div>
             </div>
             <div className="resultsMeta">
               <h2>{headline}</h2>
               {passed !== undefined && (
                 <p className={`passBanner ${passed ? "isPass" : "isFail"}`} role="status">
-                  {passed ? "PASS" : "NOT YET"}: {fmtScore(right)} of {problems.length} right; {passN} needed to pass.
+                  {passed ? t("PASS: {r} of {n} right; {need} needed to pass.", { r: fmtScore(right), n: problems.length, need: passN }) : t("NOT YET: {r} of {n} right; {need} needed to pass.", { r: fmtScore(right), n: problems.length, need: passN })}
                 </p>
               )}
               <p className="muted" style={{ margin: 0 }}>
-                {fmtScore(right)} of {answers.length} correct{timed ? ` in ${timed} seconds` : ""}
-                {!timed && !endless && !wasExam ? ` (answered ${answers.length} of ${problems.length})` : ""}.
-                {partial && answers.length ? (endless ? ` Fewer than ${MIN_ENDLESS} were answered, so this run doesn't change your levels.` : " Fewer than half were answered, so this run doesn't change your levels.") : ""}
-                {redo ? " A retry checks you understood the solutions; it isn't saved, and missed problems still come back for review." : ""}
+                {timed ? t("{r} of {n} correct in {s} seconds.", { r: fmtScore(right), n: answers.length, s: timed })
+                  : !endless && !wasExam ? t("{r} of {n} correct (answered {a} of {m}).", { r: fmtScore(right), n: answers.length, a: answers.length, m: problems.length })
+                    : t("{r} of {n} correct.", { r: fmtScore(right), n: answers.length })}
+                {partial && answers.length ? (endless ? ` ${t("Fewer than {n} were answered, so this run doesn't change your levels.", { n: MIN_ENDLESS })}` : ` ${t("Fewer than half were answered, so this run doesn't change your levels.")}`) : ""}
+                {redo ? ` ${t("A retry checks you understood the solutions; it isn't saved, and missed problems still come back for review.")}` : ""}
               </p>
               {timed && <p className="muted small" style={{ margin: ".4rem 0 0" }}>
-                Accuracy {pct}% · pace {answers.length} answered.{earlier.length ? ` Your earlier runs: ${earlier.join(", ")} answered.` : " Your next runs will be compared with this one."}
+                {t("Accuracy {pct}% · pace {n} answered.", { pct, n: answers.length })}{" "}{earlier.length ? t("Your earlier runs: {list} answered.", { list: earlier.join(", ") }) : t("Your next runs will be compared with this one.")}
               </p>}
-              {scoreNote && <p className="muted small" style={{ margin: ".4rem 0 0" }}>{scoreNote}</p>}
+              {scoreNote && <p className="muted small" style={{ margin: ".4rem 0 0" }}>{t(scoreNote)}</p>}
               {credit && <p className="muted small credit" style={{ margin: ".4rem 0 0" }}><Credit c={credit} /></p>}
             </div>
           </div>
 
           {next && (
             <div className="nextStep">
-              <p><span className="nextLabel">Next step</span> {next.text}</p>
+              <p><span className="nextLabel">{t("Next step")}</span> {next.text}</p>
               <button className="primary" onClick={next.act}>{next.label}</button>
             </div>
           )}
 
           {answers.length > 0 && (
             <div className="retryBox">
-              <p className="retryQ"><strong>Try again?</strong></p>
+              <p className="retryQ"><strong>{quest ? t("More ways to play") : t("Try again?")}</strong></p>
               <div className="row">
-                <button className={next ? undefined : "primary"} onClick={sameAgain}>Same problems</button>
+                <button className={next || quest ? undefined : "primary"} onClick={sameAgain}>{t("Same problems")}</button>
                 {missed.length > 0 && <button onClick={retryMissed} disabled={retryBusy}
-                  title="Right now, while the solutions are fresh. Review still brings the missed problems back later.">
-                  {retryBusy ? "Loading…" : recallTest ? `Retest your ${missed.length} ${missed.length === 1 ? "miss" : "misses"}` : `Only the ${missed.length} missed, new numbers`}
+                  title={t("Right now, while the solutions are fresh. Review still brings the missed problems back later.")}>
+                  {retryBusy ? t("Loading…") : recallTest ? (missed.length === 1 ? t("Retest your 1 miss") : t("Retest your {n} misses", { n: missed.length })) : quest ? (missed.length === 1 ? t("Fix my miss, new numbers") : t("Fix my {n} misses, new numbers", { n: missed.length })) : t("The {n} missed, new numbers", { n: missed.length })}
                 </button>}
-                <button onClick={() => start(newSeed(), runOpts.current, { n: runN.current, exam: wasExam && !redo, endless: endless && !redo, minutes: examMins.current })}>New problems</button>
+                {!quest && <button onClick={() => start(newSeed(), runOpts.current, { n: runN.current, exam: wasExam && !redo, endless: endless && !redo, minutes: examMins.current })}>{t("New problems")}</button>}
               </div>
               <p className="muted small" style={{ margin: ".75rem 0 0" }}>
-                <button className="link" onClick={() => { setPhase("setup"); setSample(null); }}>Change options</button>
+                <button className="link" onClick={() => { setPhase("setup"); setSample(null); }}>{t("Change options")}</button>
                 {" · "}
-                {shareable && <><button className="link" type="button" onClick={() => copyLink(runSeed.current, runOpts.current, problems.length)}>{copied ? "Link copied" : "Copy link"}</button>{" · "}</>}
-                {shareable && !timed && <><button className="link" type="button" onClick={() => openSheet("print", runSeed.current, runOpts.current, runN.current)}>Print</button>{" · "}</>}
-                <Link href="/review">Review</Link>
+                {shareable && <><button className="link" type="button" onClick={() => copyLink(runSeed.current, runOpts.current, problems.length)}>{copied ? t("Link copied") : t("Copy link")}</button>{" · "}</>}
+                {shareable && !timed && <><button className="link" type="button" onClick={() => openSheet("print", runSeed.current, runOpts.current, runN.current)}>{t("Print")}</button>{" · "}</>}
+                <Link href="/review">{t("Review")}</Link>
                 {" · "}
-                <Link href="/progress">Progress</Link>
+                <Link href="/progress">{t("Progress")}</Link>
               </p>
             </div>
           )}
 
           {answers.some((a) => a.score > 0 && a.score < 1) && (
-            <p className="muted small">Partly right problems count their share{answers.some((a) => a.p.board) ? " (the fraction of pairs right)" : answers.some((a) => a.p.creditByTries) ? " (factors found yourself)" : " (right on the second try: half)"} and are listed below.</p>
+            <p className="muted small">{answers.some((a) => a.p.board) ? t("Partly right problems count their share (the fraction of pairs right) and are listed below.") : answers.some((a) => a.p.creditByTries) ? t("Partly right problems count their share (factors found yourself) and are listed below.") : t("Partly right problems count their share (right on the second try: half) and are listed below.")}</p>
           )}
-          {saveWarn && <p role="alert" className="warn">Could not save this result to browser storage.</p>}
+          {saveWarn && <p role="alert" className="warn">{t("Could not save this result to browser storage.")}</p>}
           {skillRows.length > 1 && (
             <div className="tqScroll">
               <table className="wide skillTable">
-                <caption className="srOnly">Score by skill</caption>
-                <thead><tr><th>Skill</th><th>Right</th><th>Score</th></tr></thead>
+                <caption className="srOnly">{t("Score by skill")}</caption>
+                <thead><tr><th>{t("Skill")}</th><th>{t("Right")}</th><th>{t("Score")}</th></tr></thead>
                 <tbody>{[...skillRows].sort((a, b) => a.label.localeCompare(b.label)).map((r) => (
-                  <tr key={r.label}><td>{r.label}</td><td>{fmtScore(r.r)} / {r.n}</td>
+                  <tr key={r.label}><td>{t(r.label)}</td><td>{fmtScore(r.r)} / {r.n}</td>
                     <td><span className="barMini" aria-hidden="true"><div style={{ width: `${r.pct}%`, background: r.pct >= 80 ? "var(--good)" : r.pct >= 60 ? "var(--amber)" : "var(--bad)" }} /></span>{r.pct}%</td></tr>
                 ))}</tbody>
               </table>
@@ -914,30 +967,32 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
               {learned.changes.map((c) => (
                 <p key={skillKey(c.t, c.label)}>
                   <span className={c.to > c.from ? "ok" : "bad"}>{c.to > c.from ? "↑" : "↓"}</span>{" "}
-                  {c.label || c.title}: <span className={`lvl lvl${c.to}`}>{LEVELS[c.to]}</span>
+                  {t(c.label || c.title)}: <span className={`lvl lvl${c.to}`}>{t(LEVELS[c.to])}</span>
                 </p>
               ))}
-              {learned.ahead?.map((t) => <p key={t} className="muted small">{t}</p>)}
-              {learned.queued > 0 && <p className="muted small">{learned.queued === 1 ? "1 missed problem comes" : `${learned.queued} missed problems come`} back for <Link href="/review">review</Link> tomorrow, then after 3, 7, 16 and 35 days while you get it right.</p>}
-              {learned.earned?.map((t) => <p key={t}><span className="badge">★ {t}</span> <Link className="small" href="/progress#milestones">Milestones</Link></p>)}
-              {learned.toward?.map((t) => <p key={t} className="muted small">{t}</p>)}
-              {learned.streak?.days ? <p className="muted small">Review streak: {learned.streak.days} {learned.streak.days === 1 ? "day" : "days"}{learned.streak.freezes ? " · 1 freeze saved (it covers a missed day)" : " · every 7 days in a row earns a freeze"}{learned.week ? ` · reviewed ${learned.week} of the last 7 days` : ""}.</p> : null}
-              {learned.retired > 0 && <p className="muted small">{learned.retired === 1 ? "1 problem" : `${learned.retired} problems`} passed every review step and left the queue.</p>}
-              {track === "test" && <p className="muted small">Saved in this browser only — <Link href="/progress">back up or share a report</Link>.</p>}
+              {learned.ahead?.map((x) => <p key={x} className="muted small">{tl(x)}</p>)}
+              {learned.queued > 0 && <p className="muted small">{tx(learned.queued === 1 ? "One missed problem comes back for {review} tomorrow, then again later while you get it right." : "{n} missed problems come back for {review} tomorrow, then again later while you get them right.", { n: learned.queued, review: <Link href="/review">{t("review")}</Link> })}</p>}
+              {learned.earned?.map((x) => <p key={x}><span className="badge">★ {tl(x)}</span> <Link className="small" href="/progress#milestones">{t("Milestones")}</Link></p>)}
+              {learned.toward?.map((x) => <p key={x} className="muted small">{tl(x)}</p>)}
+              {learned.streak?.days ? <p className="muted small">{[learned.streak.days === 1 ? t("Review streak: 1 day") : t("Review streak: {n} days", { n: learned.streak.days }),
+                learned.streak.freezes ? t("1 freeze saved (it covers a missed day)") : t("every 7 days in a row earns a freeze"),
+                ...(learned.week ? [t("reviewed {n} of the last 7 days", { n: learned.week })] : [])].join(" · ")}.</p> : null}
+              {learned.retired > 0 && <p className="muted small">{learned.retired === 1 ? t("One problem passed every review step and left the queue.") : t("{n} problems passed every review step and left the queue.", { n: learned.retired })}</p>}
+              {track === "test" && <p className="muted small">{tx("Saved in this browser only — {link}.", { link: <Link href="/progress">{t("back up or share a report")}</Link> })}</p>}
             </div>
           )}
 
           {wasExam ? (
             <>
-              <h2>Every problem ({answers.length})</h2>
+              <h2>{t("Every problem ({n})", { n: answers.length })}</h2>
               {answers.map(item)}
             </>
           ) : (
             <>
-              {missed.length > 0 && <><h2>Review missed ({missed.length})</h2>{missed.map(item)}</>}
+              {missed.length > 0 && <><h2>{t("Review missed")} ({missed.length})</h2>{missed.map(item)}</>}
               {answers.length > missed.length && (
                 <details className="allItems">
-                  <summary>Every problem, with solutions ({answers.length})</summary>
+                  <summary>{t("Every problem, with solutions")} ({answers.length})</summary>
                   {answers.map(item)}
                 </details>
               )}
@@ -956,21 +1011,26 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
   const unanswered = exam ? problems.map((_, i) => i).filter((i) => !isAnswered(i)) : [];
   const passLeft = passMark && !exam && !endless && !isRedo.current && !timed ? Math.max(0, Math.ceil(passMark.pct * problems.length - 1e-9) - right) : null;
   const fbTone = feedback ? (feedback.ok ? "isRight" : feedback.score > 0 ? "isPart" : "isWrong") : "";
+  // The playful look while a problem is open: the trail of what was collected and the buddy's word.
+  const kid = exam ? undefined : quest;
+  let streak = 0;
+  for (let i = answers.length - 1; i >= 0 && answers[i].score >= 1; i--) streak++;
+  const kidAt = answers.length - (feedback ? 1 : 0);
 
   return (
-    <main className="examShell">
+    <main className={`examShell${kid ? " kd" : ""}`} style={kid ? kidStyle(kid) : undefined}>
       <div className="examBar">
         <div className="examBarInner">
           <div className="examBarLeft">
             <Link href="/" className="examExit" onClick={(e) => {
               if (!(answers.length || idx)) return;
-              const msg = saving && !isRedo.current ? "Leave this test? Your answers are saved: open the test again to resume." : "Leave this test? Your answers so far won't be saved.";
+              const msg = saving && !isRedo.current ? t("Leave this test? Your answers are saved: open the test again to resume.") : t("Leave this test? Your answers so far won't be saved.");
               if (!window.confirm(msg)) e.preventDefault();
-            }}>← Exit</Link>
-            <span className="runTitle">{title}</span>
+            }}>{t("← Exit")}</Link>
+            <span className="runTitle">{t(title)}</span>
           </div>
 
-          <div className="examBarCenter" aria-label={timed || endless ? `Problem ${answers.length + 1}` : `Problem ${idx + 1} of ${problems.length}`}>
+          <div className="examBarCenter" hidden={!!kid && !timed} aria-label={timed || endless ? t("Problem {n}", { n: answers.length + 1 }) : t("Problem {n} of {total}", { n: idx + 1, total: problems.length })}>
             <div className="examBarProgress" aria-hidden="true">
               <div style={{ width: `${Math.min(100, Math.max(0, pctProgress))}%` }} />
             </div>
@@ -980,28 +1040,28 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
           <div className="examBarRight">
             {exam && examEnd.current > 0 && (() => {
               const left = Math.max(0, Math.ceil((examEnd.current - now) / 1000));
-              return <span className={`examClock${left <= 120 ? " low" : ""}`} role="timer" aria-label={`${Math.ceil(left / 60)} minutes left`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>;
+              return <span className={`examClock${left <= 120 ? " low" : ""}`} role="timer" aria-label={t("{n} minutes left", { n: Math.ceil(left / 60) })}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>;
             })()}
             {exam ? (
-              <button type="button" className="toolBtn" aria-expanded={showNav} onClick={() => { stash(); setShowNav((v) => !v); }}>Problems</button>
+              <button type="button" className="toolBtn" aria-expanded={showNav} onClick={() => { stash(); setShowNav((v) => !v); }}>{t("Problems")}</button>
             ) : (
-              <span className="scorePill">{fmtScore(right)} right{passLeft ? ` · ${passLeft} more to pass` : ""}</span>
+              !kid && <span className="scorePill">{passLeft ? t("{r} right · {n} more to pass", { r: fmtScore(right), n: passLeft }) : t("{r} right", { r: fmtScore(right) })}</span>
             )}
             <button type="button" className="toolBtn endBtn" onClick={() => {
               if (exam) { stash(); setSubmitView(true); setShowNav(false); return; }
               const left = timed || endless ? 0 : problems.length - answers.length;
-              if (left > 0 && !window.confirm(`End the test with ${left} ${left === 1 ? "problem" : "problems"} unanswered? ${answers.length < Math.ceil(problems.length / 2) ? "With fewer than half answered it won't change your levels." : "Unanswered problems don't count."}`)) return;
+              if (left > 0 && !window.confirm(kid ? t("Stop now? There are still {n} to go.", { n: left }) : `${left === 1 ? t("End the test with 1 problem unanswered?") : t("End the test with {n} problems unanswered?", { n: left })} ${answers.length < Math.ceil(problems.length / 2) ? t("With fewer than half answered it won't change your levels.") : t("Unanswered problems don't count.")}`)) return;
               finish();
-            }}>{exam ? "Submit" : "End test"}</button>
+            }}>{exam ? t("Submit") : kid ? t("Stop") : t("End test")}</button>
             {timed ? (
               <button
                 type="button"
                 className={`timerBtn${!hideTimer && secsLeft <= 15 ? " urgent" : ""}${hideTimer ? " isHidden" : ""}`}
                 onClick={() => setHideTimer((h) => !h)}
-                aria-label={hideTimer ? "Show countdown timer" : "Hide countdown timer"}
-                title={hideTimer ? "Show timer" : "Hide timer"}
+                aria-label={hideTimer ? t("Show timer") : t("Hide timer")}
+                title={hideTimer ? t("Show timer") : t("Hide timer")}
               >
-                {hideTimer ? "Timer hidden" : `${secsLeft}s`}
+                {hideTimer ? t("Timer hidden") : `${secsLeft}s`}
               </button>
             ) : null}
             {/* The site header is hidden while a test runs: the theme can still change (F15). */}
@@ -1009,14 +1069,14 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
             <button
               type="button"
               className="toolBtn"
-              aria-label="Scratchpad"
+              aria-label={t("Scratchpad")}
               aria-pressed={showScratch}
               onClick={() => setShowScratch((s) => !s)}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
               </svg>
-              <span className="toolBtnText">Scratchpad</span>
+              <span className="toolBtnText">{t("Scratchpad")}</span>
             </button>
           </div>
         </div>
@@ -1025,48 +1085,60 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
       <div className={`examWorkspace${showScratch ? " withScratch" : ""}`}>
         <div className="runnerCard" ref={cardRef}>
           {exam && (showNav || submitView) && (
-            <nav className="examNav" aria-label="Problems">
+            <nav className="examNav" aria-label={t("Problems")}>
               {submitView && <>
-                <h2 style={{ marginTop: 0 }}>Submit your answers?</h2>
-                <p>{unanswered.length ? `${unanswered.length} unanswered (they count as wrong)` : "Every problem is answered"}{flags.length ? `, ${flags.length} flagged to check` : ""}. After submitting you see every problem with its solution.</p>
+                <h2 style={{ marginTop: 0 }}>{t("Submit your answers?")}</h2>
+                <p>{unanswered.length
+                  ? (flags.length ? t("{n} unanswered (they count as wrong), {f} flagged to check.", { n: unanswered.length, f: flags.length }) : t("{n} unanswered (they count as wrong).", { n: unanswered.length }))
+                  : (flags.length ? t("Every problem is answered, {f} flagged to check.", { f: flags.length }) : t("Every problem is answered."))}{" "}{t("After submitting you see every problem with its solution.")}</p>
               </>}
               <ol className="navGrid">
                 {problems.map((_, i) => (
                   <li key={i}><button type="button" onClick={() => go(i)} aria-current={i === idx ? "step" : undefined}
                     className={`${isAnswered(i) ? "done" : ""}${flags.includes(i) ? " flagged" : ""}`}
-                    aria-label={`Problem ${i + 1}: ${isAnswered(i) ? "answered" : "not answered"}${flags.includes(i) ? ", flagged" : ""}`}>
+                    aria-label={isAnswered(i)
+                      ? (flags.includes(i) ? t("Problem {n}: answered, flagged", { n: i + 1 }) : t("Problem {n}: answered", { n: i + 1 }))
+                      : (flags.includes(i) ? t("Problem {n}: not answered, flagged", { n: i + 1 }) : t("Problem {n}: not answered", { n: i + 1 }))}>
                     {i + 1}{flags.includes(i) ? <span aria-hidden="true">⚑</span> : null}
                   </button></li>
                 ))}
               </ol>
-              <p className="muted small navKey"><span className="navSw done" /> answered <span className="navSw" /> not answered <span className="navSw flagged" /> flagged</p>
+              <p className="muted small navKey"><span className="navSw done" /> {t("answered")} <span className="navSw" /> {t("not answered")} <span className="navSw flagged" /> {t("flagged")}</p>
               {submitView && <div className="row">
-                <button className="primary" onClick={submitExam}>Submit answers</button>
-                <button onClick={() => setSubmitView(false)}>Back to the test</button>
+                <button className="primary" onClick={submitExam}>{t("Submit answers")}</button>
+                <button onClick={() => setSubmitView(false)}>{t("Back to the test")}</button>
               </div>}
             </nav>
           )}
-          {note && <p className="muted small noteLine" role="status">{note}</p>}
-          {p?.origin ? <p className="origin">{skillName(p.origin)}{p.fresh ? " · same kind of problem, new numbers" : ""}</p>
-            : p?.fresh ? <p className="origin">Same kind of problem, new numbers</p> : null}
+          {kid && (
+            <div className="kdRunTop">
+              <KidTrail quest={kid} scores={answers.map((a) => a.score)} total={timed || endless ? null : problems.length} open={!feedback} />
+              <Buddy quest={kid} size={64} mood={feedback ? (feedback.ok ? "happy" : "kind") : "idle"}
+                say={feedback ? reaction(feedback.score, kidAt, streak, kid) : waiting(kidAt, streak, kid, timed || endless ? null : problems.length - answers.length)} />
+              {feedback?.ok && <Confetti k={kidAt} />}
+            </div>
+          )}
+          {note && <p className="muted small noteLine" role="status">{t(note)}</p>}
+          {p?.origin ? <p className="origin">{p.origin.label ? `${t(p.origin.title)} · ${t(p.origin.label)}` : t(p.origin.title)}{p.fresh ? ` · ${t("Same kind of problem, new numbers")}` : ""}</p>
+            : p?.fresh ? <p className="origin">{t("Same kind of problem, new numbers")}</p> : null}
           {p?.teach && !feedback && (
             <details className="teachFirst" open>
-              <summary>First, a worked example of this kind <span className="muted small">(you said you didn&apos;t know it last time)</span></summary>
+              <summary>{t("First, a worked example of this kind")} <span className="muted small">{t("(you said you didn't know it last time)")}</span></summary>
               <div className="promptSmall" data-bigfrac=""><Content p={p.teach} text={p.teach.prompt.trim()} /></div>
               {p.teach.graph && <div className="mediaStage"><FunctionGraph spec={p.teach.graph} /></div>}
-              <p className="small"><strong>Answer:</strong> <Content p={p.teach} text={rightAnswer(p.teach)} /></p>
+              <p className="small"><strong>{t("Answer:")}</strong> <Content p={p.teach} text={rightAnswer(p.teach)} /></p>
               <div className="solution"><Content p={p.teach} text={p.teach.solution} /></div>
             </details>
           )}
           <div className="prompt" data-bigfrac="">{p && <Content p={p} text={p.prompt.trim()} />}</div>
-          {p?.image && <div className="mediaStage"><img className="qimg" src={p.image} alt="Picture for this question" /></div>}
+          {p?.image && <div className="mediaStage"><img className="qimg" src={p.image} alt={t("Picture for this question")} /></div>}
           {p?.graph && <div className="mediaStage"><FunctionGraph spec={p.graph} /></div>}
 
           {asksEstimate && !feedback && (
             <label className="estimateRow">
-              <span>About how big? <span className="muted small">Your estimate, not scored</span></span>
-              <input value={estimate} inputMode="decimal" autoComplete="off" aria-label="Your estimate (not scored)" placeholder="Estimate"
-                onChange={(e) => setEstimate(e.target.value)}
+              <span>{t("About how big?")} <span className="muted small">{t("Your estimate, not scored")}</span></span>
+              <input value={estimate} inputMode="decimal" autoComplete="off" aria-label={t("Your estimate, not scored")} placeholder={t("Estimate")}
+                onChange={(e) => setEstimate(westernDigits(e.target.value))}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); inputRef.current?.focus(); } }} />
             </label>
           )}
@@ -1089,8 +1161,8 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
             />
           ) : p?.choices ? (
             <>
-              {p.answerIndices && <p className="muted small" style={{ marginTop: 0 }}>Select every correct answer.</p>}
-              <div className="choices" data-bigfrac="" key={idx}>{/* fresh nodes per problem: no colour fade-over from the last one */}
+              {p.answerIndices && <p className="muted small" style={{ marginTop: 0 }}>{t("Select every correct answer.")}</p>}
+              <div className={`choices${kid && !p.answerIndices && p.choices.length % 2 === 0 && p.choices.every((c) => c.length <= 30 && !/<img|<table|\\boxed|\\\[/.test(c)) ? ` kdTiles${p.choices.every((c) => c.length <= 9) ? " kdTiny" : ""}` : ""}`} data-bigfrac="" key={idx}>{/* fresh nodes per problem: no colour fade-over from the last one */}
                 {p.choices.map((c, i) => {
                   const on = p.answerIndices ? checked.includes(i) : picked === i;
                   const isStruck = !feedback && struck.includes(i);
@@ -1116,8 +1188,8 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
                           type="button"
                           className="elimBtn"
                           aria-pressed={isStruck}
-                          aria-label={isStruck ? `Restore choice ${label}` : `Cross out choice ${label}`}
-                          title={isStruck ? `Restore ${label}` : coarse ? `Cross out ${label}` : `Cross out ${label} (or right-click the choice)`}
+                          aria-label={isStruck ? t("Restore choice {label}", { label }) : t("Cross out choice {label}", { label })}
+                          title={isStruck ? t("Restore {label}", { label }) : coarse ? t("Cross out {label}", { label }) : t("Cross out {label} (or right-click the choice)", { label })}
                           onClick={() => toggleStrike(i)}
                         >
                           {isStruck ? "↺" : "✕"}
@@ -1135,7 +1207,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
                   <MathText text={f.label} /> =
                   <input
                     ref={i === 0 ? inputRef : undefined}
-                    aria-label={`Value of ${f.label}`}
+                    aria-label={t(f.label)}
                     value={fields[i] ?? ""}
                     disabled={!!feedback}
                     autoFocus={i === 0}
@@ -1147,7 +1219,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
                       if (e.key === "Enter" && i < p.fields!.length - 1) { e.preventDefault(); (e.currentTarget.closest("form")?.querySelectorAll("input")[i + 1] as HTMLInputElement | undefined)?.focus(); }
                     }}
                     onFocus={(e) => { keyTarget.current = e.currentTarget; if (coarse) { const el = e.currentTarget; setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 350); } }}
-                    onChange={(e) => { const v = [...fields]; v[i] = e.target.value; setFields(v); }}
+                    onChange={(e) => { const v = [...fields]; v[i] = westernDigits(e.target.value); setFields(v); }}
                   />
                 </label>
               ))}
@@ -1157,11 +1229,11 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
             <form className="answerRow" onSubmit={(e) => { e.preventDefault(); if (feedback) advance(); else check(); }}>
               <input
                 ref={inputRef}
-                aria-label="Your answer"
+                aria-label={t("Your answer")}
                 value={input}
                 disabled={!!feedback}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder={p?.placeholder ?? (p?.check || (p?.accept && p.answer === undefined) ? "Your answer" : "Your answer")}
+                onChange={(e) => setInput(westernDigits(e.target.value))}
+                placeholder={p?.placeholder != null ? t(p.placeholder) : t("Your answer")}
                 autoFocus
                 autoComplete="off"
                 autoCapitalize="off"
@@ -1170,36 +1242,36 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
                 enterKeyHint="go"
                 onFocus={(e) => { keyTarget.current = e.currentTarget; if (coarse) { const el = e.currentTarget; setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 350); } }}
               />
-              {p?.unit && <span className="unit">{p.unit}</span>}
+              {p?.unit && <span className="unit">{t(p.unit)}</span>}
             </form>
           )}
           {p && !feedback && !p.choices && !p.board && !p.fields && !p.plot && !p.line && echoTex(input) && (
-            <p className="echo" aria-live="polite">Reads as <MathText text={`$${echoTex(input)}$`} /></p>
+            <p className="echo" aria-live="polite">{t("Reads as")} <MathText text={`$${echoTex(input)}$`} /></p>
           )}
           {coarse && p && !feedback && !p.choices && !p.board && !p.plot && !p.line && <SymbolBar keys={answerKeys(p, YOUNG.has(levelOf.get(p.ref?.t ?? id) ?? ""))} target={() => (keyTarget.current?.isConnected ? keyTarget.current : inputRef.current)} />}
 
           {confOn && p && !feedback && (
             <div className="confRow">
-              <span className="muted">How sure are you?</span>
-              <div className="segmented" role="group" aria-label="How sure are you?">
-                <button type="button" aria-pressed={sure === true} onClick={() => setSure(sure === true ? undefined : true)}>Sure</button>
-                <button type="button" aria-pressed={sure === false} onClick={() => setSure(sure === false ? undefined : false)}>Guessing</button>
+              <span className="muted">{t("How sure are you?")}</span>
+              <div className="segmented" role="group" aria-label={t("How sure are you?")}>
+                <button type="button" aria-pressed={sure === true} onClick={() => setSure(sure === true ? undefined : true)}>{t("Sure")}</button>
+                <button type="button" aria-pressed={sure === false} onClick={() => setSure(sure === false ? undefined : false)}>{t("Guessing")}</button>
               </div>
             </div>
           )}
-          {retryMsg && !feedback && <p role="status" className="bad" style={{ margin: ".65rem 0" }}><MathText text={retryMsg} /></p>}
+          {retryMsg && !feedback && <p role="status" className="bad" style={{ margin: ".65rem 0" }}>{retryMsg.split(/(?<=[.!?]) /).map((x, i) => <span key={i}>{i ? " " : ""}<MathText text={x} /></span>)}</p>}
           {ladder.length > 0 && !feedback && (
             <div className="hintBox">
               {ladder.slice(0, hintStep).map((h, i) => (
                 <div key={i} className={i === ladder.length - 1 ? "hintStep solutionStep" : "hintStep"}>
-                  <p className="hintLabel">{i === ladder.length - 1 ? "Worked solution" : ladder.length > 2 ? `Hint ${i + 1}` : "Hint"}</p>
+                  <p className="hintLabel">{i === ladder.length - 1 ? t("Worked solution") : ladder.length > 2 ? t("Hint {n}", { n: i + 1 }) : t("Hint")}</p>
                   <Content p={p!} text={h} />
                 </div>
               ))}
               {hintStep < ladder.length && (
                 <button type="button" className="link hintBtn" onClick={() => setHintStep(hintStep + 1)}>
-                  {hintStep === ladder.length - 1 ? <>Show the worked solution <span className="muted small">(then this problem won't count toward your level)</span></>
-                    : hintStep === 0 ? <>Show a hint <span className="muted small">(it doesn't change your score)</span></> : "Next hint"}
+                  {hintStep === ladder.length - 1 ? <>{t("Show the worked solution")} <span className="muted small">{t("(then this problem won't count toward your level)")}</span></>
+                    : hintStep === 0 ? (kid ? t(`Stuck? Ask ${kid.buddy} for a hint`) : <>{t("Show a hint")} <span className="muted small">{t("(it doesn't change your score)")}</span></>) : t("Next hint")}
                 </button>
               )}
             </div>
@@ -1209,39 +1281,40 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
             <div role="status" className={`feedback ${fbTone}`}>
               <p className={`feedbackBanner ${feedback.ok ? "ok" : feedback.score > 0 ? "" : "bad"}`}>
                 {p.board
-                  ? (feedback.ok ? "All pairs right." : `${Math.round(feedback.score * p.board.left.length)} of ${p.board.left.length} pairs right.`)
+                  ? (feedback.ok ? t("All pairs right.") : t("{r} of {n} pairs right.", { r: Math.round(feedback.score * p.board.left.length), n: p.board.left.length }))
                   : (feedback.ok
-                    ? "Correct."
+                    ? (kid ? t("Correct!") : t("Correct."))
                     : feedback.score > 0
-                      ? (p.creditByTries ? `Correct with ${attempt === 1 ? "1 factor" : `${attempt} factors`} given: ${fmtScore(feedback.score)} of 1.` : "Right on the second try: half a point.")
+                      ? (p.creditByTries ? (attempt === 1 ? t("Correct with 1 factor given: {s} of 1.", { s: fmtScore(feedback.score) }) : t("Correct with {n} factors given: {s} of 1.", { n: attempt, s: fmtScore(feedback.score) })) : t("Right on the second try: half a point."))
                       : /<img|data:image|\.(gif|png|svg)/i.test(feedback.answer) || (p.choices && feedback.answer.length > 90)
-                        ? <>Not quite — the right answer is marked in green.</>
-                        : <>Not quite — the answer is <Content p={p} text={feedback.answer} />{endsSentence(feedback.answer) ? "" : "."}</>)}
+                        ? <>{t("Not quite — the right answer is marked in green.")}</>
+                        : <>{tx("Not quite — the answer is {answer}", { answer: <Content p={p} text={feedback.answer} /> })}{endsSentence(feedback.answer) ? "" : "."}</>)}
               </p>
-              {asksEstimate && estimateNote(estimate, p.answer!) && <p className="whyWrong">{estimateNote(estimate, p.answer!)}</p>}
+              {kid && !feedback.ok && <p className="kdRemember"><strong>{t(`Remember ${kid.buddy}’s secret:`)}</strong> {t(kid.secret)}</p>}
+              {asksEstimate && estimateNote(estimate, p.answer!, t) && <p className="whyWrong">{estimateNote(estimate, p.answer!, t)}</p>}
               {!feedback.ok && <AnswerPicture p={p} given={feedback.given} />}
               {!feedback.ok && <FunctionCompare p={p} given={feedback.given} />}
               {p.plot && p.plot.spec.fn !== "none" && (
-                <details className="playGraph"><summary>Play with the graph</summary><FunctionGraph spec={p.plot.spec} sliders /></details>
+                <details className="playGraph"><summary>{t("Play with the graph")}</summary><FunctionGraph spec={p.plot.spec} sliders /></details>
               )}
-              {!feedback.ok && (() => { const w = choiceWhy(p, feedback.given.picked); return w && <p className="whyWrong"><span className="muted">Your pick:</span> <Content p={p} text={w.text} /></p>; })()}
+              {!feedback.ok && (() => { const w = choiceWhy(p, feedback.given.picked); return w && <p className="whyWrong"><span className="muted">{t("Your pick:")}</span> <Content p={p} text={w.text} /></p>; })()}
               {!p.board && !repeatsAnswer(p.solution, feedback.answer) && <div className="solution"><Content p={p} text={p.solution} /></div>}
               {p.lookup && wordParts(p.lookup).length > 0 && (
-                <p className="wordParts"><span className="muted small">Memory aid — word parts:</span> {wordParts(p.lookup).map((w) => `${w.part} “${w.meaning}”`).join(" + ")} <span className="muted small">(by spelling; not always the word’s history)</span></p>
+                <p className="wordParts"><span className="muted small">{t("Memory aid — word parts:")}</span> {wordParts(p.lookup).map((w) => `${w.part} “${w.meaning}”`).join(" + ")} <span className="muted small">{t("(by spelling; not always the word’s history)")}</span></p>
               )}
               {p.lookup && <DictLookup key={`${idx}-${p.lookup}`} word={p.lookup} />}
               {confOn && !feedback.ok && (
                 <>
-                  {sure === true && <p className="whyWrong"><strong>You were sure — study this solution.</strong> It comes first in your next review.</p>}
+                  {sure === true && <p className="whyWrong"><strong>{t("You were sure — study this solution.")}</strong> {t("It comes first in your next review.")}</p>}
                   <div className="confRow">
-                    <span className="muted">Why did you miss it?{choiceWhy(p, feedback.given.picked)?.slip ? " It looks like a slip; change it if not." : ""}</span>
-                    <div className="segmented" role="group" aria-label="Why did you miss it?">
+                    <span className="muted">{t("Why did you miss it?")}{choiceWhy(p, feedback.given.picked)?.slip ? ` ${t("It looks like a slip; change it if not.")}` : ""}</span>
+                    <div className="segmented" role="group" aria-label={t("Why did you miss it?")}>
                       {(Object.keys(WHY_LABEL) as Why[]).map((w) => (
                         <button key={w} type="button" aria-pressed={why === w} onClick={() => {
                           const next = why === w ? undefined : w; setWhy(next);
                           const as = answersRef.current, last = as[as.length - 1];
                           if (last && last.p === p) { answersRef.current = [...as.slice(0, -1), { ...last, why: next }]; setAnswers(answersRef.current); }
-                        }}>{WHY_LABEL[w]}</button>
+                        }}>{t(WHY_LABEL[w])}</button>
                       ))}
                     </div>
                   </div>
@@ -1254,27 +1327,29 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
             <div className="runnerActionsLeft">
               {exam ? (
                 <>
-                  <button className="primary" onClick={check}>{idx + 1 < problems.length ? "Next" : "Review and submit"}</button>
-                  {idx > 0 && <button type="button" onClick={() => go(idx - 1)}>Previous</button>}
+                  <button className="primary" onClick={check}>{idx + 1 < problems.length ? t("Next") : t("Review and submit")}</button>
+                  {idx > 0 && <button type="button" onClick={() => go(idx - 1)}>{t("Previous")}</button>}
                   <button type="button" aria-pressed={flags.includes(idx)} onClick={() => setFlags((f) => f.includes(idx) ? f.filter((x) => x !== idx) : [...f, idx])}>
-                    {flags.includes(idx) ? "⚑ Flagged" : "Flag to check later"}
+                    {flags.includes(idx) ? t("⚑ Flagged") : t("Flag to check later")}
                   </button>
                 </>
               ) : !feedback ? (
-                <button className="primary" onClick={check}>Check answer</button>
+                <button className="primary" onClick={check}>{kid ? t("Check!") : t("Check answer")}</button>
               ) : (
                 <>
                   <button className="primary" onClick={advance} ref={nextRef}>
-                    {idx + 1 >= problems.length ? "See results" : "Next problem"}
+                    {idx + 1 >= problems.length ? (kid ? t("See my prize!") : t("See results")) : kid ? t("Next one →") : t("Next problem")}
                   </button>
                   {!feedback.ok && !timed && !p.board && (
-                    <button type="button" onClick={addSimilar} disabled={similarBusy}>{similarBusy ? "Loading…" : "Try a similar problem"}</button>
+                    <button type="button" onClick={addSimilar} disabled={similarBusy}>{similarBusy ? t("Loading…") : t("Try a similar problem")}</button>
                   )}
                 </>
               )}
             </div>
             <p className="kbdHint">
-              {p?.board ? "Tab & Space to pair · " : p?.choices && !feedback ? `${p.answerIndices ? "Letters A–" : "A–"}${String.fromCharCode(64 + p.choices.length)} to choose · Right-click or ✕ to cross out · ` : ""}Enter to {exam ? "go on" : feedback ? "continue" : "check"}
+              {[...(p?.board ? [t("Tab & Space to pair")]
+                : p?.choices && !feedback ? [p.answerIndices ? t("Letters A–{z} to choose", { z: String.fromCharCode(64 + p.choices.length) }) : t("A–{z} to choose", { z: String.fromCharCode(64 + p.choices.length) }), t("Right-click or ✕ to cross out")] : []),
+                exam ? t("Enter to go on") : feedback ? t("Enter to continue") : t("Enter to check")].join(" · ")}
             </p>
           </div>
         </div>
@@ -1282,9 +1357,9 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
         {showScratch && <Scratchpad resetKey={`${runSeed.current}-${idx}`} />}
       </div>
       {zoom && (
-        <div className="zoomOverlay" role="dialog" aria-modal="true" aria-label="Enlarged figure" onClick={() => setZoom(null)}>
+        <div className="zoomOverlay" role="dialog" aria-modal="true" aria-label={t("Enlarged figure")} onClick={() => setZoom(null)}>
           <img src={zoom.src} alt={zoom.alt} />
-          <button type="button" className="zoomClose" autoFocus onClick={() => setZoom(null)}>Close</button>
+          <button type="button" className="zoomClose" autoFocus onClick={() => setZoom(null)}>{t("Close")}</button>
         </div>
       )}
     </main>

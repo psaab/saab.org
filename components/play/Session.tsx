@@ -11,6 +11,7 @@ import { addDay, applyPlacement, loadPlay, nextProbe, planSize, recordSession, s
 import { againProblem, buildSession, probeProblems, type PlayProblem } from "@/lib/play-gen";
 import ProblemCard, { stopSpeaking, type CardResult } from "./ProblemCard";
 import { Pet } from "./Pet";
+import { useT } from "@/lib/lang";
 
 /** How many missed problems come back inside one session, and how many questions later. */
 const AGAIN_MAX = 3, AGAIN_GAP = 3;
@@ -37,6 +38,7 @@ export function Session({ plan, buddy, aloud, onDone, onQuit }: {
   plan: Plan; buddy?: PetData; aloud: boolean; onDone: (s: Summary) => void; onQuit: () => void;
 }) {
   useFocusMode();
+  const { t } = useT();
   const [list, setList] = useState<PlayProblem[] | null>(null);
   const [idx, setIdx] = useState(0);
   const [marks, setMarks] = useState<number[]>([]);          // score of each answered problem, in order
@@ -93,8 +95,8 @@ export function Session({ plan, buddy, aloud, onDone, onQuit }: {
     });
   };
 
-  if (err) return <main className="play"><div className="plApp"><div className="plCard plCenter"><p>{err}</p><button type="button" className="plBtn primary" onClick={onQuit}>Back</button></div></div></main>;
-  if (!list) return <main className="play"><div className="plApp"><p className="plMuted plCenter" role="status">Getting your problems ready…</p></div></main>;
+  if (err) return <main className="play"><div className="plApp"><div className="plCard plCenter"><p>{t(err)}</p><button type="button" className="plBtn primary" onClick={onQuit}>{t("Back")}</button></div></div></main>;
+  if (!list) return <main className="play"><div className="plApp"><p className="plMuted plCenter" role="status">{t("Getting your problems ready…")}</p></div></main>;
 
   const q = list[idx];
   const willReturn = q.group !== "again" && again.current < AGAIN_MAX && !!q.p.ref;
@@ -114,25 +116,25 @@ export function Session({ plan, buddy, aloud, onDone, onQuit }: {
     if (pending) return;
     if (idx + 1 >= list.length) finish(false); else { setIdx(idx + 1); setBubble("You can do it!"); window.scrollTo(0, 0); }
   };
-  const tag = q.group === "again" ? `${q.name} · again, new numbers` : q.group === "review" ? `${q.name} · review` : q.name;
+  const tag = q.group === "again" ? t("{name} · again, new numbers", { name: t(q.name) }) : q.group === "review" ? t("{name} · review", { name: t(q.name) }) : t(q.name);
 
   return (
     <main className="play">
       <div className="plApp">
         <div className="plBar">
-          <button type="button" className="plIcon" aria-label="Stop" onClick={() => {
-            if (results.current.length && !window.confirm("Stop now? The problems you have answered are saved.")) return;
+          <button type="button" className="plIcon" aria-label={t("Stop")} onClick={() => {
+            if (results.current.length && !window.confirm(t("Stop now? The problems you have answered are saved."))) return;
             finish(true);
           }}>✕</button>
-          <div className="plSegs" role="img" aria-label={`Question ${idx + 1} of ${list.length}`}>
+          <div className="plSegs" role="img" aria-label={t("Question {i} of {n}", { i: idx + 1, n: list.length })}>
             {list.map((_, i) => <i key={i} className={i < marks.length ? (marks[i] >= 1 ? "ok" : marks[i] > 0 ? "half" : "no") : i === idx ? "cur" : undefined} />)}
           </div>
           <span className="plCount" aria-hidden="true">{idx + 1}/{list.length}</span>
         </div>
         <ProblemCard key={idx} p={q.p} tag={tag} tagTone={q.group === "again" ? "again" : q.group === "review" ? "review" : undefined}
           aloud={aloud} comesBack={willReturn && !q.p.choices?.some((c) => /<img/.test(c))}
-          nextLabel={idx + 1 >= list.length ? "Finish →" : "Next →"} onResult={onResult} onNext={next} />
-        {buddy && <div className="plDock"><Pet pet={buddy} size={52} /><div className="plBubble plSmall" aria-live="polite">{bubble}</div></div>}
+          nextLabel={idx + 1 >= list.length ? t("Finish →") : t("Next →")} onResult={onResult} onNext={next} />
+        {buddy && <div className="plDock"><Pet pet={buddy} size={52} /><div className="plBubble plSmall" aria-live="polite">{t(bubble)}</div></div>}
       </div>
     </main>
   );
@@ -143,6 +145,7 @@ export function Session({ plan, buddy, aloud, onDone, onQuit }: {
 export function Quiz({ track, buddy, aloud, onDone }: { track: Track; buddy?: PetData; aloud: boolean; onDone: (passed: string[]) => void }) {
   const PROBES = track.probes, WORLDS = track.worlds;
   useFocusMode();
+  const { t } = useT();
   const [at, setAt] = useState<{ probe: number; q: number }>({ probe: 0, q: 0 });
   const [qs, setQs] = useState<{ probe: number; list: PlayProblem[] } | null>(null);
   const [asked, setAsked] = useState(0);
@@ -185,15 +188,15 @@ export function Quiz({ track, buddy, aloud, onDone }: { track: Track; buddy?: Pe
     <main className="play">
       <div className="plApp">
         <div className="plBar">
-          <button type="button" className="plIcon" aria-label="Stop the quiz" onClick={() => { if (!asked || window.confirm("Stop the quiz here? What you have shown so far is kept.")) end(); }}>✕</button>
-          <div className="plSegs" role="img" aria-label={`Part ${world + 1} of ${WORLDS.length}: ${WORLDS[world].name}`}>
+          <button type="button" className="plIcon" aria-label={t("Stop the quiz")} onClick={() => { if (!asked || window.confirm(t("Stop the quiz here? What you have shown so far is kept."))) end(); }}>✕</button>
+          <div className="plSegs" role="img" aria-label={t("Part {i} of {n}: {name}", { i: world + 1, n: WORLDS.length, name: t(WORLDS[world].name) })}>
             {WORLDS.map((w, i) => <i key={w.name} className={i < world ? "ok" : i === world ? "cur" : undefined} />)}
           </div>
           <span className="plCount" aria-hidden="true">{world + 1}/{WORLDS.length}</span>
         </div>
-        {q ? <ProblemCard key={`${at.probe}-${at.q}`} p={q.p} tag={WORLDS[world].name} quiz aloud={aloud} nextLabel="" onResult={onResult} onNext={() => {}} />
-          : <p className="plMuted plCenter" role="status">Getting the next question…</p>}
-        {buddy && <div className="plDock"><Pet pet={buddy} size={52} /><div className="plBubble plSmall">Try your best. It is fine not to know yet.</div></div>}
+        {q ? <ProblemCard key={`${at.probe}-${at.q}`} p={q.p} tag={t(WORLDS[world].name)} quiz aloud={aloud} nextLabel="" onResult={onResult} onNext={() => {}} />
+          : <p className="plMuted plCenter" role="status">{t("Getting the next question…")}</p>}
+        {buddy && <div className="plDock"><Pet pet={buddy} size={52} /><div className="plBubble plSmall">{t("Try your best. It is fine not to know yet.")}</div></div>}
       </div>
     </main>
   );

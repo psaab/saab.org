@@ -6,11 +6,16 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/jetbrains-mono";
 import NavLinks from "@/components/NavLinks";
 import ThemeToggle from "@/components/ThemeToggle";
+import LangPicker from "@/components/LangPicker";
+import Tr from "@/components/Tr";
+import { asLang, isRtl } from "@/lib/i18n";
 import "./globals.css";
 
 // First visit only: honor OS preference and persist it to the cookie the
 // server renders from, so the theme is correct on every load with no flash.
-const themeScript = `try{if(!document.cookie.includes('saab-theme=')){var t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;document.cookie='saab-theme='+t+';path=/;max-age=31536000;SameSite=Lax';}}catch(e){}`;
+const themeScript = `try{if(!document.cookie.includes('saab-theme=')){var t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;document.cookie='saab-theme='+t+';path=/;max-age=31536000;SameSite=Lax';}}catch(e){}
+// Another language: the page stays hidden until its phrase book is in (lib/lang.ts), but never for long.
+setTimeout(function(){document.documentElement.classList.add('i18nReady')},2500);`;
 
 export const metadata: Metadata = {
   title: "Saab.org — Learn Math: Free Math Tests, Drills & Practice Problems",
@@ -22,9 +27,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // cookie and puts the CSP nonce on every script as it serves the page.
   const exported = process.env.STATIC_EXPORT === "1";
   const theme = !exported && (await cookies()).get("saab-theme")?.value === "dark" ? "dark" : "light";
+  const lang = exported ? "en" : asLang((await cookies()).get("saab-lang")?.value);
   const nonce = exported ? undefined : (await headers()).get("x-nonce") ?? undefined; // middleware.ts: the page's CSP nonce
   return (
-    <html lang="en" data-theme={theme} suppressHydrationWarning>
+    <html lang={lang} dir={isRtl(lang) ? "rtl" : undefined} data-theme={theme} suppressHydrationWarning>
       <head><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         <header className="site">
@@ -41,6 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <NavLinks />
             </nav>
             <div className="headerRight">
+              <LangPicker />
               <ThemeToggle initial={theme} />
             </div>
           </div>
@@ -48,13 +55,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <footer className="site">
           <div className="footerInner">
-            <span>Free math tests, drills &amp; worked solutions — no account, no tracking.</span>
+            <span><Tr>{"Free math tests, drills & worked solutions — no account, no tracking."}</Tr></span>
             <div className="footerLinks">
-              <Link href="/">Tests</Link>
-              <Link href="/tools">Tools</Link>
-              <Link href="/worksheet">Worksheet</Link>
-              <Link href="/progress">Progress</Link>
-              <Link href="/about">About</Link>
+              <Link href="/"><Tr>Tests</Tr></Link>
+              <Link href="/tools"><Tr>Tools</Tr></Link>
+              <Link href="/worksheet"><Tr>Worksheet</Tr></Link>
+              <Link href="/progress"><Tr>Progress</Tr></Link>
+              <Link href="/about"><Tr>About</Tr></Link>
             </div>
           </div>
         </footer>

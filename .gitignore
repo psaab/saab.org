@@ -21,3 +21,6 @@ __pycache__/
 /.cache/
 /.next-dev/
 /out-banks/
+
+# sentences waiting for a translation (npm run i18n)
+data/i18n/missing/

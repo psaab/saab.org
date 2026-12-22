@@ -1,0 +1,124 @@
+"use client";
+// The page's language (docs/I18N.md): which phrase book is loaded, and the hooks that read it.
+// The choice is the cookie `saab-lang`, like the theme: the host serves the page with that lang
+// and dir, and the phrase books are fetched once per page: "core" always, a part's own book when one of
+// its tests is used. English needs none.
+import { Fragment, createElement, useSyncExternalStore, type ReactNode } from "react";
+import { LANG_COOKIE, bookOf, isRtl, isTranslatedPath, langCookie, pageLang, phrase, testOfPath, translate, type Book, type Dict, type Lang } from "./i18n";
+import { beforeGen } from "./registry";
+import { said } from "./grade";
+
+type Load = () => Promise<{ default: unknown }>;
+// (Written out one by one so the bundler makes a file of each and fetches only what a page asks for.)
+const CORE: Record<Exclude<Lang, "en">, Load> = {
+  fr: () => import("../data/i18n/fr/core.json"),
+  es: () => import("../data/i18n/es/core.json"),
+  ar: () => import("../data/i18n/ar/core.json"),
+};
+const BOOK: Record<Exclude<Lang, "en">, Record<Book, Load>> = {
+  fr: {
+    grade3: () => import("../data/i18n/fr/grade3.json"), drills: () => import("../data/i18n/fr/drills.json"), hsm: () => import("../data/i18n/fr/hsm.json"),
+    mathcounts: () => import("../data/i18n/fr/mathcounts.json"), calculus: () => import("../data/i18n/fr/calculus.json"),
+    actuarial: () => import("../data/i18n/fr/actuarial.json"), other: () => import("../data/i18n/fr/other.json"),
+  },
+  es: {
+    grade3: () => import("../data/i18n/es/grade3.json"), drills: () => import("../data/i18n/es/drills.json"), hsm: () => import("../data/i18n/es/hsm.json"),
+    mathcounts: () => import("../data/i18n/es/mathcounts.json"), calculus: () => import("../data/i18n/es/calculus.json"),
+    actuarial: () => import("../data/i18n/es/actuarial.json"), other: () => import("../data/i18n/es/other.json"),
+  },
+  ar: {
+    grade3: () => import("../data/i18n/ar/grade3.json"), drills: () => import("../data/i18n/ar/drills.json"), hsm: () => import("../data/i18n/ar/hsm.json"),
+    mathcounts: () => import("../data/i18n/ar/mathcounts.json"), calculus: () => import("../data/i18n/ar/calculus.json"),
+    actuarial: () => import("../data/i18n/ar/actuarial.json"), other: () => import("../data/i18n/ar/other.json"),
+  },
+};
+
+interface State { lang: Lang; dict: Dict | null }
+const ENGLISH: State = { lang: "en", dict: null };
+let state = ENGLISH;
+const subs = new Set<() => void>();
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+
+// Sentences shown that the phrase book has no line for (read by scripts/i18n-check.mjs).
+const missed = new Set<string>();
+const miss = (key: string) => { missed.add(key); };
+declare global { interface Window { __i18nMiss?: Set<string> } }
+
+function show(next: State) {
+  state = next;
+  said.in = next.dict ? (answer) => translate(answer, next.dict) : null;
+  const html = document.documentElement;
+  html.lang = next.lang; html.dir = isRtl(next.lang) ? "rtl" : "ltr";
+  html.classList.add("i18nReady");
+  window.__i18nMiss = missed;
+  subs.forEach((f) => f());
+}
+let asked: Lang = "en";
+// The books of the language in use: fetched once each, merged into the page's one phrase book.
+const books = new Map<Book, Promise<Dict>>();
+// The books this page has shown problems from, in whatever language: a change of language loads them all.
+const wanted = new Set<Book>();
+const fetchBook = (lang: Exclude<Lang, "en">, book: Book) => {
+  let p = books.get(book);
+  if (!p) { p = BOOK[lang][book]().then((m) => m.default as Dict, () => ({})); books.set(book, p); } // offline: that part stays English
+  return p;
+};
+async function load(lang: Lang) {
+  if (lang !== asked) books.clear();
+  asked = lang;
+  if (lang === "en") { show(ENGLISH); return; }
+  try {
+    const [core, ...extra] = await Promise.all([CORE[lang](), ...[...wanted].map((b) => fetchBook(lang, b))]);
+    if (asked === lang) show({ lang, dict: Object.assign({}, ...extra, core.default as Dict, { "@lang": lang }) });
+  } catch { if (asked === lang) show(ENGLISH); } // offline: English rather than nothing
+}
+/** The problems of this test are about to be shown: have its phrase book loaded first. */
+export async function needBook(testId: string): Promise<void> {
+  const book = bookOf(testId);
+  if (!book || !isTranslatedPath(location.pathname)) return;
+  const first = !wanted.has(book), lang = asked;
+  wanted.add(book);
+  if (lang === "en") return;
+  const dict = await fetchBook(lang, book);
+  if (first && asked === lang && state.dict) show({ lang, dict: { ...dict, ...state.dict } });
+}
+if (typeof window !== "undefined") beforeGen.add(needBook);
+const wantPath = (path: string) => { const id = testOfPath(path), book = id ? bookOf(id) : null; if (book) wanted.add(book); };
+/** Choose the language (the header's picker): remembered in the cookie the pages are served by. */
+export function setLang(lang: Lang) {
+  document.cookie = `${LANG_COOKIE}=${lang};path=/;max-age=31536000;SameSite=Lax`;
+  wantPath(location.pathname);
+  return load(pageLang(location.pathname, lang));
+}
+/** The language the visitor chose (the cookie), whatever this page is shown in. */
+export const chosenLang = (): Lang => langCookie(document.cookie);
+/** On every page, and again when the route changes: the phrase book this page is shown with. */
+export function bootLang(path: string = location.pathname) {
+  const want = pageLang(path, chosenLang()), id = testOfPath(path);
+  if (want !== asked || !document.documentElement.classList.contains("i18nReady")) { wantPath(path); void load(want); }
+  else if (id) void needBook(id);
+}
+
+type Vars = Record<string, string | number>;
+export interface T {
+  lang: Lang;
+  dict: Dict | null;
+  /** A line of the interface in the page's language; {name} parts are filled from `vars`. */
+  t: (en: string, vars?: Vars) => string;
+  /** The same with elements in it: tx("Not quite — the answer is {answer}.", { answer: <b>5</b> }). */
+  tx: (en: string, parts: Record<string, ReactNode>) => ReactNode[];
+}
+const make = (s: State): T => ({
+  lang: s.lang, dict: s.dict,
+  t: (en, vars) => phrase(en, s.dict, vars, miss),
+  tx: (en, parts) => phrase(en, s.dict, undefined, miss).split(/(\{\w+\})/).map((piece, i) => {
+    const m = /^\{(\w+)\}$/.exec(piece);
+    return createElement(Fragment, { key: i }, m && m[1] in parts ? parts[m[1]] : piece);
+  }),
+});
+let made: { of: State; t: T } = { of: ENGLISH, t: make(ENGLISH) };
+const snapshot = () => (made.of === state ? made.t : (made = { of: state, t: make(state) }).t);
+const SERVER = make(ENGLISH);
+/** The page's language and its translating functions. English until the phrase book has loaded. */
+export const useT = (): T => useSyncExternalStore(subscribe, snapshot, () => SERVER);
+export const missOf = miss;

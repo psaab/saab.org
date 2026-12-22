@@ -92,6 +92,10 @@ export function score(p: Problem, g: Given, tries = 1): number {
 // Scores as people read them: 7.5, 2.67, 10.
 export const fmtScore = (x: number) => String(Math.round(x * 100) / 100);
 
+/** How an accepted word answer is written in the page's language (set by lib/lang.ts; null in English). */
+export const said: { in: ((answer: string) => string) | null } = { in: null };
+// Letters only as typed on any keyboard: no case, no accents, no Arabic vowel marks, one form of alef and ya.
+const foldText = (s: string) => normText(s).normalize("NFD").replace(/[\u0300-\u036f\u064b-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[.’'«»"]/g, "");
 export function grade(p: Problem, g: Given): boolean {
   if (p.board) return boardMarks(p, g).every(Boolean);
   if (p.plot) return onTarget(p, g);
@@ -105,6 +109,8 @@ export function grade(p: Problem, g: Given): boolean {
   const input = g.input ?? "";
   if (p.check) return p.check(input);
   if (p.accept?.some((a) => normText(a) === normText(input))) return true;
+  // A word answer typed in the page's language: "pair" for "even", with or without its accents.
+  if (said.in && p.accept?.some((a) => foldText(said.in!(a)) === foldText(input))) return true;
   return p.answer !== undefined && near(input, p.answer, p.tolerance);
 }
 

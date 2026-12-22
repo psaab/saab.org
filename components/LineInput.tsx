@@ -9,6 +9,7 @@ import type { GraphSpec } from "@/lib/graph";
 import { describeGraph } from "@/lib/graph";
 import { lineOf, lineText } from "@/lib/grade";
 import { GraphLayers, GH, GW, graphScale, svgPoint } from "@/components/FunctionGraph";
+import { useT } from "@/lib/lang";
 
 type Pt = [number, number];
 export type TwoPoints = [Pt, Pt];
@@ -24,6 +25,9 @@ export default function LineInput({ spec, value, onChange, marks, step = 1 }: {
   spec: GraphSpec; value?: TwoPoints | null; onChange?: (v: TwoPoints) => void;
   marks?: { m: number; b: number; ok: boolean }; step?: number;
 }) {
+  const { t, lang } = useT();
+  // The graph in words (lib/graph.ts), sentence by sentence in the page's language.
+  const said = (s: string) => (lang === "en" ? s : s.split(/(?<=[.!?]) /).map((x) => t(x)).join(" "));
   const { sx, sy, ix, iy } = graphScale(spec);
   const ro = !onChange || !!marks;
   const svgRef = useRef<SVGSVGElement>(null);
@@ -82,8 +86,8 @@ export default function LineInput({ spec, value, onChange, marks, step = 1 }: {
   const clipId = useId().replace(/:/g, "");
   const yours = !both ? "" : L ? plain(L.m, L.b) : `x = ${fmt(both[0][0])}`;
   const label = ro
-    ? `${describeGraph(spec).summary} ${both ? `Your line: ${yours}, through ${pt(both[0])} and ${pt(both[1])}.` : "No line drawn."}${marks ? ` The right line: ${plain(marks.m, marks.b)}.` : ""}`
-    : `Coordinate grid for drawing a line through two points. ${pts.map((p, i) => `Point ${"AB"[i]} ${p ? `at ${pt(p)}` : "not placed"}`).join(", ")}.${both ? ` Your line: ${yours}.` : ""}`;
+    ? `${said(describeGraph(spec).summary)} ${both ? t("Your line: {line}, through {a} and {b}.", { line: yours, a: pt(both[0]), b: pt(both[1]) }) : t("No line drawn.")}${marks ? ` ${t("The right line: {line}.", { line: plain(marks.m, marks.b) })}` : ""}`
+    : `${t("Coordinate grid for drawing a line through two points.")} ${pts.map((p, i) => (p ? t("Point {name} at {p}", { name: "AB"[i], p: pt(p) }) : t("Point {name} not placed", { name: "AB"[i] }))).join(", ")}.${both ? ` ${t("Your line: {line}.", { line: yours })}` : ""}`;
   const tone = marks ? (marks.ok ? "var(--good)" : "var(--bad)") : "var(--primary)";
 
   return (
@@ -101,7 +105,7 @@ export default function LineInput({ spec, value, onChange, marks, step = 1 }: {
           </g>
           {pts.map((p, i) => (
             <g key={i} className="lineHandle" tabIndex={ro ? undefined : 0} role={ro ? undefined : "button"} onKeyDown={onKey(i)}
-              aria-label={ro ? undefined : `Point ${"AB"[i]}${p ? ` at ${pt(p)}` : ", not placed: press Space to place it"}. Arrow keys move it.`}>
+              aria-label={ro ? undefined : p ? t("Point {name} at {p}. Arrow keys move it.", { name: "AB"[i], p: pt(p) }) : t("Point {name}, not placed: press Space to place it. Arrow keys move it.", { name: "AB"[i] })}>
               {p && <>
                 <circle cx={sx(p[0])} cy={sy(p[1])} r="8" fill={tone} stroke="var(--surface)" strokeWidth="2" />
                 <text x={sx(p[0]) + 11} y={sy(p[1]) - 9} fontSize="12" fontWeight="700" fill="var(--ink-soft)">{"AB"[i]} {pt(p)}</text>
@@ -111,14 +115,16 @@ export default function LineInput({ spec, value, onChange, marks, step = 1 }: {
           ))}
         </svg>
       </div>
-      {!ro && <p id={hintId} className="muted small plotHint">Click or tap the grid to place point A, then B (drag either to move it). Or Tab to a point and use the arrow keys, or type the coordinates.{both ? ` Your line: ${yours}.` : ""}</p>}
-      {marks && <p className="muted small plotHint">Yours: {yours || "nothing drawn"}{marks.ok ? "" : ` · the right line (green): ${plain(marks.m, marks.b)}`}.</p>}
+      {!ro && <p id={hintId} className="muted small plotHint">{t("Click or tap the grid to place point A, then B (drag either to move it). Or Tab to a point and use the arrow keys, or type the coordinates.")}{both ? ` ${t("Your line: {line}.", { line: yours })}` : ""}</p>}
+      {marks && <p className="muted small plotHint">{marks.ok
+        ? (yours ? t("Yours: {line}.", { line: yours }) : t("Yours: nothing drawn."))
+        : (yours ? t("Yours: {line} · the right line (green): {right}.", { line: yours, right: plain(marks.m, marks.b) }) : t("Yours: nothing drawn · the right line (green): {right}.", { right: plain(marks.m, marks.b) }))}</p>}
       <div className="plotFields lineFields">
         {[0, 1].map((i) => (
           <span key={i} className="linePt">
             <strong>{"AB"[i]}</strong>
-            <label>x = <input value={boxes[2 * i]} disabled={ro} inputMode="decimal" autoComplete="off" aria-label={`Point ${"AB"[i]} x`} onChange={(e) => typed(2 * i, e.target.value)} /></label>
-            <label>y = <input value={boxes[2 * i + 1]} disabled={ro} inputMode="decimal" autoComplete="off" aria-label={`Point ${"AB"[i]} y`} onChange={(e) => typed(2 * i + 1, e.target.value)} /></label>
+            <label>x = <input value={boxes[2 * i]} disabled={ro} inputMode="decimal" autoComplete="off" aria-label={t("Point {name} x", { name: "AB"[i] })} onChange={(e) => typed(2 * i, e.target.value)} /></label>
+            <label>y = <input value={boxes[2 * i + 1]} disabled={ro} inputMode="decimal" autoComplete="off" aria-label={t("Point {name} y", { name: "AB"[i] })} onChange={(e) => typed(2 * i + 1, e.target.value)} /></label>
           </span>
         ))}
       </div>

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { dueItems, loadLearning } from "@/lib/learning";
+import { useT } from "@/lib/lang";
 
 const ITEMS = [
   { href: "/", label: "Tests", match: (p: string) => p === "/" || p.startsWith("/test/") },
@@ -15,6 +16,7 @@ const ITEMS = [
 export default function NavLinks() {
   const path = usePathname() || "/";
   const [due, setDue] = useState(0);
+  const { t } = useT();
   useEffect(() => {
     const count = () => setDue(dueItems(loadLearning(), Date.now()).length);
     count();
@@ -25,7 +27,7 @@ export default function NavLinks() {
     <>
       {ITEMS.map((item) => (
         <Link key={item.href} href={item.href} className={item.match(path) ? "active" : undefined}>
-          {item.label}
+          {t(item.label)}
           {item.href === "/review" && due > 0 && <span className="navBadge" aria-label={`${due} due`}>{due}</span>}
         </Link>
       ))}

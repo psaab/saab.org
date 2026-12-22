@@ -5,6 +5,7 @@
 import {
   PICTURE_CSP, PICTURE_DIRS, SECURITY_HEADERS, darkCookie, exportedFiles, isCms, newNonce, pageCsp, preparePage,
 } from "./security.js";
+import { langCookie, pageLang } from "./i18n.js";
 
 export interface StoredFile {
   contentType: string;
@@ -62,6 +63,7 @@ export async function serveExport(request: Request, find: FindFile): Promise<Res
   headers["Cache-Control"] = "private, no-store";
   headers.Vary = "Cookie";
   if (isCms(path)) headers["Referrer-Policy"] = "no-referrer";
-  const page = preparePage(await body.text(), nonce, darkCookie(request.headers.get("Cookie")));
+  const cookie = request.headers.get("Cookie");
+  const page = preparePage(await body.text(), nonce, darkCookie(cookie), pageLang(path, langCookie(cookie)));
   return new Response(request.method === "HEAD" ? null : page, { status, headers });
 }

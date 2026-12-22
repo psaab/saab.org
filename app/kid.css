@@ -1,0 +1,208 @@
+/* The playful look of the Elementary tests (lib/kid.ts, components/kid/Kid.tsx, docs/KID.md).
+   Everything is under .kd (a test page showing a quest) or a .kd* class, and the colour of a
+   quest comes from --kd-h, its hue. Nothing here applies to another level's tests. */
+.kd,.kdRow,.kdBook,.kdSticker{
+  --kd-h:222;
+  --kd:hsl(var(--kd-h) 72% 46%);
+  --kd-deep:hsl(var(--kd-h) 70% 34%);
+  --kd-soft:hsl(var(--kd-h) 90% 96%);
+  --kd-mid:hsl(var(--kd-h) 80% 88%);
+  --kd-ink:hsl(var(--kd-h) 55% 22%);
+  --kd-star:#f2a007;
+}
+:root[data-theme="dark"] .kd,:root[data-theme="dark"] .kdRow,:root[data-theme="dark"] .kdBook{
+  --kd:hsl(var(--kd-h) 75% 66%);
+  --kd-deep:hsl(var(--kd-h) 70% 56%);
+  --kd-soft:hsl(var(--kd-h) 28% 13%);
+  --kd-mid:hsl(var(--kd-h) 30% 26%);
+  --kd-ink:hsl(var(--kd-h) 80% 90%);
+}
+
+/* ---- shared drawings ---- */
+.kdItem{display:inline-block;vertical-align:middle;flex-shrink:0}
+.kdItem.off{filter:grayscale(1);opacity:.4}
+.kdItem.half{opacity:.6}
+.plPet{flex-shrink:0;display:block}
+.kdFinish .plStars{display:inline-flex;gap:6px}
+.kdFinish .plStars svg{fill:var(--line-strong);stroke:none}
+.kdFinish .plStars svg.on{fill:var(--kd-star);filter:drop-shadow(0 2px 0 rgba(0,0,0,.12))}
+
+.kdSticker{position:relative;display:inline-grid;place-items:center;flex-shrink:0}
+.kdSticker>svg{position:absolute;inset:0}
+.kdStickerItem{position:relative;display:grid;place-items:center}
+.kdSticker.t3{filter:drop-shadow(0 2px 3px rgba(242,183,5,.45))}
+
+/* ---- buddy ---- */
+.kdBuddy{display:flex;align-items:center;gap:12px;min-width:0}
+.kdBuddyPet{display:block;flex-shrink:0;transform-origin:50% 90%}
+.kdBuddy.idle .kdBuddyPet{animation:kdBob 3.2s ease-in-out infinite}
+.kdBuddy.happy .kdBuddyPet{animation:kdJump .7s ease-out 1}
+.kdBuddy.kind .kdBuddyPet{animation:kdTilt .9s ease-in-out 1}
+.kdBubble{position:relative;margin:0;background:var(--surface);border:2px solid var(--kd-mid);border-radius:18px;padding:.6rem .9rem;font-size:1.02rem;font-weight:600;line-height:1.4;color:var(--ink);min-width:0}
+.kdBubble::before{content:"";position:absolute;left:-9px;top:50%;width:14px;height:14px;margin-top:-7px;background:var(--surface);border-left:2px solid var(--kd-mid);border-bottom:2px solid var(--kd-mid);transform:rotate(45deg);border-radius:0 0 0 4px}
+.kdName{display:block;font-size:.72rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--kd-deep)}
+@keyframes kdBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes kdJump{0%{transform:translateY(0) scale(1)}30%{transform:translateY(-16px) scale(1.08) rotate(-6deg)}60%{transform:translateY(0) scale(.96,1.04)}80%{transform:translateY(-5px)}100%{transform:none}}
+@keyframes kdTilt{0%,100%{transform:rotate(0)}30%{transform:rotate(-9deg)}65%{transform:rotate(6deg)}}
+
+/* ---- the first screen ---- */
+.kd .kdTitle{font-size:1.05rem;font-weight:650;color:var(--muted);margin:.2rem 0 .6rem;letter-spacing:0}
+.kdHero{position:relative;overflow:hidden;border-radius:24px;padding:18px 18px 20px;margin:0 0 1.1rem;color:var(--kd-ink);
+  background:radial-gradient(circle at 12% -10%,hsl(calc(var(--kd-h) + 40) 95% 90% / .9) 0 28%,transparent 29%),radial-gradient(circle at 96% 110%,hsl(calc(var(--kd-h) - 40) 95% 88% / .9) 0 30%,transparent 31%),var(--kd-soft);
+  border:2px solid var(--kd-mid);box-shadow:0 5px 0 var(--kd-mid)}
+:root[data-theme="dark"] .kdHero{background:var(--kd-soft)}
+.kdHeroTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.kdPlace{display:flex;align-items:center;gap:8px;margin:0;font-family:var(--font-display);font-size:1.7rem;font-weight:800;line-height:1.15;letter-spacing:-.02em;color:var(--kd-deep)}
+.kdHero .kdBubble{font-size:1.08rem}
+.kdGoal{margin:14px 0 0;font-weight:700;font-size:1rem;color:var(--kd-ink)}
+.kd .card{border-radius:22px;border-width:2px}
+.kd .optBlock h3{font-size:.95rem}
+.kd .segmented button{min-height:46px;border-radius:14px;font-size:1rem;font-weight:650;padding-inline:1rem}
+.kd .segmented button[aria-pressed="true"]{background:var(--kd);border-color:var(--kd);color:#fff}
+:root[data-theme="dark"] .kd .segmented button[aria-pressed="true"]{color:#10131c}
+.kd button.primary,.kd .btn.primary{background:var(--kd);border-color:var(--kd-deep);border-radius:16px;font-weight:800;box-shadow:0 4px 0 var(--kd-deep);transition:transform .08s ease,box-shadow .08s ease}
+:root[data-theme="dark"] .kd button.primary{color:#10131c}
+.kd button.primary:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--kd-deep)}
+@media (hover:hover){.kd button.primary:hover:not(:disabled),.kd .btn.primary:hover{background:var(--kd-deep);border-color:var(--kd-deep)}}
+.kd .startBtn{font-size:1.25rem;padding:.85rem 2.1rem;min-height:58px}
+.kdGrown{margin-top:1.1rem;border-top:1px dashed var(--line-strong);padding-top:.75rem}
+.kdGrown summary{cursor:pointer;color:var(--muted);font-size:.86rem;font-weight:600}
+.kdGrown[open] summary{margin-bottom:.7rem}
+
+/* ---- the secret (the idea the quest teaches) and the toy to play with it ---- */
+.kdSecret{margin:14px 0 0;padding:.7rem .9rem;border-radius:16px;background:var(--surface);border:2px dashed var(--kd-mid);font-size:1rem;line-height:1.5;color:var(--ink)}
+.kdSecret strong,.kdRemember strong,.kdFact strong{display:block;font-size:.72rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--kd-deep)}
+.kdRemember{margin:.7rem 0;padding:.6rem .8rem;border-radius:14px;background:var(--surface);border:2px dashed var(--kd-mid);color:var(--ink);font-size:1rem;line-height:1.5}
+.kdFact{margin:16px auto 0;max-width:460px;padding:.7rem .9rem;border-radius:16px;background:var(--surface);border:2px solid var(--kd-mid);font-size:1.02rem;line-height:1.45;font-weight:600;color:var(--ink);text-align:left}
+.kd .kdToyCard{margin-top:1.1rem}
+.kdToyInline{margin-top:1.2rem;padding-top:1rem;border-top:2px dashed var(--kd-mid)}
+.kdToy h3{margin:0;font-family:var(--font-display);font-size:1.25rem;font-weight:800;color:var(--kd-deep);text-transform:none;letter-spacing:-.01em}
+.kdDare{margin:.2rem 0 .8rem;color:var(--muted);font-weight:600;font-size:.95rem}
+.kdToyBody{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:16px;align-items:center}
+.kdToyPic{background:#fff;border:2px solid var(--kd-mid);border-radius:18px;padding:8px;display:grid;place-items:center}
+.kdToyPic svg{display:block;width:100%;height:auto;max-height:230px}
+.kdToy.wide .kdToyBody{grid-template-columns:minmax(0,1fr)}
+.kdToy.wide .kdToyPic{max-width:520px}
+.kdToy.wide .kdToyControls{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 22px}
+.kdToy.wide .kdToyRead{min-height:0}
+.kdSlice{cursor:pointer;transition:fill .12s ease}
+.kdSlice:focus-visible{outline:none;stroke:var(--kd);stroke-width:4}
+.kdToyControls{display:grid;gap:8px}
+.kdStep{display:flex;align-items:center;gap:8px}
+.kdStepLabel{flex:1;font-weight:700;font-size:.95rem}
+.kd .kdStep button,.kd .kdToyBtns button{width:46px;height:46px;border-radius:14px;border:2px solid var(--kd-mid);background:var(--surface);color:var(--kd-deep);font-size:1.4rem;font-weight:800;line-height:1;padding:0;box-shadow:0 3px 0 var(--kd-mid);touch-action:manipulation}
+.kd .kdStep button:active:not(:disabled),.kd .kdToyBtns button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--kd-mid)}
+.kd .kdStep button:disabled{opacity:.35;box-shadow:none}
+.kdStep output{min-width:3.2rem;text-align:center;font-family:var(--font-display);font-size:1.35rem;font-weight:800;color:var(--ink)}
+.kdToyBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kd .kdToyBtns button{width:auto;font-size:.98rem;padding:0 .5rem}
+.kdToyRead{margin:12px 0 0;padding:.65rem .8rem;border-radius:14px;background:var(--kd-soft);color:var(--ink);font-size:1rem;line-height:1.5;min-height:4.6em}
+.kdToyRead b{font-family:var(--font-display);font-size:1.15rem;color:var(--kd-deep)}
+@media (max-width:560px){.kdToyBody{grid-template-columns:minmax(0,1fr)}.kdToyPic{max-width:240px;margin-inline:auto;width:100%}}
+
+/* ---- a problem ---- */
+.kd.examShell{background:var(--kd-soft)}
+.kd .examBarProgress div{background:var(--kd)}
+.kd .runnerCard{border-radius:24px;border:2px solid var(--kd-mid);box-shadow:0 5px 0 var(--kd-mid)}
+.kdRunTop{position:relative;display:grid;gap:12px;margin:0 0 16px;padding-bottom:14px;border-bottom:2px dashed var(--kd-mid)}
+.kdTrail{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:8px 10px;background:var(--kd-soft);border-radius:16px;justify-content:center}
+.kdTrail li{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;margin:0;background:var(--surface);box-shadow:inset 0 0 0 2px var(--kd-mid)}
+.kdTrail li.got{box-shadow:inset 0 0 0 2px var(--kd);background:var(--surface)}
+.kdTrail.long li{width:28px;height:28px}
+.kdTrail.long{gap:3px}
+.kdTrail li.now{background:var(--surface);box-shadow:0 0 0 3px var(--kd);animation:kdPulse 1.4s ease-in-out infinite}
+.kdTrail li.got .kdItem{animation:kdPop .45s cubic-bezier(.2,1.6,.4,1) 1}
+.kdTrail li.miss{opacity:.9}
+.kdTrail li.miss::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--line-strong);position:absolute}
+.kdTrail li.miss .kdItem{visibility:hidden}
+.kdTrail li{position:relative}
+.kdTrail.count{align-items:center;gap:10px;font-family:var(--font-display);font-size:1.5rem;color:var(--kd-deep)}
+.kdCount{display:inline-block;animation:kdPop .35s cubic-bezier(.2,1.6,.4,1) 1}
+@keyframes kdPop{0%{transform:scale(.2) rotate(-30deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes kdPulse{0%,100%{box-shadow:0 0 0 3px var(--kd)}50%{box-shadow:0 0 0 3px var(--kd),0 0 0 7px var(--kd-mid)}}
+.kd .prompt{font-size:1.5rem;line-height:1.45}
+.kd .choices{gap:.7rem}
+/* Short answers are tiles, two to a row: bigger to tap, and less like a form. */
+.kd .choices.kdTiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kd .choices.kdTiles .choice{min-height:72px;font-size:1.3rem;font-weight:650}
+.kd .answerRow{max-width:none}
+.kd .answerRow input{max-width:340px}
+.kd .hintBtn{font-weight:650;color:var(--kd-deep)}
+.kd .choice{border-radius:18px;border-width:2px;min-height:60px;font-size:1.12rem;box-shadow:0 3px 0 var(--line-strong);transition:transform .08s ease}
+.kd .choice:active:not(:disabled){transform:translateY(2px)}
+.kd .choice.picked{border-color:var(--kd);background:var(--kd-soft);box-shadow:0 3px 0 var(--kd)}
+.kd .choice.picked .letter{background:var(--kd);border-color:var(--kd)}
+.kd .choice.right{box-shadow:0 3px 0 var(--good-border)}
+.kd .choice.wrong{box-shadow:0 3px 0 var(--bad-border)}
+.kd .letter{border-radius:50%;width:2rem;height:2rem;font-weight:800}
+.kd .elimBtn,.kd .kbdHint{display:none}
+.kd .answerRow input,.kd .fields input{border-radius:16px;border-width:2px;font-size:1.35rem;min-height:56px}
+.kd .answerRow input:focus,.kd .fields input:focus{border-color:var(--kd);outline:3px solid var(--kd-mid);outline-offset:0}
+.kd .feedback{border-radius:18px;border-left-width:1px;font-size:1.03rem}
+.kd .feedbackBanner{font-size:1.1rem}
+.kd .runnerActions button.primary{font-size:1.12rem;min-height:54px;padding-inline:1.6rem}
+.kd .scorePill{background:var(--kd-soft);color:var(--kd-deep);border-color:var(--kd-mid);font-weight:750}
+
+.kdConfetti{position:absolute;left:50%;top:26px;width:0;height:0;pointer-events:none;z-index:3}
+.kdConfetti i{position:absolute;width:9px;height:13px;border-radius:2px;opacity:0;animation:kdFly .95s cubic-bezier(.15,.7,.3,1) 1 forwards}
+@keyframes kdFly{0%{transform:translate(0,0) rotate(0);opacity:1}75%{opacity:1}100%{transform:translate(var(--dx),calc(var(--dy) + 90px)) rotate(var(--r));opacity:0}}
+
+/* ---- the finish ---- */
+.kdFinish{position:relative;text-align:center;border-radius:22px;padding:20px 16px;margin:0 0 1.1rem;color:var(--kd-ink);
+  background:radial-gradient(circle at 8% 0,hsl(calc(var(--kd-h) + 40) 95% 90% / .9) 0 22%,transparent 23%),radial-gradient(circle at 94% 100%,hsl(calc(var(--kd-h) - 40) 95% 88% / .9) 0 24%,transparent 25%),var(--kd-soft);
+  border:2px solid var(--kd-mid)}
+:root[data-theme="dark"] .kdFinish{background:var(--kd-soft)}
+.kdFinish .kdPlace{justify-content:center;font-size:1.15rem}
+.kdFinish .kdConfetti{top:70px}
+.kdFinishStars{margin:10px 0 2px}
+.kdFinishStars svg.on{animation:kdPop .5s cubic-bezier(.2,1.6,.4,1) 1 backwards}
+.kdFinishStars svg.on:nth-child(2){animation-delay:.18s}
+.kdFinishStars svg.on:nth-child(3){animation-delay:.36s}
+.kdFinishLine{font-family:var(--font-display);font-size:1.55rem;font-weight:800;line-height:1.25;margin:.3rem 0 1rem;color:var(--kd-deep);letter-spacing:-.01em}
+.kdFinishRow{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;text-align:left}
+.kdFinishRow .kdBuddy{flex:1 1 280px;max-width:460px}
+.kdPrize{text-align:center;animation:kdPop .6s .3s cubic-bezier(.2,1.6,.4,1) 1 backwards}
+.kdPrize p{margin:.35rem 0 0;font-weight:800;font-size:.95rem;color:var(--kd-deep)}
+.kdHaul{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-items:center;margin:14px auto 0;max-width:420px}
+.kdScoreLine{margin:12px 0 0;font-weight:700}
+.kdFinishActions{justify-content:center;margin-top:14px}
+
+/* ---- the home page ---- */
+.testRow.kdRow{gap:.8rem;border-radius:16px}
+@media (hover:hover){.testRow.kdRow:hover{background:var(--kd-soft)}}
+.kdRowPlace{font-family:var(--font-display);font-size:1.02rem;font-weight:800;color:var(--kd-deep);line-height:1.2}
+.testRow.kdRow .testRowMain strong{font-size:.85rem;font-weight:600;color:var(--ink)}
+.kdBook{border:2px solid var(--line);border-radius:22px;padding:14px 16px 16px;margin:1rem 0 1.4rem;background:var(--surface)}
+.kdBookHead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.kdBookHead h3{margin:0;font-family:var(--font-display);font-size:1.15rem;font-weight:800;text-transform:none;letter-spacing:0;color:var(--ink)}
+.kdBookHead p{margin:0;font-weight:700;color:var(--muted);font-size:.9rem}
+.kdBookGrid{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px 6px}
+.kdBookGrid li{margin:0}
+.kdBookSlot{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;text-decoration:none;color:var(--ink);font-size:.72rem;font-weight:650;line-height:1.2;padding:6px 2px;border-radius:12px}
+@media (hover:hover){.kdBookSlot:hover{background:var(--surface2)}}
+
+@media (max-width:560px){
+  .kdPlace{font-size:1.35rem}
+  .kdHero{padding:14px}
+  .kd .prompt{font-size:1.3rem}
+  .kdTrail li{width:30px;height:30px}
+  .kdTrail.long li{width:24px;height:24px}
+  /* On a phone only very short answers fit two to a row. */
+  .kd .choices.kdTiles:not(.kdTiny){grid-template-columns:minmax(0,1fr)}
+  .kd .choices.kdTiles:not(.kdTiny) .choice{min-height:60px;font-size:1.12rem}
+  .kdFinishLine{font-size:1.3rem}
+}
+@media (prefers-reduced-motion:reduce){.kdConfetti{display:none}}
+@media print{.kdConfetti,.kdBuddy{display:none}}
+
+/* Blue and black formula text (\color{blue} in the imported problems) on the dark theme. */
+:root[data-theme="dark"] mjx-container [fill="blue"]{fill:#93b4ff}
+:root[data-theme="dark"] mjx-container [stroke="blue"]{stroke:#93b4ff}
+:root[data-theme="dark"] mjx-container [style*="color: blue"],:root[data-theme="dark"] font[color="blue"]{color:#93b4ff!important}
+
+/* ---- right to left (Arabic, docs/I18N.md) ---- */
+[dir="rtl"] .kdFact,[dir="rtl"] .kdSecret,[dir="rtl"] .kdRemember{text-align:right}
+[dir="rtl"] .kdStep output,[dir="rtl"] .tq,[dir="rtl"] .kdCount{direction:ltr}
+[dir="rtl"] .kd .answerRow input,[dir="rtl"] .kd .fields input{direction:ltr;text-align:right}
+[dir="rtl"] .kdName,[dir="rtl"] .kdSecret strong,[dir="rtl"] .kdRemember strong,[dir="rtl"] .kdFact strong{letter-spacing:0}
+[dir="rtl"] .kdBubble::before{left:auto;right:-9px;transform:rotate(225deg)}

@@ -5,3 +5,8 @@
 // Nothing else on the site depends on it, and no saved progress is lost (it keeps its levels
 // in the same store as every other test).
 export const PLAY = true;
+
+// KID_TESTS: the playful look of the Elementary tests (docs/KID.md): a quest with a buddy,
+// things to collect and a sticker book. Set it to false and deploy to show those tests the way
+// every other level looks. Problems, grading and saved levels are the same either way.
+export const KID_TESTS = true;

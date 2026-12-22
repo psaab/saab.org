@@ -603,6 +603,8 @@ ENGINE_PATCH = {
     "hsm/geometry/p142.cgi": [(r"\\time AM=\s*(\S+)\s*\]\]times\s*(\S+?)\\ =\\\(\s*(\S+)\s*\\\)\)", r"\\times AM = \1 \\times \2 = \3 \\)")],
     # a leftover long-division test line above a perimeter question
     "forab/allforabtest/geometry/p41.cgi": [(r"\\\[\s*\\longdiv\{45\}\{5\}\s*\\\]", "")],
+    # "which one is composite?": the solution then calls the other (prime) choices composite
+    "forab/allforabtest/multfact/p13.cgi": [(r"see why the other choices are composite", "see why it is composite and the other choices are prime")],
 }
 
 # The examc Bayesian-credibility questions (p267-p362) lost "}" before "{" and
@@ -741,6 +743,7 @@ ELEMENTARY_WORDING = (
     (r"(\d+ cm long)(?=" + BR + r"He\b)", r"\1."),
     (r"width of the pool", "width of the field"),
     (r"Do not put comma", "Do not put a comma"),
+    (r"Do not put a commas", "Do not put a comma"),
     (r"^(\s*)find(?=\s*\\\[)", r"\1Find"),
     (r"\bKm\b", "km"),
     (GAP + r"The following time line could help you\.?", "<br>The time line below can help."),

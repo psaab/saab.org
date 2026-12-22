@@ -35,6 +35,9 @@ test("Convex: every script in an exported page gets the nonce; the theme follows
   assert.strictEqual(out.match(/<script nonce="N1"/g)!.length, 3);
   assert.ok(out.includes('data-theme="light"') && out.includes("<noscript>"));
   assert.ok(preparePage(html, "N1", true).includes('<html lang="en" data-theme="dark">'));
+  assert.ok(preparePage(html, "N1", false, "ar").includes('<html lang="ar" dir="rtl" data-theme="light">'));
+  assert.ok(preparePage(html, "N1", true, "fr").includes('<html lang="fr" dir="ltr" data-theme="dark">'));
+  assert.ok(preparePage(html, "N1", false, "xx").includes('<html lang="en" data-theme="light">'));
   assert.ok(darkCookie("a=1; saab-theme=dark") && darkCookie("saab-theme=dark; b=2"));
   assert.ok(!darkCookie("saab-theme=light") && !darkCookie("xsaab-theme=dark") && !darkCookie(null));
 });

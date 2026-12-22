@@ -5,6 +5,7 @@
 // stays up.
 import { useEffect, useState } from "react";
 import { KEY_LABEL } from "@/lib/keys";
+import { useT } from "@/lib/lang";
 
 const setNative = Object.getOwnPropertyDescriptor(typeof HTMLInputElement !== "undefined" ? HTMLInputElement.prototype : {}, "value")?.set;
 
@@ -20,6 +21,7 @@ export function useCoarsePointer() {
 }
 
 export default function SymbolBar({ keys, target }: { keys: string[]; target: () => HTMLInputElement | null }) {
+  const { t } = useT();
   if (!keys.length) return null;
   const insert = (k: string) => {
     const el = target();
@@ -33,13 +35,13 @@ export default function SymbolBar({ keys, target }: { keys: string[]; target: ()
     requestAnimationFrame(() => el.setSelectionRange(a + k.length, a + k.length));
   };
   return (
-    <div className="symbolBar" role="group" aria-label="Math symbols">
+    <div className="symbolBar" role="group" aria-label={t("Math symbols")}>
       {keys.map((k) => {
         const [text, name] = KEY_LABEL[k] ?? [k, k];
         return (
-          <button key={k} type="button" aria-label={name} title={name}
+          <button key={k} type="button" aria-label={t(name)} title={t(name)}
             onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}
-            onClick={() => insert(k)}>{text}</button>
+            onClick={() => insert(k)}>{text === "space" ? t("space") : text}</button>
         );
       })}
     </div>

@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEve
 import type { GraphSpec } from "@/lib/graph";
 import { describeGraph } from "@/lib/graph";
 import { GraphLayers, GH, GW, graphScale, svgPoint } from "@/components/FunctionGraph";
+import { useT } from "@/lib/lang";
 
 const fmt = (v: number) => String(Math.round(v * 100) / 100).replace(/^-/, "−");
 const pt = (p: [number, number]) => `(${fmt(p[0])}, ${fmt(p[1])})`;
@@ -21,6 +22,9 @@ export default function PlotInput({ spec, value, onChange, marks, step = 1 }: {
   spec: GraphSpec; value?: [number, number] | null; onChange?: (p: [number, number]) => void;
   marks?: { right: [number, number]; ok: boolean }; step?: number;
 }) {
+  const { t, lang } = useT();
+  // The graph in words (lib/graph.ts), sentence by sentence in the page's language.
+  const said = (s: string) => (lang === "en" ? s : s.split(/(?<=[.!?]) /).map((x) => t(x)).join(" "));
   const { sx, sy, ix, iy } = graphScale(spec);
   const svgRef = useRef<SVGSVGElement>(null);
   const dragging = useRef(false);
@@ -67,12 +71,12 @@ export default function PlotInput({ spec, value, onChange, marks, step = 1 }: {
 
   const mine = value ?? null;
   const label = ro
-    ? `${describeGraph(spec).summary} ${mine ? `Your point: ${pt(mine)}.` : "No point placed."}${marks ? ` The right point: ${pt(marks.right)}.` : ""}`
-    : `Coordinate grid for placing a point. ${mine ? `Your point is at ${pt(mine)}.` : "No point placed yet."}`;
+    ? `${said(describeGraph(spec).summary)} ${mine ? t("Your point: {p}.", { p: pt(mine) }) : t("No point placed.")}${marks ? ` ${t("The right point: {p}.", { p: pt(marks.right) })}` : ""}`
+    : `${t("Coordinate grid for placing a point.")} ${mine ? t("Your point is at {p}.", { p: pt(mine) }) : t("No point placed yet.")}`;
   return (
     <div className={`plotInput${ro ? " isRead" : ""}`}>
       <div className="plotStage" tabIndex={ro ? undefined : 0} role={ro ? undefined : "group"} onKeyDown={onKey}
-        aria-label={ro ? undefined : "Place the point"} aria-describedby={ro ? undefined : hintId}>
+        aria-label={ro ? undefined : t("Place the point")} aria-describedby={ro ? undefined : hintId}>
         <svg ref={svgRef} viewBox={`0 0 ${GW} ${GH}`} role="img" aria-label={label}
           onPointerDown={onPointer} onPointerMove={onPointer} onPointerUp={() => { dragging.current = false; }} onPointerCancel={() => { dragging.current = false; }}
           style={{ width: "100%", maxWidth: 560, height: "auto", display: "block", margin: "0.6rem auto", background: "var(--surface)", touchAction: ro ? "auto" : "none", cursor: ro ? "default" : "crosshair" }}>
@@ -89,12 +93,12 @@ export default function PlotInput({ spec, value, onChange, marks, step = 1 }: {
           </g>}
         </svg>
       </div>
-      {!ro && <p id={hintId} className="muted small plotHint">Click or tap the grid to place the point (drag to move it), use the arrow keys when the grid is focused, or type the coordinates.</p>}
+      {!ro && <p id={hintId} className="muted small plotHint">{t("Click or tap the grid to place the point (drag to move it), use the arrow keys when the grid is focused, or type the coordinates.")}</p>}
       <div className="plotFields">
         <label htmlFor={xId}>x =</label>
-        <input id={xId} value={fx} disabled={ro} inputMode="decimal" autoComplete="off" aria-label="x coordinate"
+        <input id={xId} value={fx} disabled={ro} inputMode="decimal" autoComplete="off" aria-label={t("x coordinate")}
           onChange={(e) => typed(e.target.value, fy)} />
-        <label>y = <input value={fy} disabled={ro} inputMode="decimal" autoComplete="off" aria-label="y coordinate"
+        <label>y = <input value={fy} disabled={ro} inputMode="decimal" autoComplete="off" aria-label={t("y coordinate")}
           onChange={(e) => typed(fx, e.target.value)} /></label>
       </div>
     </div>

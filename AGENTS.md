@@ -21,6 +21,7 @@ https://tests.saab.org (Convex, a static export: see "Deploy (Convex)") · repo 
 | [docs/AUDIT.md](docs/AUDIT.md) | Audit of every original CGI vs this rewrite, and what was done about each finding |
 | [docs/GRADE3_PLAN.md](docs/GRADE3_PLAN.md) | The Grade 3 track: chapters, lessons, objectives, how to use it, quality gates |
 | [docs/UX_RESEARCH.md](docs/UX_RESEARCH.md) | UX research (two merged passes): what shipped (A1–A8, layout pass), the open roadmap (P0-n/P1-n/P2-n), decisions owed, what not to do |
+| [docs/I18N.md](docs/I18N.md) | The site in French, Spanish and Arabic: the phrase books, the Grade 3 glossary, how to keep them complete |
 | [docs/PLAY.md](docs/PLAY.md) | Daily practice at `/play` (a trial; Grade 3 and Elementary tracks): how a session is chosen, how to add a track, what it reuses, how to check it, how to turn it off or remove it |
 
 ## Layout
@@ -126,6 +127,13 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
 
 ## Rules that matter here
 
+- **Every change ships in all four languages.** English, French, Spanish and Arabic are one
+  product: a feature, a new test, a new page or a reworded sentence is not done until its text
+  is in the French, Spanish and Arabic phrase books too (see "Other languages" below). Do it in
+  the same change, never as a follow-up: `npm run i18n` lists what is missing, `npm test` (in
+  CI and before `npm run deploy`) fails while anything is, and
+  `LOCALE=fr|es|ar node scripts/i18n-check.mjs …` shows a page with an English sentence left in
+  it. New interface text goes through `t()`; never show a string that bypasses it.
 - **Never commit** `saab/`, `*.token`, `.vercel/`, `node_modules/`, `.next/`.
   `.gitignore` already covers them — check `git status` before committing.
   `github-saab.token` (GitHub push), `convex.token` (Convex production deploy key) and
@@ -219,6 +227,47 @@ the problems that use it (the ruler's arrow must give the answer, the squares th
 perimeter, the time line the problem's two times): that check is how a wrong answer key in the
 original was found (`ENGINE_SKIP` in `scripts/import-banks.py`). The imported data is unchanged
 by this; a redraw is only what is shown.
+
+## Other languages
+
+The whole site, except `/admin` and `/cms`, is also in French, Spanish and Arabic (docs/I18N.md).
+Tests are not translated: `translate()` (lib/i18n.ts) looks up what is drawn, sentence by
+sentence, in the phrase books `data/i18n/<lang>/<book>.json` (`core` on every page; `grade3`,
+`drills`, `hsm`, `mathcounts`, `calculus`, `actuarial`, `other` when a test of that book is
+used), where a key is the English sentence with every number and formula as a slot (`⟦1⟧`). So:
+
+- **Done means translated.** Before calling any feature or update finished: `npm run i18n`
+  prints 0 missing for every book in every language, `npm test` passes, and the pages you
+  touched pass `scripts/i18n-check.mjs` in fr, es and ar (Arabic also for layout: it is right
+  to left). A new language-dependent behaviour (a typed word answer, a date, a plural) needs
+  all four languages thought through, not only a translated label.
+- **Changing English text that is shown changes a key.** Run `npm run i18n`, translate
+  `data/i18n/missing/<lang>.<book>.json` into the three languages' books, and commit them with
+  the change. `npm test` fails while a sentence has no line. This holds for generators, imported
+  banks (after `npm run import`) and the interface alike.
+- Interface text goes through `useT()`: `t("literal")` (the extractor reads the literals; lines
+  that reach `t()` through a variable go in `data/i18n/ui-extra.json`). Never concatenate
+  translated pieces into a sentence: give the whole sentence a key.
+- Generators stay English and seeded. Never branch a generator or a grader on the language.
+- A Grade 3 generator's names and nouns are slots (`⟦n1⟧`, `⟦t1⟧`) filled from a glossary, so a
+  new name or thing in a word list goes in `data/i18n/terms.json` and gets a glossary line per
+  language, not a line per sentence. Build a sentence so the drawn word is a noun on its own
+  ("3 kites", "a kite"), not half of a compound.
+- The vocabulary lists' words and meanings are the subject and stay as they are.
+- Arabic is right to left with the digits 0–9; formulas and sums stay left to right
+  (`keepSums`). Check changes with `LOCALE=ar node scripts/i18n-check.mjs …` (every page) and
+  `LOCALE=ar node scripts/kid-check.mjs …` (the quests).
+
+## Playful look of the Grade 3 and Elementary tests
+
+Every test of the Elementary level is shown as a quest: a place, a buddy, something to collect
+for each right answer, and a sticker for the sticker book on the home page (`docs/KID.md`). It is
+presentation only: `lib/kid.ts` (quests, stickers, the buddy's lines), `components/kid/Kid.tsx`,
+`app/kid.css`, used by `Runner`, `WorkedExample`, `TableQuiz` and the home page when `useKid`
+gives a quest. `KID_TESTS` in `lib/features.ts` turns it off for the site. A test added to the
+Elementary level needs a quest in `QUESTS` (`tests/kid.test.ts` fails without one). After a
+change, play the tests with `node scripts/kid-check.mjs <baseUrl> <outdir>` and look at the
+screenshots.
 
 ## Math speech (MathJax 4 + speech rule engine)
 
@@ -351,6 +400,9 @@ canonical order.
   flag counts in the run summary and the report as an artifact (copy it to `.cache/` to browse it
   in `/admin/qa`).
 
+`npm test` includes one completeness test per phrase book, so a pull request that adds English
+text without its French, Spanish and Arabic lines fails **check**.
+
 CI only checks; deploys stay manual (below). Changing `.github/workflows/` needs a token with the
 workflow permission (the workspace token has it). Check a run with
 `gh run list -R psaab/saab.org -L 3`.
@@ -363,10 +415,10 @@ to be on Vercel (https://saab-weld.vercel.app, no longer deployed).
 
 ```bash
 git push origin main    # GitHub (credential helper with GH_TOKEN from github-saab.token)
-CONVEX_DEPLOY_KEY=$(cat convex.token) npm run deploy   # build, functions, then both uploads
+CONVEX_DEPLOY_KEY=$(cat convex.token) npm run deploy   # tests, build, functions, then both uploads
 ```
 
-`npm run deploy` runs `npm run build`, `npx convex deploy`, and two uploads:
+`npm run deploy` runs `npm test` (so nothing untranslated goes out), `npm run build`, `npx convex deploy`, and two uploads:
 `npx @convex-dev/static-hosting upload --dist out --no-spa --prod` and the same for `out-banks`
 with `--component bankPictures`. Deploy keys come from the Convex dashboard (deployment →
 Settings → Deploy keys): `convex.token` is production, `convex-dev.token` the development

@@ -42,9 +42,12 @@ export function newNonce(): string {
 
 // Convex serves a static export, so it marks the page's scripts itself. The HTML is our own
 // build, and Next.js escapes "<" inside its inline data, so "<script" only appears as a real tag.
-export function preparePage(html: string, nonce: string, dark: boolean): string {
+// `lang`: the language the saab-lang cookie asks for (lib/i18n.ts), so the page arrives with its
+// lang and direction; the phrase book itself is loaded by the page.
+export function preparePage(html: string, nonce: string, dark: boolean, lang = "en"): string {
   let out = html.replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`);
   if (dark) out = out.replace(/(<html\b[^>]*?)\sdata-theme="light"/, '$1 data-theme="dark"');
+  if (/^(fr|es|ar)$/.test(lang)) out = out.replace(/(<html\b[^>]*?)\slang="en"/, `$1 lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"`);
   return out;
 }
 

@@ -13,6 +13,7 @@
 import type { GraphSpec } from "@/lib/graph";
 import { describeGraph, graphValue } from "@/lib/graph";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useT } from "@/lib/lang";
 export type { GraphSpec };
 
 export const GW = 560, GH = 330, GPAD = 34;
@@ -74,10 +75,11 @@ export function GraphLayers({ spec }: { spec: GraphSpec }) {
 
 /** The screen-reader text for a graph: summary (as the svg label) plus a hidden table of values. */
 function ValuesTable({ id, rows }: { id: string; rows: [number, number][] }) {
+  const { t } = useT();
   if (!rows.length) return null;
   return (
     <table id={id} className="srOnly">
-      <caption>Values on the graph</caption>
+      <caption>{t("Values on the graph")}</caption>
       <thead><tr><th scope="col">x</th><th scope="col">y</th></tr></thead>
       <tbody>{rows.map(([x, y]) => <tr key={x}><td>{x}</td><td>{y}</td></tr>)}</tbody>
     </table>
@@ -92,6 +94,9 @@ const SLIDE: Partial<Record<GraphSpec["fn"], { a?: string; b?: string }>> = {
 export default function FunctionGraph({ spec: given, trace = true, sliders = false, children }: {
   spec: GraphSpec; trace?: boolean; sliders?: boolean; children?: ReactNode;
 }) {
+  const { t, lang } = useT(); // (tx below is the traced x, not the translator's)
+  // The graph in words (lib/graph.ts), sentence by sentence in the page's language.
+  const inWords = (s: string) => (lang === "en" ? s : s.split(/(?<=[.!?]) /).map((x) => t(x)).join(" "));
   const [a, setA] = useState(given.a ?? 1), [b, setB] = useState(given.b ?? 0);
   useEffect(() => { setA(given.a ?? 1); setB(given.b ?? 0); }, [given]);
   const spec: GraphSpec = sliders ? { ...given, a, b } : given;
@@ -108,17 +113,17 @@ export default function FunctionGraph({ spec: given, trace = true, sliders = fal
   const span = spec.xMax - spec.xMin;
   const fine = span <= 8 ? 0.1 : span <= 20 ? 0.25 : 0.5;
   const clampX = (x: number) => Math.min(spec.xMax, Math.max(spec.xMin, x));
-  const readout = tx === null ? "" : Number.isFinite(ty) ? `(${fmt(tx)}, ${fmt(ty)})` : `(${fmt(tx)}, undefined)`;
+  const readout = tx === null ? "" : Number.isFinite(ty) ? `(${fmt(tx)}, ${fmt(ty)})` : t("({x}, undefined)", { x: fmt(tx) });
 
   // Announce the traced point, at most every 400 ms (the last position always gets said).
   useEffect(() => {
     if (!readout) return;
-    const text = `x ${fmt(tx!)}, y ${Number.isFinite(ty) ? fmt(ty) : "undefined"}`;
+    const text = Number.isFinite(ty) ? t("x {x}, y {y}", { x: fmt(tx!), y: fmt(ty) }) : t("x {x}, y undefined", { x: fmt(tx!) });
     const wait = Math.max(0, 400 - (Date.now() - lastSaid.current));
     if (sayTimer.current) clearTimeout(sayTimer.current);
     sayTimer.current = setTimeout(() => { lastSaid.current = Date.now(); setSaid(text); }, wait);
     return () => { if (sayTimer.current) clearTimeout(sayTimer.current); };
-  }, [readout, tx, ty]);
+  }, [readout, tx, ty, t]);
 
   const onPointer = (e: PointerEvent<SVGSVGElement>) => {
     if (!canTrace || !svgRef.current) return;
@@ -142,7 +147,7 @@ export default function FunctionGraph({ spec: given, trace = true, sliders = fal
   const showDot = tx !== null && Number.isFinite(ty) && ty >= spec.yMin && ty <= spec.yMax;
 
   const svg = (
-    <svg ref={svgRef} viewBox={`0 0 ${GW} ${GH}`} role="img" aria-label={summary} aria-describedby={rows.length ? tableId : undefined}
+    <svg ref={svgRef} viewBox={`0 0 ${GW} ${GH}`} role="img" aria-label={inWords(summary)} aria-describedby={rows.length ? tableId : undefined}
       className={canTrace ? "graphSvg traceable" : "graphSvg"}
       onPointerMove={onPointer} onPointerDown={onPointer} onPointerLeave={(e) => { if (e.pointerType === "mouse") setTx(null); }}
       style={{ width: "100%", maxWidth: 560, height: "auto", display: "block", margin: "0.6rem auto", background: "var(--surface)" }}>
@@ -161,19 +166,19 @@ export default function FunctionGraph({ spec: given, trace = true, sliders = fal
   return (<>
     {canTrace ? (
       <div className="graphExplore" tabIndex={0} role="group" onKeyDown={onKey}
-        aria-label="Graph explorer" aria-describedby={hintId}>
+        aria-label={t("Graph explorer")} aria-describedby={hintId}>
         {svg}
-        <p id={hintId} className="graphHint muted small noprint">Hover or drag along the curve to trace it — or focus the graph and use the arrow keys (Shift for bigger steps).</p>
+        <p id={hintId} className="graphHint muted small noprint">{t("Hover or drag along the curve to trace it — or focus the graph and use the arrow keys (Shift for bigger steps).")}</p>
         <p className="srOnly" aria-live="polite">{said}</p>
       </div>
     ) : svg}
     {sliders && slide && (
       <div className="graphSliders noprint">
-        {slide.a && <label>a = {fmt(a)} <span className="muted small">({slide.a})</span>
-          <input type="range" min={-5} max={5} step={0.5} value={a} onChange={(e) => setA(Number(e.target.value))} aria-valuetext={`a equals ${fmt(a)}`} /></label>}
-        {slide.b && <label>b = {fmt(b)} <span className="muted small">({slide.b})</span>
-          <input type="range" min={-5} max={5} step={0.5} value={b} onChange={(e) => setB(Number(e.target.value))} aria-valuetext={`b equals ${fmt(b)}`} /></label>}
-        {(a !== (given.a ?? 1) || b !== (given.b ?? 0)) && <button type="button" className="link" onClick={() => { setA(given.a ?? 1); setB(given.b ?? 0); }}>Reset</button>}
+        {slide.a && <label>a = {fmt(a)} <span className="muted small">({t(slide.a)})</span>
+          <input type="range" min={-5} max={5} step={0.5} value={a} onChange={(e) => setA(Number(e.target.value))} aria-valuetext={t("a equals {v}", { v: fmt(a) })} /></label>}
+        {slide.b && <label>b = {fmt(b)} <span className="muted small">({t(slide.b)})</span>
+          <input type="range" min={-5} max={5} step={0.5} value={b} onChange={(e) => setB(Number(e.target.value))} aria-valuetext={t("b equals {v}", { v: fmt(b) })} /></label>}
+        {(a !== (given.a ?? 1) || b !== (given.b ?? 0)) && <button type="button" className="link" onClick={() => { setA(given.a ?? 1); setB(given.b ?? 0); }}>{t("Reset")}</button>}
       </div>
     )}
     <ValuesTable id={tableId} rows={rows} />

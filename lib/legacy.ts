@@ -38,10 +38,18 @@ const isNum = (s: string) => /^-?\d+(\.\d+)?$/.test(s.replace(/,/g, ""));
 export type Mode = "mc" | "typed";
 // "\( 14 \)" -> "14": a typed answer is compared without math delimiters.
 const unmath = (a: string) => a.replace(/^\s*\\\(\s*([\s\S]*?)\s*\\\)\s*$/, "$1");
+// Imported HTML is shown with its line breaks kept (white-space: pre-wrap), so white space that
+// HTML itself would ignore becomes visible: a space after <br> indents the next line, and an empty
+// <div> or a <br> at the very end leaves a gap under the problem. This removes only that.
+export const tidyHtml = (h: string) => (/<(br|div)\b/i.test(h) ? h
+  .replace(/[ \t]*(<br\s*\/?>)[ \t]*/gi, "$1")
+  .replace(/<div>\s*<\/div>/gi, "")
+  .replace(/<div>(?:<br\s*\/?>)+(?=<img)/gi, "<div>")
+  .replace(/(?:\s|<br\s*\/?>)+$/i, "") : h);
 export function toProblem(r: Rng, item: BankItem, mode: Mode, prefix = ""): Problem {
   const v = item.v[ri(r, 0, item.v.length - 1)];
   // The most used elementary pictures are drawn again as SVG (lib/bankpics.ts) in place of their GIFs.
-  const base = { prompt: prefix + redrawPictures(v.q), solution: redrawPictures(v.s) || "(No worked solution for this problem.)", html: true };
+  const base = { prompt: prefix + tidyHtml(redrawPictures(v.q)), solution: tidyHtml(redrawPictures(v.s)) || "(No worked solution for this problem.)", html: true };
   const canChoose = v.d.length >= 2;
   if ((mode === "typed" && typeable(unmath(v.a))) || !canChoose) {
     const want = plainText(unmath(v.a));

@@ -7,6 +7,7 @@
 import type { Problem } from "@/lib/problem";
 import type { Given } from "@/lib/grade";
 import { expand, parseExpr, polyEqual, type Poly } from "@/lib/poly";
+import { useT } from "@/lib/lang";
 
 const W = 360, H = 220, PAD = 28;
 
@@ -46,9 +47,10 @@ function roots(p: Poly): number[] {
   return out.sort((a, b) => a - b);
 }
 const fmt = (v: number) => String(Math.round(v * 100) / 100).replace(/^-/, "−");
-const list = (xs: number[]) => (xs.length ? xs.map(fmt).join(", ") : "nowhere");
 
 export default function FunctionCompare({ p, given }: { p: Problem; given: Given }) {
+  const { t } = useT();
+  const list = (xs: number[]) => (xs.length ? xs.map(fmt).join(", ") : t("nowhere"));
   if (p.choices || p.fields || p.board || p.plot || p.line || p.answer !== undefined) return null;
   const mine = toPoly(given.input ?? ""), right = toPoly(answerText(p));
   if (!mine || !right || !mine.size || !right.size) return null;
@@ -56,7 +58,7 @@ export default function FunctionCompare({ p, given }: { p: Problem; given: Given
   if (vs.size !== 1) return null;
   const v = [...vs][0];
   if (polyEqual(mine, right)) return (
-    <p className="fnSame">Your answer is the same polynomial as the answer, written another way — check the form the question asks for.</p>
+    <p className="fnSame">{t("Your answer is the same polynomial as the answer, written another way — check the form the question asks for.")}</p>
   );
 
   const rm = roots(mine), rr = roots(right);
@@ -74,15 +76,16 @@ export default function FunctionCompare({ p, given }: { p: Problem; given: Given
   const c0 = right.get("") ?? 0, c1 = mine.get("") ?? 0;
   const parts: string[] = [];
   const sameRoots = rm.length === rr.length && rm.every((r, i) => Math.abs(r - rr[i]) < 0.05);
-  if (!sameRoots) parts.push(`The answer crosses the ${v}-axis at ${list(rr)}; yours at ${list(rm)}.`);
-  if (Math.abs(c0 - c1) > 1e-9) parts.push(`${sameRoots ? "Same crossings, but they" : "They"} cross the vertical axis at different places: yours at ${fmt(c1)}, the answer at ${fmt(c0)}.`);
-  if (!parts.length) parts.push("They cross the axes at the same places but are not the same curve: compare the leading coefficient.");
+  if (!sameRoots) parts.push(t("The answer crosses the {v}-axis at {answer}; yours at {yours}.", { v, answer: list(rr), yours: list(rm) }));
+  if (Math.abs(c0 - c1) > 1e-9) parts.push(sameRoots ? t("Same crossings, but they cross the vertical axis at different places: yours at {yours}, the answer at {answer}.", { yours: fmt(c1), answer: fmt(c0) })
+    : t("They cross the vertical axis at different places: yours at {yours}, the answer at {answer}.", { yours: fmt(c1), answer: fmt(c0) }));
+  if (!parts.length) parts.push(t("They cross the axes at the same places but are not the same curve: compare the leading coefficient."));
   const summary = parts.join(" ");
 
   const cid = "fnc" + Math.round(Math.abs(c0 * 997 + c1 * 31 + rr.length));
   return (
     <figure className="fnCompare">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Graphs of your answer and the answer. ${summary}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${t("Graphs of your answer and the answer.")} ${summary}`}>
         <defs><clipPath id={cid}><rect x={PAD} y={PAD / 2} width={W - 2 * PAD} height={H - 1.5 * PAD} /></clipPath></defs>
         {y0 < 0 && y1 > 0 && <line x1={PAD} x2={W - PAD} y1={sy(0)} y2={sy(0)} stroke="var(--ink-soft)" strokeWidth="1" />}
         {x0 < 0 && x1 > 0 && <line y1={PAD / 2} y2={H - PAD} x1={sx(0)} x2={sx(0)} stroke="var(--ink-soft)" strokeWidth="1" />}
@@ -93,7 +96,7 @@ export default function FunctionCompare({ p, given }: { p: Problem; given: Given
         </g>
       </svg>
       <figcaption className="small">
-        <span className="fnKey"><i className="fnAns" /> the answer</span> <span className="fnKey"><i className="fnYours" /> yours</span>
+        <span className="fnKey"><i className="fnAns" /> {t("the answer")}</span> <span className="fnKey"><i className="fnYours" /> {t("yours")}</span>
         <span className="muted"> {summary}</span>
       </figcaption>
     </figure>

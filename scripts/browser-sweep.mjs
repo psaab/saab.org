@@ -70,6 +70,9 @@ const waitFor = async (expr, ms = 8000) => {
 const mathWait = () => ev(`new Promise((res) => { const t0 = performance.now(); const f = () => { const p = document.querySelectorAll(".mj:not([data-done])").length; if (!p || performance.now() - t0 > 10000) res(Math.round(performance.now() - t0)); else setTimeout(f, 80); }; f(); })`);
 
 await send("Runtime.enable"); await send("Log.enable"); await send("Page.enable"); await send("Network.enable");
+// This sweep reads the English pages: a language another check left chosen in this browser must not leak in.
+await send("Page.addScriptToEvaluateOnNewDocument", { source: "document.cookie = 'saab-lang=en;path=/';" });
+await send("Network.setCookie", { name: "saab-lang", value: "en", url: process.argv[2] });
 await send("Emulation.setDeviceMetricsOverride", { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false });
 const shot = async (name) => { const r = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(join(out, `${name}.png`), Buffer.from(r.result.data, "base64")); };
 
@@ -122,12 +125,12 @@ for (const tid of ids) {
     if (!ok) failures.push(tid);
     continue;
   }
-  const hasStart = await waitFor(`[...document.querySelectorAll("button")].some(b=>b.textContent==="Start test" && !b.disabled)`, 6000);
-  const started = hasStart && await ev(`(() => { const b=[...document.querySelectorAll("button")].find(b=>b.textContent==="Start test"); if(!b) return false; b.click(); return true; })()`);
+  const hasStart = await waitFor(`[...document.querySelectorAll("button")].some(b=>(b.textContent==="Start test" || b.textContent==="Let’s go!") && !b.disabled)`, 6000);
+  const started = hasStart && await ev(`(() => { const b=[...document.querySelectorAll("button")].find(b=>(b.textContent==="Start test" || b.textContent==="Let’s go!")); if(!b) return false; b.click(); return true; })()`);
   // A worked example may come first (new skills on Grade 3 / elementary tests): check it renders, then skip it.
   if (started && await waitFor(`!!document.querySelector(".exampleCard") || !!document.querySelector(".runnerCard")`, 8000)
     && await ev(`!!document.querySelector(".exampleCard")`))
-    await ev(`[...document.querySelectorAll("button")].find(b=>b.textContent==="Skip to the test")?.click()`);
+    await ev(`[...document.querySelectorAll("button")].find(b=>(b.textContent==="Skip to the test" || b.textContent==="Skip to the quest"))?.click()`);
   if (started) await waitFor(`!!document.querySelector(".prompt")`, 8000);
   const qMathMs = await mathWait();
   // Images over a real network may still be loading: wait (up to 8 s) before judging them broken.
@@ -145,7 +148,7 @@ for (const tid of ids) {
   }
   await ev(`(() => { const c=document.querySelector(".choice"); if(c){c.click();} else { const inp=document.querySelector(".answerRow input, .fields input"); if(inp){ const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set; document.querySelectorAll(".answerRow input, .fields input").forEach(i=>{set.call(i,"1"); i.dispatchEvent(new Event("input",{bubbles:true}));}); } } })()`);
   await sleep(120);
-  await ev(`(() => { const b=[...document.querySelectorAll("button")].find(b=>b.textContent==="Check answer"); b && b.click(); })()`);
+  await ev(`(() => { const b=[...document.querySelectorAll("button")].find(b=>(b.textContent==="Check answer" || b.textContent==="Check!")); b && b.click(); })()`);
   if (!TIMED.has(tid)) await waitFor(`!!document.querySelector(".feedback, [role=status]")`, 4000); else await sleep(200);
   const fb = await ev(`document.querySelector(".feedback, [role=status]")?.innerText?.slice(0,200)`);
   const aMathMs = await mathWait();

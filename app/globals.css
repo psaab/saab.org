@@ -137,7 +137,37 @@ header.site{
 }
 @media (hover:hover){.siteNav a:hover{color:var(--ink);background:var(--surface2)}}
 .siteNav a.active{color:var(--primary);background:var(--primary-soft)}
-.headerRight{display:flex;align-items:center;flex-shrink:0}
+.headerRight{display:flex;align-items:center;flex-shrink:0;gap:.4rem}
+/* Another language (docs/I18N.md): hidden until its phrase book is in, so English never flashes. */
+html[lang]:not([lang="en"]):not(.i18nReady) body{visibility:hidden}
+/* The language menu: the same box as the theme button beside it, a globe, the name, a small arrow. */
+.langPick{
+  position:relative;display:inline-flex;align-items:center;margin:0;
+  background:var(--surface);border:1px solid var(--line);color:var(--ink-soft);border-radius:8px;
+  font-size:.82rem;font-weight:600;box-shadow:var(--shadow-xs);
+  transition:border-color .14s ease,background .14s ease,color .14s ease;
+}
+.langPick>svg{position:absolute;inset-inline-start:.62rem;top:50%;transform:translateY(-50%);pointer-events:none}
+.langPick::after{
+  content:"";position:absolute;inset-inline-end:.62rem;top:50%;width:.36rem;height:.36rem;margin-top:-.3rem;
+  border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg);pointer-events:none;opacity:.75;
+}
+.langPick select,:root[data-theme="dark"] .langPick select{
+  appearance:none;-webkit-appearance:none;border:0;background:none;box-shadow:none;margin:0;width:auto;min-height:0;
+  color:inherit;font:inherit;line-height:1.35;cursor:pointer;border-radius:8px;
+  padding-block:.46rem;padding-inline:1.95rem 1.6rem;
+}
+.langPick select option{color:var(--ink);background:var(--surface)}
+.langPick select:focus{box-shadow:none}
+.langPick select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (hover:hover){.langPick:hover{color:var(--ink);border-color:var(--line-strong);background:var(--surface2)}}
+/* Formulas, numbers typed in and pictures read left to right in every language. */
+.mj,mjx-container{direction:ltr;unicode-bidi:isolate}
+[dir="rtl"] .mj{display:inline-block}
+[dir="rtl"] .mj[data-display="1"]{display:block}
+/* What is typed as an example ("1 1/2") keeps its order; a box that is typed in takes the direction of what is typed. */
+[dir="rtl"] code,[dir="rtl"] kbd{direction:ltr;unicode-bidi:isolate}
+[dir="rtl"] input[type="text"],[dir="rtl"] input:not([type]),[dir="rtl"] textarea{unicode-bidi:plaintext;text-align:right}
 
 .themeBtn{
   display:inline-flex;align-items:center;gap:.38rem;
@@ -740,6 +770,8 @@ mjx-container[jax="SVG"]{font-size:1.05em}
 .prompt table,.solution table,.promptSmall table{margin:.45rem 0;background:transparent}
 .prompt td,.solution td{text-align:center;border:none;padding:.2rem .4rem}
 .prompt img,.solution img,.choice img{max-width:100%;height:auto;vertical-align:middle;background:#fff;border-radius:6px}
+/* A picture in its own block (the imported problems) keeps a little air above and below. */
+.prompt div>img,.solution div>img,.promptSmall div>img{margin:.5rem 0}
 .typed{font-family:var(--font-mono);font-weight:600}
 .hl{color:var(--primary);font-weight:650}
 table.bordered td,table.bordered th{border:1px solid var(--line)}
@@ -1272,4 +1304,29 @@ textarea.pasteRows{font-size:.85rem}
 @media (pointer:coarse){
   .elimBtn{opacity:.6;width:44px;height:44px}
   button,a,.choice,.ptile{-webkit-tap-highlight-color:transparent}
+}
+/* The language menu, and the longer words of other languages (docs/I18N.md), have to fit the
+   header. Up to a wide tablet the theme button is its icon alone; on a narrow tablet, or in
+   another language on any tablet, the links go on a row of their own as they do on a phone. */
+@media (min-width:601px) and (max-width:1000px){
+  .site .themeBtnText,header .themeBtnText{display:none}
+}
+@media (min-width:601px) and (max-width:720px){
+  .siteInner{flex-wrap:wrap;gap:.5rem .75rem}
+  .brand{order:1}
+  .headerRight{order:2;margin-left:auto}
+  .siteNav{order:3;width:100%;margin-left:0;justify-content:space-between}
+}
+@media (min-width:721px) and (max-width:1000px){
+  html:not([lang="en"]) .siteInner{flex-wrap:wrap;gap:.5rem .75rem}
+  html:not([lang="en"]) .brand{order:1}
+  html:not([lang="en"]) .headerRight{order:2;margin-left:auto}
+  html:not([lang="en"]) .siteNav{order:3;width:100%;margin-left:0;justify-content:space-between}
+}
+/* A level's name is longer in other languages: it wraps inside its tile instead of widening the page. */
+button.levelTile{min-width:0;white-space:normal}
+button.levelTile strong{overflow-wrap:anywhere;min-width:0;max-width:100%}
+/* On a phone the header's links wrap to a second line when another language's words need it. */
+@media (max-width:600px){
+  html:not([lang="en"]) .siteNav{flex-wrap:wrap;overflow:visible;justify-content:flex-start;gap:.1rem .2rem}
 }

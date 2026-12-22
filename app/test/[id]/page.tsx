@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CATALOG } from "@/lib/catalog";
 import TestClient from "./TestClient";
+import Tr from "@/components/Tr";
+import "../../kid.css";
 
 export function generateStaticParams() {
   return CATALOG.map((e) => ({ id: e.id }));
@@ -15,6 +17,6 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function TestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!CATALOG.some((c) => c.id === id)) return <main className="wrap"><h1>Test not found</h1><p><Link href="/">Back to all tests</Link></p></main>;
+  if (!CATALOG.some((c) => c.id === id)) return <main className="wrap"><h1><Tr>Test not found</Tr></h1><p><Link href="/"><Tr>Back to all tests</Tr></Link></p></main>;
   return <TestClient id={id} />;
 }

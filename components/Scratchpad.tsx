@@ -8,6 +8,7 @@
 //   (the whole pad is repainted only on undo, clear, resize and theme changes).
 // - The stage has touch-action: none (no scrolling, zooming or long-press menu while drawing).
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/lang";
 
 type Tool = "pen" | "accent" | "erase";
 type Pt = [x: number, y: number, w: number]; // w: line width at this point
@@ -19,6 +20,7 @@ const PALM_MS = 600; // touches are ignored this long after the pen lifts
 let kept: { key: string | number; strokes: Stroke[] } | null = null;
 
 export default function Scratchpad({ resetKey }: { resetKey: string | number }) {
+  const { t } = useT();
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const strokesRef = useRef<Stroke[]>([]);
@@ -135,16 +137,16 @@ export default function Scratchpad({ resetKey }: { resetKey: string | number }) 
   const clear = () => { strokesRef.current.length = 0; activeRef.current = null; setCount(0); redraw(); };
 
   return (
-    <aside className="scratchCard" aria-label="Scratchpad">
+    <aside className="scratchCard" aria-label={t("Scratchpad")}>
       <div className="scratchHead">
-        <span className="scratchTitle">Scratchpad</span>
+        <span className="scratchTitle">{t("Scratchpad")}</span>
         <div className="scratchTools">
-          <button type="button" aria-pressed={tool === "pen"} onClick={() => setTool("pen")}>Ink</button>
-          <button type="button" aria-pressed={tool === "accent"} onClick={() => setTool("accent")}>Blue</button>
-          <button type="button" aria-pressed={tool === "erase"} onClick={() => setTool("erase")}>Erase</button>
-          <button type="button" aria-pressed={grid} onClick={() => setGrid((g) => !g)}>Grid</button>
-          <button type="button" disabled={count === 0} onClick={undo}>Undo</button>
-          <button type="button" disabled={count === 0} onClick={clear}>Clear</button>
+          <button type="button" aria-pressed={tool === "pen"} onClick={() => setTool("pen")}>{t("Ink")}</button>
+          <button type="button" aria-pressed={tool === "accent"} onClick={() => setTool("accent")}>{t("Blue")}</button>
+          <button type="button" aria-pressed={tool === "erase"} onClick={() => setTool("erase")}>{t("Erase")}</button>
+          <button type="button" aria-pressed={grid} onClick={() => setGrid((g) => !g)}>{t("Grid")}</button>
+          <button type="button" disabled={count === 0} onClick={undo}>{t("Undo")}</button>
+          <button type="button" disabled={count === 0} onClick={clear}>{t("Clear")}</button>
         </div>
       </div>
       <div ref={stageRef} className={`scratchStage${grid ? " hasGrid" : ""}${tool === "erase" ? " erasing" : ""}`}>
@@ -156,12 +158,12 @@ export default function Scratchpad({ resetKey }: { resetKey: string | number }) 
           onPointerCancel={onUp}
           onLostPointerCapture={onUp}
           onContextMenu={(e) => e.preventDefault()}
-          aria-label="Drawing scratchpad canvas"
+          aria-label={t("Drawing scratchpad canvas")}
         />
       </div>
       <div className="scratchFoot">
-        <span className="scratchHow">Draw with a finger, a pencil or the mouse</span>
-        <span>Clears on next problem</span>
+        <span className="scratchHow">{t("Draw with a finger, a pencil or the mouse")}</span>
+        <span>{t("Clears on next problem")}</span>
       </div>
     </aside>
   );

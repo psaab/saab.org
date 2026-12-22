@@ -6,6 +6,7 @@
 // removed with its ✕ button. Without onChange the board is read-only (results).
 import { useState, type DragEvent } from "react";
 import MathText from "@/components/MathText";
+import { useT } from "@/lib/lang";
 
 export type Pairs = (number | null)[];
 type Sel = { side: "L" | "R"; i: number } | null;
@@ -17,6 +18,7 @@ export default function PairBoard({ board, html, pairs: given, onChange, marks }
   onChange?: (p: Pairs) => void;   // absent: read-only
   marks?: boolean[];               // after checking: which pairs are right (shows the correct partner of wrong ones)
 }) {
+  const { t } = useT();
   const [sel, setSel] = useState<Sel>(null);
   const pairs = board.left.map((_, i) => given[i] ?? null);
   const live = !!onChange && !marks;
@@ -54,7 +56,7 @@ export default function PairBoard({ board, html, pairs: given, onChange, marks }
   const unplace = (j: number) => { const i = pairs.indexOf(j); if (i >= 0) assign(i, null); };
 
   const isSel = (side: "L" | "R", i: number) => sel?.side === side && sel.i === i;
-  const selText = sel ? (sel.side === "L" ? "Tile selected — now click its partner in the tray." : "Tile selected — now click the row it belongs to.") : "";
+  const selText = sel ? (sel.side === "L" ? t("Tile selected — now click its partner in the tray.") : t("Tile selected — now click the row it belongs to.")) : "";
 
   return (
     <div className="board">
@@ -73,24 +75,24 @@ export default function PairBoard({ board, html, pairs: given, onChange, marks }
                   ? live
                     ? <><button type="button" className={`ptile placed${isSel("R", j) ? " sel" : ""}`} aria-pressed={isSel("R", j)} draggable onDragStart={drag("R", j)}
                         onClick={() => clickPlaced(i)}>{T(board.right[j])}</button>
-                      <button type="button" className="unpair" onClick={() => assign(i, null)} aria-label={`Remove the partner of tile ${i + 1}`} title="Put back">✕</button></>
+                      <button type="button" className="unpair" onClick={() => assign(i, null)} aria-label={t("Remove the partner of tile {n}", { n: i + 1 })} title={t("Put back")}>✕</button></>
                     : <div className={`ptile placed${mark}`}>{T(board.right[j])}</div>
                   : live
-                    ? <button type="button" className={`ptile empty${sel ? " target" : ""}`} onClick={() => clickLeft(i)} aria-label={`Empty place for the partner of tile ${i + 1}`}>{sel?.side === "R" ? "Put it here" : "Drop its partner here"}</button>
-                    : <div className="ptile empty">(not paired)</div>}
-                {marks && !marks[i] && <div className="partner"><span className="ok">Partner:</span> {T(board.right[board.match[i]])}</div>}
+                    ? <button type="button" className={`ptile empty${sel ? " target" : ""}`} onClick={() => clickLeft(i)} aria-label={t("Empty place for the partner of tile {n}", { n: i + 1 })}>{sel?.side === "R" ? t("Put it here") : t("Drop its partner here")}</button>
+                    : <div className="ptile empty">{t("(not paired)")}</div>}
+                {marks && !marks[i] && <div className="partner"><span className="ok">{t("Partner:")}</span> {T(board.right[board.match[i]])}</div>}
               </div>
-              {marks && <span className={marks[i] ? "ok boardMark" : "bad boardMark"} aria-label={marks[i] ? "right" : "wrong"}>{marks[i] ? "✓" : "✗"}</span>}
-              {marks && !marks[i] && board.why?.[i] && <div className="pairWhy"><span className="muted">Why:</span> {T(board.why[i])}</div>}
+              {marks && <span className={marks[i] ? "ok boardMark" : "bad boardMark"} aria-label={marks[i] ? t("right") : t("wrong")}>{marks[i] ? "✓" : "✗"}</span>}
+              {marks && !marks[i] && board.why?.[i] && <div className="pairWhy"><span className="muted">{t("Why:")}</span> {T(board.why[i])}</div>}
             </div>);
         })}
       </div>
-      {live && <div className="tray" onDragOver={over} onDrop={dropOnTray} aria-label="Tiles to place">
-        <h3>Tiles to place</h3>
+      {live && <div className="tray" onDragOver={over} onDrop={dropOnTray} aria-label={t("Tiles to place")}>
+        <h3>{t("Tiles to place")}</h3>
         {tray.length ? <div className="trayTiles">{tray.map((j) =>
           <button key={j} type="button" className={`ptile${isSel("R", j) ? " sel" : ""}`} aria-pressed={isSel("R", j)} draggable onDragStart={drag("R", j)}
             onDragOver={over} onDrop={dropOnTrayTile(j)} onClick={() => clickRight(j)}>{T(board.right[j])}</button>)}</div>
-          : <p className="muted small">Every tile is placed — check your answer, or move tiles to change pairs.</p>}
+          : <p className="muted small">{t("Every tile is placed — check your answer, or move tiles to change pairs.")}</p>}
         <p className="muted small" role="status" aria-live="polite">{selText}</p>
       </div>}
     </div>);

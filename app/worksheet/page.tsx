@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { makeWorksheet, WS_OPS, type WsProblem } from "@/lib/tools";
 import { saveResult } from "@/lib/progress";
+import { useT } from "@/lib/lang";
 
 const DIGITS = [1, 2, 3, 4], COUNTS = [5, 10, 15, 20];
 type Mode = "online" | "print";
@@ -19,6 +20,7 @@ function Stacked({ p, i, children }: { p: WsProblem; i: number; children?: React
 }
 
 export default function Worksheet() {
+  const { t } = useT();
   const [d1, setD1] = useState(2), [d2, setD2] = useState(2), [op, setOp] = useState(0), [count, setCount] = useState(10);
   const [seed, setSeed] = useState<number | null>(null), [seedText, setSeedText] = useState("");
   const [sheet, setSheet] = useState<{ ps: WsProblem[]; mode: Mode; seed: number; d1: number; d2: number; op: number } | null>(null);
@@ -56,7 +58,10 @@ export default function Worksheet() {
   const right = sheet ? sheet.ps.filter((p, i) => given[i].trim() !== "" && Number(given[i].trim()) === p.answer).length : 0;
   const seg = (label: string, vals: (string | number)[], cur: number, set: (i: number) => void) => <>
     <h3 style={{ margin: "0 0 .2rem" }}>{label}</h3>
-    <div className="segmented" role="group" aria-label={label}>{vals.map((v, i) => <button key={v} aria-pressed={cur === i} onClick={() => set(i)}>{v}</button>)}</div></>;
+    <div className="segmented" role="group" aria-label={label}>{vals.map((v, i) => <button key={v} aria-pressed={cur === i} onClick={() => set(i)}>{typeof v === "string" ? t(v) : v}</button>)}</div></>;
+
+  // "Addition worksheet": one line per operation, so a language can order the words its own way.
+  const sheetName = (o: WsProblem["op"]) => (o === "+" ? t("Addition worksheet") : o === "-" ? t("Subtraction worksheet") : o === "×" ? t("Multiplication worksheet") : t("Division worksheet"));
 
   const submit = () => {
     if (!sheet || submitted) return;
@@ -68,28 +73,28 @@ export default function Worksheet() {
   };
   const blanks = sheet ? given.map((g, i) => (g.trim() === "" ? i : -1)).filter((i) => i >= 0) : [];
 
-  return (<main className="wrap wrapNarrow"><Link href="/" className="crumb noprint">← All tests</Link><h1 className="noprint">Worksheet Generator</h1>
+  return (<main className="wrap wrapNarrow"><Link href="/" className="crumb noprint">{t("← All tests")}</Link><h1 className="noprint">{t("Worksheet Generator")}</h1>
     {sheet && !editing ? (
       <div className="card noprint wsSummary">
-        <span><strong>{WS_OPS[sheet.op]?.name}</strong> · {sheet.d1}- and {sheet.d2}-digit numbers · {sheet.ps.length} problems · sheet #{sheet.seed}</span>
-        <button className="link" onClick={() => setEditing(true)}>Change settings</button>
+        <span><strong>{t(WS_OPS[sheet.op]?.name ?? "")}</strong> · {t("{a}- and {b}-digit numbers · {n} problems · sheet #{seed}", { a: sheet.d1, b: sheet.d2, n: sheet.ps.length, seed: sheet.seed })}</span>
+        <button className="link" onClick={() => setEditing(true)}>{t("Change settings")}</button>
       </div>
     ) : <div className="card noprint">
-      {seg("Digits in the first number", DIGITS, d1 - 1, (i) => setD1(i + 1))}
-      {seg("Digits in the second number", DIGITS, d2 - 1, (i) => setD2(i + 1))}
-      {seg("Kind of problems", WS_OPS.map((o) => o.name), op, setOp)}
-      {WS_OPS[op].op === "÷" && <p className="muted small" style={{ marginTop: "-.6rem" }}>For division the first number is a multiple of the second, so every answer is a whole number.</p>}
-      {seg("How many problems?", COUNTS, COUNTS.indexOf(count), (i) => setCount(COUNTS[i]))}
-      <label>Sheet number <input value={seedText} inputMode="numeric" onChange={(e) => setSeedText(e.target.value.replace(/\D/g, ""))} style={{ maxWidth: "12rem", display: "block" }} /></label>
-      <p className="muted small" style={{ marginTop: "-.4rem" }}>The same sheet number and options always give the same worksheet. <button className="link" onClick={fresh}>New number</button></p>
+      {seg(t("Digits in the first number"), DIGITS, d1 - 1, (i) => setD1(i + 1))}
+      {seg(t("Digits in the second number"), DIGITS, d2 - 1, (i) => setD2(i + 1))}
+      {seg(t("Kind of problems"), WS_OPS.map((o) => o.name), op, setOp)}
+      {WS_OPS[op].op === "÷" && <p className="muted small" style={{ marginTop: "-.6rem" }}>{t("For division the first number is a multiple of the second, so every answer is a whole number.")}</p>}
+      {seg(t("How many problems?"), COUNTS, COUNTS.indexOf(count), (i) => setCount(COUNTS[i]))}
+      <label>{t("Sheet number")} <input value={seedText} inputMode="numeric" onChange={(e) => setSeedText(e.target.value.replace(/\D/g, ""))} style={{ maxWidth: "12rem", display: "block" }} /></label>
+      <p className="muted small" style={{ marginTop: "-.4rem" }}>{t("The same sheet number and options always give the same worksheet.")} <button className="link" onClick={fresh}>{t("New number")}</button></p>
       <div className="row">
-        <button className="primary" onClick={() => make("online", useSeedText())}>Worksheet to do online</button>
-        <button className="primary" onClick={() => make("print", useSeedText())}>Worksheet for printing</button>
+        <button className="primary" onClick={() => make("online", useSeedText())}>{t("Worksheet to do online")}</button>
+        <button className="primary" onClick={() => make("print", useSeedText())}>{t("Worksheet for printing")}</button>
       </div>
     </div>}
 
     {sheet?.mode === "online" && <div className="card" ref={sheetRef}>
-      <h2 style={{ marginTop: 0 }}>{WS_OPS.find((o) => o.op === sheet.ps[0].op)?.name} worksheet <span className="muted small">#{sheet.seed}</span></h2>
+      <h2 style={{ marginTop: 0 }}>{sheetName(sheet.ps[0].op)} <span className="muted small">#{sheet.seed}</span></h2>
       <form onSubmit={(e) => {
         e.preventDefault();
         if (submitted) return;
@@ -100,39 +105,41 @@ export default function Worksheet() {
         <div className="wsGrid">{sheet.ps.map((p, i) => {
           const g = given[i].trim(), ok = g !== "" && Number(g) === p.answer;
           return <Stacked key={i} p={p} i={i}>
-            <input className={submitted ? (ok ? "tqRight" : g === "" ? "tqBlank" : "tqWrong") : blankWarn?.includes(i) ? "tqBlank" : undefined} aria-label={`Answer to problem ${i + 1}`} inputMode="numeric" autoComplete="off"
+            <input className={submitted ? (ok ? "tqRight" : g === "" ? "tqBlank" : "tqWrong") : blankWarn?.includes(i) ? "tqBlank" : undefined} aria-label={t("Answer to problem {n}", { n: i + 1 })} inputMode="numeric" autoComplete="off"
               value={given[i]} readOnly={submitted} onChange={(e) => { const v = [...given]; v[i] = e.target.value.replace(/[^\d-]/g, ""); setGiven(v); }} />
-            {submitted && !ok && <div className="wsFix">{g === "" ? "blank · " : ""}{p.answer}</div>}
+            {submitted && !ok && <div className="wsFix">{g === "" ? t("blank · {answer}", { answer: p.answer }) : p.answer}</div>}
           </Stacked>;
         })}</div>
         {!submitted ? <>
           {blankWarn && <div className="warnBox" role="alert">
-            <p style={{ margin: 0 }}><strong>{blankWarn.length} {blankWarn.length === 1 ? "problem is" : "problems are"} blank:</strong> {blankWarn.map((i) => i + 1).join(", ")}. A worksheet is scored once — blanks count as wrong.</p>
-            <div className="row"><button type="button" onClick={() => { setBlankWarn(null); (sheetRef.current?.querySelectorAll("input")[blankWarn[0]] as HTMLInputElement | undefined)?.focus(); }}>Keep working</button>
-              <button type="button" className="primary" onClick={submit}>Submit anyway</button></div>
+            <p style={{ margin: 0 }}><strong>{blankWarn.length === 1 ? t("1 problem is blank:") : t("{n} problems are blank:", { n: blankWarn.length })}</strong> {blankWarn.map((i) => i + 1).join(", ")}. {t("A worksheet is scored once — blanks count as wrong.")}</p>
+            <div className="row"><button type="button" onClick={() => { setBlankWarn(null); (sheetRef.current?.querySelectorAll("input")[blankWarn[0]] as HTMLInputElement | undefined)?.focus(); }}>{t("Keep working")}</button>
+              <button type="button" className="primary" onClick={submit}>{t("Submit anyway")}</button></div>
           </div>}
-          {!blankWarn && <div className="row"><button className="primary" type="submit">Submit your work</button></div>}
+          {!blankWarn && <div className="row"><button className="primary" type="submit">{t("Submit your work")}</button></div>}
         </>
-          : <div role="status" ref={scoreRef}><p className="bigscore">You did {right} problems right out of {sheet.ps.length}{blanks.length ? ` (${blanks.length} left blank)` : ""}. Your score is {Math.round(right / sheet.ps.length * 100)} percent.</p>
-            <p className="muted">Wrong answers are marked in red and blanks in grey, with the right answer underneath. A worksheet is scored once — make a new one to try again.</p>
-            <div className="row"><button className="primary" onClick={() => make("online", fresh())}>New worksheet</button>
-              <button onClick={() => make("online", sheet.seed)}>Same worksheet again</button><Link className="btn" href="/">All tests</Link></div></div>}
+          : <div role="status" ref={scoreRef}><p className="bigscore">{blanks.length
+              ? t("You did {right} problems right out of {n} ({blank} left blank). Your score is {pct} percent.", { right, n: sheet.ps.length, blank: blanks.length, pct: Math.round(right / sheet.ps.length * 100) })
+              : t("You did {right} problems right out of {n}. Your score is {pct} percent.", { right, n: sheet.ps.length, pct: Math.round(right / sheet.ps.length * 100) })}</p>
+            <p className="muted">{t("Wrong answers are marked in red and blanks in grey, with the right answer underneath. A worksheet is scored once — make a new one to try again.")}</p>
+            <div className="row"><button className="primary" onClick={() => make("online", fresh())}>{t("New worksheet")}</button>
+              <button onClick={() => make("online", sheet.seed)}>{t("Same worksheet again")}</button><Link className="btn" href="/">{t("All tests")}</Link></div></div>}
       </form>
     </div>}
 
     {sheet?.mode === "print" && <>
       <div className="card noprint" ref={sheetRef}><div className="row" style={{ marginTop: 0 }}>
-        <button className="primary" onClick={() => window.print()}>Print</button>
-        <button onClick={() => setShowKey(!showKey)}>{showKey ? "Hide" : "Show"} answer key</button>
-        <label style={{ display: "flex", alignItems: "center", gap: ".4rem" }}><input type="checkbox" checked={withKey} onChange={(e) => setWithKey(e.target.checked)} style={{ width: "auto", margin: 0 }} /> Print the answer key on a separate page</label>
+        <button className="primary" onClick={() => window.print()}>{t("Print")}</button>
+        <button onClick={() => setShowKey(!showKey)}>{showKey ? t("Hide answer key") : t("Show answer key")}</button>
+        <label style={{ display: "flex", alignItems: "center", gap: ".4rem" }}><input type="checkbox" checked={withKey} onChange={(e) => setWithKey(e.target.checked)} style={{ width: "auto", margin: 0 }} /> {t("Print the answer key on a separate page")}</label>
       </div></div>
       <section className="card wsSheet">
-        <div className="wsHead"><span>Name: ____________________</span><span>Score: ________</span><span>Date: ____________</span></div>
-        <h2>{WS_OPS.find((o) => o.op === sheet.ps[0].op)?.name} worksheet <span className="muted small">#{sheet.seed}</span></h2>
+        <div className="wsHead"><span>{t("Name: ____________________")}</span><span>{t("Score: ________")}</span><span>{t("Date: ____________")}</span></div>
+        <h2>{sheetName(sheet.ps[0].op)} <span className="muted small">#{sheet.seed}</span></h2>
         <div className="wsGrid">{sheet.ps.map((p, i) => <Stacked key={i} p={p} i={i}><div className="wsBlank" /></Stacked>)}</div>
       </section>
       <section className={`card wsSheet wsKey${showKey ? "" : " wsHidden"}${withKey ? "" : " noprint"}`}>
-        <h2>Answer key — {WS_OPS.find((o) => o.op === sheet.ps[0].op)?.name} worksheet <span className="muted small">#{sheet.seed}</span></h2>
+        <h2>{t("Answer key — {title}", { title: sheetName(sheet.ps[0].op) })} <span className="muted small">#{sheet.seed}</span></h2>
         <div className="wsGrid">{sheet.ps.map((p, i) => <Stacked key={i} p={p} i={i}><div className="wsAns">{p.answer}</div></Stacked>)}</div>
       </section>
     </>}

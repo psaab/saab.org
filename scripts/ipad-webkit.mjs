@@ -26,10 +26,10 @@ for (const name of DEVS) for (const land of [false, true]) {
   for (const [pn, path, scratch] of PAGES) {
     errs.length = 0;
     await page.goto(base + path, { waitUntil: "networkidle" });
-    const start = page.locator("button", { hasText: /^Start/ }).first();
+    const start = page.locator("button", { hasText: /^(Start|Let’s go)/ }).first();
     if (path.startsWith("/test/") && !["/test/custom-set"].includes(path) && await start.count()) {
       await start.click(); await page.waitForTimeout(1500);
-      const skip = page.locator("button", { hasText: "Skip to the test" }); if (await skip.count()) { await skip.click(); await page.waitForTimeout(800); }
+      const skip = page.locator("button", { hasText: /Skip to the (test|quest)/ }); if (await skip.count()) { await skip.click(); await page.waitForTimeout(800); }
     }
     if (scratch) { await page.locator('button[aria-label="Scratchpad"]').click(); await page.waitForTimeout(600); }
     await page.waitForTimeout(800);
@@ -49,7 +49,7 @@ for (const name of DEVS) for (const land of [false, true]) {
   }
   // The scratchpad, in WebKit
   await page.goto(base + "/test/calculus", { waitUntil: "networkidle" });
-  await page.locator("button", { hasText: /^Start/ }).first().click(); await page.waitForTimeout(1200);
+  await page.locator("button", { hasText: /^(Start|Let’s go)/ }).first().click(); await page.waitForTimeout(1200);
   await page.locator('button[aria-label="Scratchpad"]').click(); await page.waitForTimeout(500);
   const c = page.locator(".scratchStage canvas"); const b = await c.boundingBox();
   const ink = () => page.evaluate(() => { const c = document.querySelector(".scratchStage canvas"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
