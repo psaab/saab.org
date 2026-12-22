@@ -12,7 +12,7 @@ import MathText from "@/components/MathText";
 import FunctionGraph from "@/components/FunctionGraph";
 import { useT } from "@/lib/lang";
 
-const Txt = ({ p, text }: { p: Problem; text: string }) => <MathText text={text} html={p.html} />;
+const Txt = ({ p, text }: { p: Problem; text: string }) => <MathText text={text} html={p.html} gloss={p.gloss} />;
 
 function Figure({ p }: { p: Problem }) {
   const { t } = useT();

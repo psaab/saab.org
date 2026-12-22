@@ -1,6 +1,6 @@
 // Imported banks: vocabulary lists and the California DMV test.
 import { mulberry32 } from "../rng";
-import { VOCAB_META, VOCAB_LANG, loadVocab, vocabTest, loadDmv, dmvTest } from "../banks";
+import { VOCAB_META, VOCAB_LANG, VOCAB_CODE, loadVocab, vocabTest, loadDmv, dmvTest } from "../banks";
 import type { TestDef } from "./types";
 
 // Block choices are computed from the list size at import time (see
@@ -18,7 +18,9 @@ export const BANK_TESTS: TestDef[] = [
     gen: async (seed, n, [b]) => {
       const rows = await loadVocab(id), r = mulberry32(seed);
       const pick = b === 0 ? rows : rows.slice((b - 1) * BLOCK, b * BLOCK);
-      return vocabTest(r, pick, b === 0 ? n : Math.min(n, pick.length), VOCAB_LANG[id], rows);
+      // (gloss: what another language shows in the reader's own words, lib/i18n.ts.)
+      const gloss = VOCAB_LANG[id] ? VOCAB_CODE[VOCAB_LANG[id]!] : "meaning";
+      return vocabTest(r, pick, b === 0 ? n : Math.min(n, pick.length), VOCAB_LANG[id], rows).map((p) => ({ ...p, gloss }));
     },
   })),
   { id: "dmv", title: "California Written Driving Test", counts: [10, 20, 30, 40], recall: true,

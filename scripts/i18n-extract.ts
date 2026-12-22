@@ -9,7 +9,7 @@ import { redrawPictures } from "../lib/bankpics.js";
 import { registerCanned } from "../lib/canned.js";
 import { setGrade3Loader } from "../lib/tests/grade3/lazy.js";
 import { BOOKS, bookOf, keysOf, termSet, type Book, type TermSet } from "../lib/i18n.js";
-import { DMV_SOURCE, VOCAB_META, VOCAB_FILE, lit, loadDmv } from "../lib/banks.js";
+import { DMV_SOURCE, VOCAB_META, VOCAB_FILE, VOCAB_LANG, lit, loadDmv } from "../lib/banks.js";
 import { rightAnswer } from "../lib/grade.js";
 import type { Problem } from "../lib/problem.js";
 import type { TestDef } from "../lib/tests/types.js";
@@ -149,8 +149,9 @@ const GRADE3_TERMS = termSet(Object.keys(TERMS.names), TERMS.things);
 /** The glossary lines a Grade 3 phrase book must hold: "@n:Nora", "@t:comic book". */
 export const glossaryKeys = (): string[] => [...Object.keys(TERMS.names).map((n) => `@n:${n}`), ...TERMS.things.map((t) => `@t:${t}`)];
 
-// Vocabulary tests teach words: the words, their meanings and the notes on them are the subject and
-// stay as they are. Only the sentences around them are translated (they are in EXTRA above).
+// Vocabulary tests teach words: the words and the notes on them are the subject and stay as they
+// are. The sentences around them are translated (they are in EXTRA above), and so are the meanings
+// of the English lists and the English words the language lists ask by (the "vocab" book, below).
 const SUBJECT = /^vocab-/;
 const FRAMES = ["What does “⟦1⟧” mean?", "What is the French for “⟦1⟧”?", "What is the Spanish for “⟦1⟧”?", "What is the German for “⟦1⟧”?",
   "“⟦1⟧” is what “⟦2⟧” means.", "“⟦1⟧” is the French for “⟦2⟧”.", "“⟦1⟧” is the Spanish for “⟦2⟧”.", "“⟦1⟧” is the German for “⟦2⟧”."];
@@ -193,6 +194,13 @@ export async function catalog(seeds: number, only?: BookName[], log: (s: string)
     // Shared by several books: "core" has it. (Not when only some books were asked for: then the
     // others were not listed, and the phrase books on disk say where the sentence is kept.)
     (seen.get(k)! > 1 && !only ? out.core : out[b]).set(k, f.sample === k ? "" : f.sample);
+  }
+  // The word lists: every meaning of the English lists ("@d:") and every English word the language
+  // lists ask by ("@c:"). The words being taught and the notes on them stay as they are.
+  if (want("vocab")) for (const [id, file] of Object.entries(VOCAB_FILE)) {
+    const pre = VOCAB_LANG[id] ? "@c:" : "@d:";
+    for (const [word, meaning] of JSON.parse(readFileSync(`data/vocab-${file}.json`, "utf8")) as string[][])
+      out.vocab.set(pre + lit(VOCAB_LANG[id] ? word : meaning), VOCAB_LANG[id] ? `asked for in ${VOCAB_LANG[id]}: ${meaning}` : `a meaning of “${word}”`);
   }
   if (want("grade3")) for (const k of glossaryKeys()) out.grade3.set(k, k[1] === "n" ? `a name (${TERMS.names[k.slice(3)]})` : "a thing");
   return out;

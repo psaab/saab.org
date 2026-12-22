@@ -29,6 +29,7 @@ export const lit = (s: string) => s.replace(/\$/g, "\\$");
 // Translation lists ask "French for X?"; definition lists ask "What does X mean?".
 const askFor = (lang?: string) => (w: string) => lang ? `What is the ${lang} for “${lit(w)}”?` : `What does “${lit(w)}” mean?`;
 export const VOCAB_LANG: Record<string, string | undefined> = { "vocab-french": "French", "vocab-spanish": "Spanish", "vocab-german": "German" };
+export const VOCAB_CODE: Record<string, string> = { French: "fr", Spanish: "es", German: "de" };
 
 // One vocabulary question per chosen row, no repeats within a test; 5
 // choices (a–e, as vocab.cgi) whose distractors come from the whole list

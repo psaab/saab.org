@@ -39,7 +39,7 @@ function useRegen() {
 
 function Shown({ p }: { p: Problem }) {
   const { t } = useT();
-  const T = ({ text }: { text: string }) => <MathText text={text} html={p.html} />;
+  const T = ({ text }: { text: string }) => <MathText text={text} html={p.html} gloss={p.gloss} />;
   return (
     <div className="logProblem">
       <div className="promptSmall" data-bigfrac=""><T text={p.prompt.trim()} /></div>

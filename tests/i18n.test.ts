@@ -171,6 +171,12 @@ for (const book of BOOK_NAMES) test(`i18n: the "${book}" phrase books hold every
         assert.ok(word.trim() && /^[mf]$/.test(gender) && forms.every((f) => /^(?:the|a|of|to)=\S/.test(f)), `${lang}: the glossary line of ${k}`);
         continue;
       }
+      if (/^@[dc]:/.test(k)) { // a word list: a meaning, or a word asked by
+        assert.ok(!/[\n|⟦]/.test(v), `${lang}: the line of ${k}`);
+        assert.ok(k[1] === "c" || v !== k.slice(3) || k.split(" ").length < 3, `${lang}: left in English: ${k}`);
+        if (lang === "ar") assert.ok(/[\u0600-\u06FF]/.test(v) && !/[٠-٩]/.test(v), `${lang}: Arabic, with Western digits: ${k}`);
+        continue;
+      }
       assert.ok(v !== k || new Set(k.replace(/<[^>]+>|⟦\w+⟧|\\[a-zA-Z]+/g, "").match(/[A-Za-z]{4,}/g) ?? []).size < 4, `${lang}: left in English: ${k}`);
       const have = named(v), want = named(k);
       assert.ok(have.every((n) => want.includes(n)) && want.every((n) => n[0] === "t" || have.includes(n)), `${lang}: the named slots of ${k}`);
@@ -181,4 +187,30 @@ for (const book of BOOK_NAMES) test(`i18n: the "${book}" phrase books hold every
       assert.ok(!/[٠-٩]/.test(v), `${lang}: Western digits only in ${k}`);
     }
   }
+});
+
+test("i18n: a word list shows its meanings, and the word asked by, in the reader's language", () => {
+  const d: Dict = { "@lang": "fr", "@d:former occupant of a post": "ancien titulaire d’un poste", "@d:polluted": "pollué", "@c:sensitive": "sensible", "@c:simple": "simple (fr)",
+    "@d:tube in which glass, etc. makes patterns": "tube à motifs",
+    "What does “⟦1⟧” mean?": "Que signifie « ⟦1⟧ » ?", "“⟦1⟧” is what “⟦2⟧” means.": "« ⟦1⟧ » est le sens de « ⟦2⟧ ».",
+    "What is the German for “⟦1⟧”?": "Comment dit-on « ⟦1⟧ » en allemand ?", "What is the French for “⟦1⟧”?": "Comment dit-on « ⟦1⟧ » en français ?",
+    "“⟦1⟧” is the German for “⟦2⟧”.": "« ⟦1⟧ » est le mot allemand pour « ⟦2⟧ »." };
+  const missed: string[] = [], tr = (s: string, g?: string) => translate(s, d, false, (k) => missed.push(k), g);
+  // An English list: the meanings, never the word (even one that is also some word's meaning).
+  assert.equal(tr("former occupant of a post", "meaning"), "ancien titulaire d’un poste");
+  assert.equal(tr("What does “polluted” mean?", "meaning"), "Que signifie « polluted » ?");
+  assert.equal(tr("“polluted” is what “contaminated” means.", "meaning"), "« pollué » est le sens de « contaminated ».");
+  assert.equal(tr("“predecessor” — former occupant of a post. From Latin prae-. Example: She praised her predecessor.", "meaning"),
+    "“predecessor” — ancien titulaire d’un poste. From Latin prae-. Example: She praised her predecessor.");
+  assert.equal(tr("“kaleidoscope” — tube in which glass, etc. makes patterns. A note.", "meaning"), "“kaleidoscope” — tube à motifs. A note.");
+  // A language list: the English word asked by, never the answers (a French "simple" is not the meaning "simple").
+  assert.equal(tr("What is the German for “sensitive”?", "de"), "Comment dit-on « sensible » en allemand ?");
+  assert.equal(tr("“empfindlich” is the German for “sensitive”.", "de"), "« empfindlich » est le mot allemand pour « sensible ».");
+  assert.equal(tr("polluted", "de"), "polluted");
+  assert.equal(tr("“sensitive” — empfindlich. Think of English “sensitive”.", "de"), "“sensible” — empfindlich. Think of English “sensitive”.");
+  // The language being learned is the reader's own: the word asked by would be the answer.
+  assert.equal(tr("What is the French for “sensitive”?", "fr"), "Comment dit-on « sensitive » en français ?");
+  // No list: nothing is looked up as a meaning.
+  assert.equal(translate("polluted", d), "polluted");
+  assert.deepEqual(missed.filter((k) => !/^polluted$/.test(k)), []);
 });

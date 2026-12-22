@@ -42,6 +42,9 @@ export interface Problem {
   estimate?: boolean;
   // Why each wrong choice is wrong (index = choice): shown after that choice is picked.
   whyWrong?: (string | undefined)[];
+  /** A word list: "meaning" (its meanings are shown in the reader's language) or the code of the
+   *  language asked for (the English word asked by is). lib/i18n.ts: translate. */
+  gloss?: string;
   lookup?: string;         // an English word the feedback can look up in the site's dictionary (Webster 1913)
   // Learning record (lib/learning.ts). `skill` names what the problem
   // practices (a suite kind or a Grade 3 lesson; absent = the whole test).

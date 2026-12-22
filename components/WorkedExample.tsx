@@ -14,7 +14,7 @@ import { useT } from "@/lib/lang";
 import { westernDigits } from "@/lib/i18n";
 import FunctionGraph from "@/components/FunctionGraph";
 
-const Txt = ({ p, text }: { p: Problem; text: string }) => <MathText text={text} html={p.html} />;
+const Txt = ({ p, text }: { p: Problem; text: string }) => <MathText text={text} html={p.html} gloss={p.gloss} />;
 
 export default function WorkedExample({ title, problems, onDone, quest }: { title: string; problems: Problem[]; onDone: () => void; quest?: Quest }) {
   const { t, tx } = useT();

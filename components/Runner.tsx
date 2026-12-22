@@ -104,7 +104,7 @@ function estimateNote(est: string, answer: number, t: T["t"]): string {
 } // an endless run with fewer answers is labelled partial
 
 export function Content({ p, text }: { p: Problem; text: string }) {
-  return <MathText text={text} html={p.html} />;
+  return <MathText text={text} html={p.html} gloss={p.gloss} />;
 }
 
 /** track: record results in the learning store (review queue, skill levels) as this kind of run.

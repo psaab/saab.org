@@ -187,7 +187,7 @@ export default function ProblemCard({ p, tag, tagTone, quiz, aloud, comesBack, n
         </button>}
       </div>
       <div className={shake ? "plShake" : undefined} onAnimationEnd={() => setShake(false)}>
-        <div className="plPrompt" data-bigfrac=""><MathText text={p.prompt.trim()} html={p.html} /></div>
+        <div className="plPrompt" data-bigfrac=""><MathText text={p.prompt.trim()} html={p.html} gloss={p.gloss} /></div>
         {p.image && <div className="plFigure"><img src={p.image} alt={t("Picture for this question")} onLoad={(e) => { const im = e.currentTarget; if (im.naturalWidth && im.naturalWidth < 200) im.style.width = `min(100%, ${im.naturalWidth * 2}px)`; }} /></div>}
         {p.graph && <div className="plFigure"><FunctionGraph spec={p.graph} /></div>}
       </div>
@@ -205,7 +205,7 @@ export default function ProblemCard({ p, tag, tagTone, quiz, aloud, comesBack, n
                   disabled={!!done || wrongPicks.includes(i)} aria-pressed={multi ? on : undefined}
                   onClick={() => (multi ? toggle(i) : submit({ picked: i }))}>
                   <span className="plLetter" aria-hidden="true">{multi && on ? "✓" : String.fromCharCode(65 + i)}</span>
-                  <span className="plChoiceBody"><MathText text={c} html={p.html} /></span>
+                  <span className="plChoiceBody"><MathText text={c} html={p.html} gloss={p.gloss} /></span>
                 </button>
               );
             })}
@@ -245,23 +245,23 @@ export default function ProblemCard({ p, tag, tagTone, quiz, aloud, comesBack, n
       {nudge && !done && (
         <div className="plFb hint" role="status">
           <p className="plFbT">{t("Not quite. Try again.")}</p>
-          {nudge.why && <p><MathText text={nudge.why} html={p.html} /></p>}
-          {hint ? <p><MathText text={hint} html={p.html} /></p> : !nudge.why && <p>{t("Read the question once more, slowly.")}</p>}
+          {nudge.why && <p><MathText text={nudge.why} html={p.html} gloss={p.gloss} /></p>}
+          {hint ? <p><MathText text={hint} html={p.html} gloss={p.gloss} /></p> : !nudge.why && <p>{t("Read the question once more, slowly.")}</p>}
         </div>
       )}
       {done && !quiz && (done.ok ? (
         <div className="plFb good" role="status">
           <p className="plFbT">{done.score >= 1 ? t("Right!") : t("Right, on the second try.")}</p>
           {!repeatsAnswer(p.solution, answer) && (done.score >= 1
-            ? <details><summary>{t("How to think about it")}</summary><div className="plSolution"><MathText text={p.solution} html={p.html} /></div></details>
-            : <div className="plSolution"><MathText text={p.solution} html={p.html} /></div>)}
+            ? <details><summary>{t("How to think about it")}</summary><div className="plSolution"><MathText text={p.solution} html={p.html} gloss={p.gloss} /></div></details>
+            : <div className="plSolution"><MathText text={p.solution} html={p.html} gloss={p.gloss} /></div>)}
           <div className="plNext"><button type="button" className="plBtn primary" ref={nextBtn} onClick={onNext}>{nextLabel}</button></div>
         </div>
       ) : (
         <div className="plFb learn" role="status">
-          <p className="plFbT">{pictureAnswer || (mc && answer.length > 60) ? t("The right answer is marked in green.") : tx("The answer is {answer}.", { answer: <MathText text={answer} html={p.html} /> })}</p>
+          <p className="plFbT">{pictureAnswer || (mc && answer.length > 60) ? t("The right answer is marked in green.") : tx("The answer is {answer}.", { answer: <MathText text={answer} html={p.html} gloss={p.gloss} /> })}</p>
           <AnswerPicture p={p} given={done.given} />
-          {!repeatsAnswer(p.solution, answer) && <div className="plSolution"><MathText text={p.solution} html={p.html} /></div>}
+          {!repeatsAnswer(p.solution, answer) && <div className="plSolution"><MathText text={p.solution} html={p.html} gloss={p.gloss} /></div>}
           {comesBack && <p className="plSmall plMuted">{t("One like this comes back in a few questions, with new numbers.")}</p>}
           <div className="plNext"><button type="button" className="plBtn primary" ref={nextBtn} onClick={onNext}>{t("Got it →")}</button></div>
         </div>

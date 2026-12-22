@@ -10,7 +10,7 @@ const [base, out] = process.argv.slice(2);
 if (!base || !out) { console.error("usage: LOCALE=fr node scripts/i18n-check.mjs <base url> <screenshot dir>"); process.exit(2); }
 const lang = process.env.LOCALE ?? "fr", phone = !!process.env.PHONE, perTest = +(process.env.PROBLEMS ?? 4);
 const PAGES = ["/", "/?level=grade3", "/?level=middle", "/?level=college", "/?level=other", "/play", "/review", "/progress", "/progress/log", "/progress/report", "/tools", "/worksheet", "/about"];
-const TESTS = ["fraction", "percent", "lineq", "factor", "probability", "coordinate-plot", "moe-termumformen", "moe-defabl", "hsm", "mathcounts", "mathcounts-bank", "calculus", "actuarial", "dmv", "vocab-sat", "vocab-french",
+const TESTS = ["fraction", "percent", "lineq", "factor", "probability", "coordinate-plot", "moe-termumformen", "moe-defabl", "hsm", "mathcounts", "mathcounts-bank", "calculus", "actuarial", "dmv", "vocab-sat", "vocab-toefl", "vocab-french", "vocab-german",
   "grade3-2020a-1", "grade3-ch7", "grade3-money", "grade3-ch10", "grade3-ch11", "grade3-ch12", "grade3-customary", "word-problems", "elementary"];
 const only = process.env.ONLY?.split(",");
 const paths = [...PAGES, ...TESTS.map((t) => `/test/${t}`)].filter((p) => !only || only.includes(p));
@@ -80,8 +80,7 @@ for (const path of paths) {
   else {
     if (s.lang !== lang || s.dir !== (lang === "ar" ? "rtl" : "ltr")) probs.push(`lang=${s.lang} dir=${s.dir}`);
     if (s.wide) probs.push(`wider than the window: ${s.over.join(" | ")}`);
-    // A vocabulary list's words and meanings are its subject: they stay as they are (docs/I18N.md).
-    const miss = /^\/test\/vocab-/.test(path) ? [] : s.miss;
+    const miss = s.miss;
     for (const m of miss) { if (!missed.has(m)) missed.set(m, path); }
     if (miss.length) probs.push(`${miss.length} sentences with no line`);
   }

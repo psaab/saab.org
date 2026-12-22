@@ -36,9 +36,10 @@ export const testOfPath = (path: string): string | null => { const p = pathOf(pa
 // The phrase books of a language (data/i18n/<lang>/<book>.json). "core" is loaded on every page:
 // the interface, the catalog and the Elementary tests. The others hold the problems of one part
 // of the site and are loaded when a test of that part is used.
-export const BOOKS = ["grade3", "drills", "hsm", "mathcounts", "calculus", "actuarial", "other"] as const;
+export const BOOKS = ["grade3", "drills", "hsm", "mathcounts", "calculus", "actuarial", "other", "vocab"] as const;
 export type Book = (typeof BOOKS)[number];
-const OWN_BOOK: Record<string, Book> = { hsm: "hsm", mathcounts: "mathcounts", "mathcounts-bank": "mathcounts", calculus: "calculus", actuarial: "actuarial" };
+const OWN_BOOK: Record<string, Book> = { hsm: "hsm", mathcounts: "mathcounts", "mathcounts-bank": "mathcounts", calculus: "calculus", actuarial: "actuarial",
+  "vocab-sat": "vocab", "vocab-toefl": "vocab", "vocab-french": "vocab", "vocab-spanish": "vocab", "vocab-german": "vocab" };
 const LEVEL_BOOK: Record<string, Book | null> = { grade3: "grade3", elementary: null, middle: "drills", college: "drills", other: "other" };
 /** The phrase book with a test's problems; null when they are in "core" (the Elementary tests). */
 export const bookOf = (testId: string): Book | null => OWN_BOOK[testId] ?? LEVEL_BOOK[levelOf.get(testId) ?? ""] ?? null;
@@ -373,17 +374,52 @@ function fillNamed(tr: string, named: Named[], dict: Dict): string {
   return s.split(MARK).join("");
 }
 
+// A word list (Problem.gloss). "meaning": an English word is asked and its meanings are the
+// choices, so the meanings are shown in the reader's language ("@d:former occupant of a post") and
+// the word is not. A language code ("de"): the word of that language is asked for, so the English
+// word it is asked by is shown in the reader's language ("@c:sensitive"), unless that is the
+// language being learned (it would be the answer). Which quoted part of a sentence is which:
+const GLOSSED: [RegExp, number][] = [[/^“⟦1⟧” is what “⟦2⟧” means\.$/, 1], [/^What is the \w+ for “⟦1⟧”\?$/, 1], [/^“⟦1⟧” is the \w+ for “⟦2⟧”\.$/, 2]];
+function glossOf(dict: Dict, gloss: string | undefined): ((s: string) => string | undefined) | null {
+  if (!gloss) return null;
+  const pre = gloss === "meaning" ? "@d:" : gloss === langOf(dict) ? "" : "@c:";
+  return pre ? (s) => dict[pre + s] : null;
+}
+// The first line of a word's solution: “word” — meaning. (Then the note on it, which stays as written.)
+const HEAD = /^(\s*“)([^“”]+)(” — )([^]*)$/;
+function glossHead(src: string, gloss: string, look: (s: string) => string | undefined): string | null {
+  const m = HEAD.exec(src);
+  if (!m) return null;
+  if (gloss !== "meaning") { const w = look(m[2]); return w === undefined ? null : m[1] + w + m[3] + m[4]; }
+  // The meaning ends at a full stop (it may hold one itself: "etc. produce …"): the shortest that has a line.
+  for (let i = m[4].indexOf("."); i >= 0; i = m[4].indexOf(".", i + 1)) {
+    const d = look(m[4].slice(0, i));
+    if (d !== undefined) return m[1] + m[2] + m[3] + d + m[4].slice(i);
+  }
+  return null;
+}
+
 /** The text in the phrase book's language. What it has no line for stays as it was. */
-export function translate(text: string, dict: Dict | null | undefined, html = false, miss?: (key: string) => void): string {
+export function translate(text: string, dict: Dict | null | undefined, html = false, miss?: (key: string) => void, gloss?: string): string {
   if (!dict || !text) return text;
   // (The source of an untranslated unit is rebuilt from the same tokens, so it is unchanged.)
   let out = "";
   let run: Tok[] = [];
-  const rtl = rtlDict(dict);
+  const rtl = rtlDict(dict), look = glossOf(dict, gloss);
   const flush = () => {
     if (!run.length) return;
     const all = run, plain = unitOf(all, html), T = termsOf(dict);
     run = [];
+    if (gloss) {
+      const src = all.map((t) => t.src).join(""), bare = /^(\s*)([^]*?)(\s*)$/.exec(src)!;
+      // A choice of a word list is a meaning (or, in a language list, the answer: left alone).
+      const d = look && gloss === "meaning" && bare[2] ? look(bare[2]) : undefined;
+      if (d !== undefined) { out += bare[1] + d + bare[3]; return; }
+      const head = look && glossHead(src, gloss, look);
+      if (head) { out += head; return; }
+      const known = typeof plain !== "string" && dict[plain.key] !== undefined;
+      if (!known && (HEAD.test(src) || (gloss !== "meaning" && !src.includes("“")))) { out += src; return; } // a note, an answer: as written
+    }
     if (typeof plain === "string") { out += inner(plain, dict); return; }
     // No line for it as it is: is there one for it with its quoted words left open? Or (Grade 3)
     // for each of its sentences, with the words drawn from a list left open?
@@ -404,7 +440,8 @@ export function translate(text: string, dict: Dict | null | undefined, html = fa
       const known = (u.named ?? []).every((n) => entryOf(n, dict));
       const found = known ? dict[u.key] ?? inWords(u, dict) : undefined, tr = found !== undefined && rtl ? keepSums(found) : found;
       if (tr === undefined) { miss?.(u.key); out += inner(src, dict); continue; }
-      const slots = u.slots.map((x, i) => (rtl && u.wide?.includes(i + 1) ? `${LRI}${inner(x, dict)}${PDI}` : inner(x, dict)));
+      const at = look ? GLOSSED.find(([re]) => re.test(u.key))?.[1] : undefined;
+      const slots = u.slots.map((x, i) => (at === i + 1 && look!(x) !== undefined ? look!(x)! : rtl && u.wide?.includes(i + 1) ? `${LRI}${inner(x, dict)}${PDI}` : inner(x, dict)));
       out += u.lead + fill(u.named ? fillNamed(tr, u.named, dict) : tr, slots) + u.tail;
     }
   };

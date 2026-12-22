@@ -253,7 +253,9 @@ used), where a key is the English sentence with every number and formula as a sl
   new name or thing in a word list goes in `data/i18n/terms.json` and gets a glossary line per
   language, not a line per sentence. Build a sentence so the drawn word is a noun on its own
   ("3 kites", "a kite"), not half of a compound.
-- The vocabulary lists' words and meanings are the subject and stay as they are.
+- A vocabulary list's words and the notes on them stay as they are; the meanings (SAT, TOEFL)
+  and the English word a language list asks by are in the `vocab` book (`@d:`, `@c:`), found
+  through `Problem.gloss`. A new or corrected row in `data/vocab-*.json` needs its line there.
 - Arabic is right to left with the digits 0–9; formulas and sums stay left to right
   (`keepSums`). Check changes with `LOCALE=ar node scripts/i18n-check.mjs …` (every page) and
   `LOCALE=ar node scripts/kid-check.mjs …` (the quests).
