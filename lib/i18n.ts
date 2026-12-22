@@ -36,10 +36,11 @@ export const testOfPath = (path: string): string | null => { const p = pathOf(pa
 // The phrase books of a language (data/i18n/<lang>/<book>.json). "core" is loaded on every page:
 // the interface, the catalog and the Elementary tests. The others hold the problems of one part
 // of the site and are loaded when a test of that part is used.
-export const BOOKS = ["grade3", "drills", "hsm", "mathcounts", "calculus", "actuarial", "other", "vocab"] as const;
+export const BOOKS = ["grade3", "drills", "hsm", "mathcounts", "calculus", "actuarial", "other",
+  "vocab-sat", "vocab-toefl", "vocab-french", "vocab-spanish", "vocab-german"] as const; // (a word list has a book of its own)
 export type Book = (typeof BOOKS)[number];
 const OWN_BOOK: Record<string, Book> = { hsm: "hsm", mathcounts: "mathcounts", "mathcounts-bank": "mathcounts", calculus: "calculus", actuarial: "actuarial",
-  "vocab-sat": "vocab", "vocab-toefl": "vocab", "vocab-french": "vocab", "vocab-spanish": "vocab", "vocab-german": "vocab" };
+  "vocab-sat": "vocab-sat", "vocab-toefl": "vocab-toefl", "vocab-french": "vocab-french", "vocab-spanish": "vocab-spanish", "vocab-german": "vocab-german" };
 const LEVEL_BOOK: Record<string, Book | null> = { grade3: "grade3", elementary: null, middle: "drills", college: "drills", other: "other" };
 /** The phrase book with a test's problems; null when they are in "core" (the Elementary tests). */
 export const bookOf = (testId: string): Book | null => OWN_BOOK[testId] ?? LEVEL_BOOK[levelOf.get(testId) ?? ""] ?? null;
@@ -385,18 +386,20 @@ function glossOf(dict: Dict, gloss: string | undefined): ((s: string) => string 
   const pre = gloss === "meaning" ? "@d:" : gloss === langOf(dict) ? "" : "@c:";
   return pre ? (s) => dict[pre + s] : null;
 }
-// The first line of a word's solution: “word” — meaning. (Then the note on it, which stays as written.)
+// A word's solution: “word” — meaning. Then the note on it, which has a line of its own by the
+// word and its meaning ("@w:m:predecessor\tformer occupant of a post"; "@w:de:sensitive\tempfindlich").
 const HEAD = /^(\s*“)([^“”]+)(” — )([^]*)$/;
-function glossHead(src: string, gloss: string, look: (s: string) => string | undefined): string | null {
+function glossHead(src: string, gloss: string, dict: Dict, look: ((s: string) => string | undefined) | null): string | null {
   const m = HEAD.exec(src);
   if (!m) return null;
-  if (gloss !== "meaning") { const w = look(m[2]); return w === undefined ? null : m[1] + w + m[3] + m[4]; }
+  const meaning = gloss === "meaning", note = `@w:${meaning ? "m" : gloss}:${m[2]}\t`;
+  const word = meaning ? m[2] : look?.(m[2]) ?? m[2];
   // The meaning ends at a full stop (it may hold one itself: "etc. produce …"): the shortest that has a line.
   for (let i = m[4].indexOf("."); i >= 0; i = m[4].indexOf(".", i + 1)) {
-    const d = look(m[4].slice(0, i));
-    if (d !== undefined) return m[1] + m[2] + m[3] + d + m[4].slice(i);
+    const was = m[4].slice(0, i), d = meaning ? look?.(was) : undefined, w = dict[note + was];
+    if (d !== undefined || w !== undefined) return m[1] + word + m[3] + (d ?? was) + "." + (w !== undefined ? ` ${w}` : m[4].slice(i + 1));
   }
-  return null;
+  return word === m[2] ? null : m[1] + word + m[3] + m[4];
 }
 
 /** The text in the phrase book's language. What it has no line for stays as it was. */
@@ -415,7 +418,7 @@ export function translate(text: string, dict: Dict | null | undefined, html = fa
       // A choice of a word list is a meaning (or, in a language list, the answer: left alone).
       const d = look && gloss === "meaning" && bare[2] ? look(bare[2]) : undefined;
       if (d !== undefined) { out += bare[1] + d + bare[3]; return; }
-      const head = look && glossHead(src, gloss, look);
+      const head = glossHead(src, gloss, dict, look);
       if (head) { out += head; return; }
       const known = typeof plain !== "string" && dict[plain.key] !== undefined;
       if (!known && (HEAD.test(src) || (gloss !== "meaning" && !src.includes("“")))) { out += src; return; } // a note, an answer: as written

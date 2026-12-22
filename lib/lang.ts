@@ -19,17 +19,20 @@ const BOOK: Record<Exclude<Lang, "en">, Record<Book, Load>> = {
   fr: {
     grade3: () => import("../data/i18n/fr/grade3.json"), drills: () => import("../data/i18n/fr/drills.json"), hsm: () => import("../data/i18n/fr/hsm.json"),
     mathcounts: () => import("../data/i18n/fr/mathcounts.json"), calculus: () => import("../data/i18n/fr/calculus.json"),
-    actuarial: () => import("../data/i18n/fr/actuarial.json"), other: () => import("../data/i18n/fr/other.json"), vocab: () => import("../data/i18n/fr/vocab.json"),
+    actuarial: () => import("../data/i18n/fr/actuarial.json"), other: () => import("../data/i18n/fr/other.json"),
+    "vocab-sat": () => import("../data/i18n/fr/vocab-sat.json"), "vocab-toefl": () => import("../data/i18n/fr/vocab-toefl.json"), "vocab-french": () => import("../data/i18n/fr/vocab-french.json"), "vocab-spanish": () => import("../data/i18n/fr/vocab-spanish.json"), "vocab-german": () => import("../data/i18n/fr/vocab-german.json"),
   },
   es: {
     grade3: () => import("../data/i18n/es/grade3.json"), drills: () => import("../data/i18n/es/drills.json"), hsm: () => import("../data/i18n/es/hsm.json"),
     mathcounts: () => import("../data/i18n/es/mathcounts.json"), calculus: () => import("../data/i18n/es/calculus.json"),
-    actuarial: () => import("../data/i18n/es/actuarial.json"), other: () => import("../data/i18n/es/other.json"), vocab: () => import("../data/i18n/es/vocab.json"),
+    actuarial: () => import("../data/i18n/es/actuarial.json"), other: () => import("../data/i18n/es/other.json"),
+    "vocab-sat": () => import("../data/i18n/es/vocab-sat.json"), "vocab-toefl": () => import("../data/i18n/es/vocab-toefl.json"), "vocab-french": () => import("../data/i18n/es/vocab-french.json"), "vocab-spanish": () => import("../data/i18n/es/vocab-spanish.json"), "vocab-german": () => import("../data/i18n/es/vocab-german.json"),
   },
   ar: {
     grade3: () => import("../data/i18n/ar/grade3.json"), drills: () => import("../data/i18n/ar/drills.json"), hsm: () => import("../data/i18n/ar/hsm.json"),
     mathcounts: () => import("../data/i18n/ar/mathcounts.json"), calculus: () => import("../data/i18n/ar/calculus.json"),
-    actuarial: () => import("../data/i18n/ar/actuarial.json"), other: () => import("../data/i18n/ar/other.json"), vocab: () => import("../data/i18n/ar/vocab.json"),
+    actuarial: () => import("../data/i18n/ar/actuarial.json"), other: () => import("../data/i18n/ar/other.json"),
+    "vocab-sat": () => import("../data/i18n/ar/vocab-sat.json"), "vocab-toefl": () => import("../data/i18n/ar/vocab-toefl.json"), "vocab-french": () => import("../data/i18n/ar/vocab-french.json"), "vocab-spanish": () => import("../data/i18n/ar/vocab-spanish.json"), "vocab-german": () => import("../data/i18n/ar/vocab-german.json"),
   },
 };
 

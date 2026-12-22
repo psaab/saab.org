@@ -171,6 +171,11 @@ for (const book of BOOK_NAMES) test(`i18n: the "${book}" phrase books hold every
         assert.ok(word.trim() && /^[mf]$/.test(gender) && forms.every((f) => /^(?:the|a|of|to)=\S/.test(f)), `${lang}: the glossary line of ${k}`);
         continue;
       }
+      if (/^@w:/.test(k)) { // a word list's note: the explanation, then the example kept as written
+        assert.ok(!/[$\\<>{}|\n]/.test(v), `${lang}: the characters of ${k}`);
+        if (lang === "ar") assert.ok(/[\u0600-\u06FF]/.test(v) && !/[٠-٩]/.test(v), `${lang}: Arabic, with Western digits: ${k}`);
+        continue;
+      }
       if (/^@[dc]:/.test(k)) { // a word list: a meaning, or a word asked by
         assert.ok(!/[\n|⟦]/.test(v), `${lang}: the line of ${k}`);
         assert.ok(k[1] === "c" || v !== k.slice(3) || k.split(" ").length < 3, `${lang}: left in English: ${k}`);
@@ -210,6 +215,15 @@ test("i18n: a word list shows its meanings, and the word asked by, in the reader
   assert.equal(tr("“sensitive” — empfindlich. Think of English “sensitive”.", "de"), "“sensible” — empfindlich. Think of English “sensitive”.");
   // The language being learned is the reader's own: the word asked by would be the answer.
   assert.equal(tr("What is the French for “sensitive”?", "fr"), "Comment dit-on « sensitive » en français ?");
+  // The note on a word has a line of its own, found by the word and its meaning.
+  const n: Dict = { ...d, "@w:m:predecessor\tformer occupant of a post": "Du latin prae-. Exemple : She praised her predecessor. — Elle a salué son prédécesseur.",
+    "@w:de:sensitive\tempfindlich": "Pensez à “sensitive”. Exemple : Er ist empfindlich. — Il est sensible.", "@w:fr:sensitive\tsusceptible": "Même forme au féminin." };
+  assert.equal(translate("“predecessor” — former occupant of a post. From Latin prae-. Example: She praised her predecessor.", n, false, undefined, "meaning"),
+    "“predecessor” — ancien titulaire d’un poste. Du latin prae-. Exemple : She praised her predecessor. — Elle a salué son prédécesseur.");
+  assert.equal(translate("“sensitive” — empfindlich. Think of “sensitive”. Example: Er ist empfindlich. — He is sensitive.", n, false, undefined, "de"),
+    "“sensible” — empfindlich. Pensez à “sensitive”. Exemple : Er ist empfindlich. — Il est sensible.");
+  // (The reader's own language: the word asked by stays, the note is still theirs.)
+  assert.equal(translate("“sensitive” — susceptible. Same form in the feminine.", n, false, undefined, "fr"), "“sensitive” — susceptible. Même forme au féminin.");
   // No list: nothing is looked up as a meaning.
   assert.equal(translate("polluted", d), "polluted");
   assert.deepEqual(missed.filter((k) => !/^polluted$/.test(k)), []);
