@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert";
 import { pathToFileURL } from "node:url";
-import { PICTURE_CSP, PICTURE_DIRS, SECURITY_HEADERS, darkCookie, exportedFiles, pageCsp, preparePage } from "../lib/security.js";
+import { PICTURE_CSP, PICTURE_DIRS, SECURITY_HEADERS, darkCookie, attr, exportedFiles, pageCsp, preparePage, unescapeHtml } from "../lib/security.js";
 
 test("next.config.mjs sends the same headers as lib/security.ts", async () => {
   const cfg = (await import(pathToFileURL("next.config.mjs").href)).default;
@@ -40,6 +40,23 @@ test("Convex: every script in an exported page gets the nonce; the theme follows
   assert.ok(preparePage(html, "N1", false, "xx").includes('<html lang="en" data-theme="light">'));
   assert.ok(darkCookie("a=1; saab-theme=dark") && darkCookie("saab-theme=dark; b=2"));
   assert.ok(!darkCookie("saab-theme=light") && !darkCookie("xsaab-theme=dark") && !darkCookie(null));
+});
+
+test("Convex: the title and description are served in the cookie's language", () => {
+  const html = '<!DOCTYPE html><html data-title-fr="Fractions &amp; Cie — saab.org" data-desc-fr="Les &quot;fractions&quot;." data-title-ar="كسور — saab.org" data-desc-ar="الكسور." lang="en" data-theme="light">'
+    + '<head><title>Fractions &amp; Co — saab.org</title><meta name="description" content="About fractions."/></head><body></body></html>';
+  const en = preparePage(html, "N", false);
+  assert.ok(en.includes('<html lang="en" data-theme="light">') && en.includes("<title>Fractions &amp; Co — saab.org</title>") && en.includes('content="About fractions."'));
+  const fr = preparePage(html, "N", false, "fr");
+  assert.ok(fr.includes('<html lang="fr" dir="ltr" data-theme="light" data-title-en="Fractions &amp; Co — saab.org">'));
+  assert.ok(fr.includes("<title>Fractions &amp; Cie — saab.org</title>") && fr.includes('<meta name="description" content="Les &quot;fractions&quot;."/>'));
+  const ar = preparePage(html, "N", true, "ar");
+  assert.ok(ar.includes("<title>كسور — saab.org</title>") && ar.includes('content="الكسور."') && !ar.includes("data-title-fr") && !ar.includes("data-desc-"));
+  // (No Spanish on this page: it stays English, with nothing left over.)
+  const es = preparePage(html, "N", false, "es");
+  assert.ok(es.includes('<html lang="es" dir="ltr" data-theme="light">') && es.includes("<title>Fractions &amp; Co — saab.org</title>"));
+  assert.strictEqual(attr('a & "b" <c>'), "a &amp; &quot;b&quot; &lt;c&gt;");
+  assert.strictEqual(unescapeHtml("a &amp; &quot;b&quot; &#x27;c&#x27; &lt;d&gt;"), "a & \"b\" 'c' <d>");
 });
 
 test("Convex: URL paths map to exported files", () => {

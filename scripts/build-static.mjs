@@ -16,6 +16,9 @@ try {
 } finally {
   renameSync(aside, mw);
 }
+// Each page's title and description in the other languages, for the server to pick from.
+execFileSync("npx", ["tsc", "-p", "tsconfig.test.json"], { stdio: "inherit" });
+execFileSync("node", [".test-build/scripts/i18n-head.js", "out"], { stdio: "inherit" });
 mkdirSync("out-banks");
 renameSync("out/banks", "out-banks/banks");
 // The uploader wants an entry page; convex/http.ts never serves it (/ comes from out/).

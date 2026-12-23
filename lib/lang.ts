@@ -52,6 +52,10 @@ declare global { interface Window { __i18nMiss?: Set<string> } }
 const SITE = " — saab.org";
 let titleEn = "", titleShown = "", titleWatch: MutationObserver | null = null;
 function showTitle() {
+  // A page served in another language arrives with its title translated and the English one kept
+  // on <html> (lib/security.ts: preparePage).
+  const served = titleShown === "" ? document.documentElement.getAttribute("data-title-en") : null;
+  if (served) { titleEn = served; titleShown = document.title; }
   if (document.title !== titleShown) titleEn = document.title; // (the page set it: a new route)
   const d = state.dict, own = titleEn.endsWith(SITE) ? titleEn.slice(0, -SITE.length) : null;
   titleShown = !d ? titleEn : own !== null ? phrase(own, d, undefined, miss) + SITE : phrase(titleEn, d, undefined, miss);
@@ -66,8 +70,11 @@ const descEn = new WeakMap<Element, { en: string; shown: string }>();
 const held = (m: Element) => Object.keys(m).some((k) => k.startsWith("__reactMarker$"));
 function showDesc(): boolean {
   let done = false;
-  for (const m of document.head.querySelectorAll<HTMLMetaElement>('meta[name="description"]')) {
-    if (!held(m)) continue;
+  const tags = [...document.head.querySelectorAll<HTMLMetaElement>('meta[name="description"]')];
+  for (const m of tags) {
+    // (A tag served already translated is one React could not match: once React has put in its
+    // own, the served one goes.)
+    if (!held(m)) { if (tags.some(held)) m.remove(); continue; }
     let was = descEn.get(m);
     if (!was || m.content !== was.shown) descEn.set(m, was = { en: m.content, shown: m.content }); // (the page set it)
     was.shown = state.dict ? translate(was.en, state.dict, false, miss) : was.en;
