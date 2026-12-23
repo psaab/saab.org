@@ -47,6 +47,17 @@ const missed = new Set<string>();
 const miss = (key: string) => { missed.add(key); };
 declare global { interface Window { __i18nMiss?: Set<string> } }
 
+// The browser tab. A page's title is fixed when the site is built, in English: it is put in the
+// page's language here, and again whenever a new route sets it ("Fraction Drills — saab.org").
+const SITE = " — saab.org";
+let titleEn = "", titleShown = "", titleWatch: MutationObserver | null = null;
+function showTitle() {
+  if (document.title !== titleShown) titleEn = document.title; // (the page set it: a new route)
+  const d = state.dict, own = titleEn.endsWith(SITE) ? titleEn.slice(0, -SITE.length) : null;
+  titleShown = !d ? titleEn : own !== null ? phrase(own, d, undefined, miss) + SITE : phrase(titleEn, d, undefined, miss);
+  if (document.title !== titleShown) document.title = titleShown;
+}
+
 function show(next: State) {
   state = next;
   said.in = next.dict ? (answer) => translate(answer, next.dict) : null;
@@ -54,6 +65,11 @@ function show(next: State) {
   html.lang = next.lang; html.dir = isRtl(next.lang) ? "rtl" : "ltr";
   html.classList.add("i18nReady");
   window.__i18nMiss = missed;
+  showTitle();
+  if (!titleWatch && typeof MutationObserver !== "undefined") {
+    titleWatch = new MutationObserver(showTitle);
+    titleWatch.observe(document.head, { childList: true, subtree: true, characterData: true });
+  }
   subs.forEach((f) => f());
 }
 let asked: Lang = "en";
