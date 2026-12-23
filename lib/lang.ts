@@ -58,6 +58,28 @@ function showTitle() {
   if (document.title !== titleShown) document.title = titleShown;
 }
 
+// The page's description (what a search result or a shared link shows), the same way. React
+// finds the tag the server wrote by its content, so a tag changed before React has taken it is
+// left behind and a second one added: only a tag React already holds (it marks those) is changed,
+// and the first load looks again a few times until it is.
+const descEn = new WeakMap<Element, { en: string; shown: string }>();
+const held = (m: Element) => Object.keys(m).some((k) => k.startsWith("__reactMarker$"));
+function showDesc(): boolean {
+  let done = false;
+  for (const m of document.head.querySelectorAll<HTMLMetaElement>('meta[name="description"]')) {
+    if (!held(m)) continue;
+    let was = descEn.get(m);
+    if (!was || m.content !== was.shown) descEn.set(m, was = { en: m.content, shown: m.content }); // (the page set it)
+    was.shown = state.dict ? translate(was.en, state.dict, false, miss) : was.en;
+    if (m.content !== was.shown) m.content = was.shown;
+    done = true;
+  }
+  return done;
+}
+let descTries = 0;
+function retryDesc() { if (!showDesc() && descTries++ < 8) setTimeout(retryDesc, 400); }
+function showHead() { showTitle(); retryDesc(); }
+
 function show(next: State) {
   state = next;
   said.in = next.dict ? (answer) => translate(answer, next.dict) : null;
@@ -65,10 +87,10 @@ function show(next: State) {
   html.lang = next.lang; html.dir = isRtl(next.lang) ? "rtl" : "ltr";
   html.classList.add("i18nReady");
   window.__i18nMiss = missed;
-  showTitle();
+  showHead();
   if (!titleWatch && typeof MutationObserver !== "undefined") {
-    titleWatch = new MutationObserver(showTitle);
-    titleWatch.observe(document.head, { childList: true, subtree: true, characterData: true });
+    titleWatch = new MutationObserver(showHead);
+    titleWatch.observe(document.head, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["content"] });
   }
   subs.forEach((f) => f());
 }
