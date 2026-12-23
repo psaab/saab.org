@@ -437,10 +437,13 @@ browser sweep against https://tests.saab.org (it takes the live URL like any oth
 How the site is served:
 - `npm run build` (`scripts/build-static.mjs`) is a static export: `STATIC_EXPORT=1`, Next.js
   `output: "export"` into `out/`, with middleware.ts set aside for the build (a static export
-  can't have it; it is always put back) and app/layout.tsx not reading the request. It then runs
-  `scripts/i18n-head.ts`, which writes every page's title and description in fr, es and ar onto
-  its `<html>` tag for the server to pick from (docs/I18N.md, "Titles and descriptions"), and fails
-  when a page's title or description has no line in the core phrase book.
+  can't have it; it is always put back) and app/layout.tsx not reading the request. It exports the
+  site once per language (English, then fr, es, ar with `BUILD_LANG`): a language's pages are
+  kept as `out/_lang/<lang>/….html` and served at `/<lang>/…`, already in the language
+  (docs/I18N.md, "Served in the language"). `scripts/i18n-head.ts` then translates their titles
+  and descriptions and writes the sitemap; the build fails when one has no line in the core
+  phrase book, or when a page's scripts differ between languages. What a page shows before a test
+  starts must render the same on the server and in the browser, from the core book alone.
 - There is no Next.js server. `convex/http.ts` serves every file through `serveExport`
   (`lib/static-serve.ts`); the component's own routes are not mounted, as they send no security
   headers. Pages get the CSP with a fresh nonce, put on every `<script>` as the page is served,

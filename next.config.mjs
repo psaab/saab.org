@@ -20,7 +20,10 @@ export default {
   // `next dev`: a production build never compiles those files, so no route, no bundle, no answer key.
   pageExtensions: dev ? ["dev.tsx", "dev.ts", "tsx", "ts"] : ["tsx", "ts"],
   // A dev server keeps its own build directory, so it never clobbers a production build in .next.
-  distDir: dev ? ".next-dev" : staticExport ? "out" : ".next",
+  // (A language's own export goes to its own directory: scripts/build-static.mjs.)
+  distDir: dev ? ".next-dev" : staticExport ? process.env.EXPORT_DIR || "out" : ".next",
+  // The exports of one build, one per language, must be one site: the same build id.
+  ...(process.env.BUILD_ID ? { generateBuildId: () => process.env.BUILD_ID } : {}),
   poweredByHeader: false,
   ...(staticExport ? { output: "export" } : { headers }),
 };

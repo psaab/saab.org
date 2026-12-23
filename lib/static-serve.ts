@@ -3,7 +3,7 @@
 // out-banks/). One function, so what CI tests is what production does. The policy itself is in
 // lib/security.ts.
 import {
-  PICTURE_CSP, PICTURE_DIRS, SECURITY_HEADERS, darkCookie, exportedFiles, isCms, newNonce, pageCsp, preparePage,
+  LANG_DIR, PICTURE_CSP, PICTURE_DIRS, SECURITY_HEADERS, darkCookie, exportedFiles, isCms, newNonce, pageCsp, preparePage,
 } from "./security.js";
 import { isTranslatedPath, langCookie, pageLang, splitLang } from "./i18n.js";
 
@@ -34,15 +34,25 @@ export async function serveExport(request: Request, find: FindFile): Promise<Res
   if (at.lang && !fixed) return new Response(null, { status: 308, headers: { ...SECURITY_HEADERS, Location: at.path } });
   path = at.path;
 
+  const byName = path.startsWith(`/${LANG_DIR}/`); // (those files are served at /fr/…, never by name)
+  const cookie = request.headers.get("Cookie");
+  const lang = fixed ?? pageLang(path, langCookie(cookie));
+  // A page in another language is its own file (rendered in the language when the site was
+  // built); the English one stands in where there is none.
+  const inLang = (files: string[]) => lang === "en" ? files : [...files.filter((f) => f.endsWith(".html")).map((f) => `/${LANG_DIR}/${lang}${f}`), ...files];
+
   let file = "", stored: StoredFile | null = null, status = 200;
-  for (const f of exportedFiles(path)) {
+  for (const f of byName ? [] : inLang(exportedFiles(path))) {
     stored = await find(f);
     if (stored) { file = f; break; }
   }
   if (!stored) {
-    stored = await find("/404.html");
+    for (const f of inLang(["/404.html"])) {
+      stored = await find(f);
+      if (stored) { file = f; break; }
+    }
     if (!stored) return plain(404, "Not Found");
-    file = "/404.html"; status = 404;
+    status = 404;
   }
   const html = stored.contentType.startsWith("text/html");
   const headers: Record<string, string> = { ...SECURITY_HEADERS, "Content-Type": stored.contentType };
@@ -70,10 +80,9 @@ export async function serveExport(request: Request, find: FindFile): Promise<Res
   headers["Cache-Control"] = "private, no-store";
   headers.Vary = "Cookie";
   if (isCms(path)) headers["Referrer-Policy"] = "no-referrer";
-  const cookie = request.headers.get("Cookie");
   // (The address search engines are given has no trailing slash and no ".html".)
   const bare = path.replace(/(?:\/index)?\.html$/, "").replace(/\/+$/, "") || "/";
-  const page = preparePage(await body.text(), nonce, darkCookie(cookie), fixed ?? pageLang(path, langCookie(cookie)),
+  const page = preparePage(await body.text(), nonce, darkCookie(cookie), lang,
     status === 200 && isTranslatedPath(bare) ? bare : undefined);
   return new Response(request.method === "HEAD" ? null : page, { status, headers });
 }

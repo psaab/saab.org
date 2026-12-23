@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
+import { readFileSync } from "node:fs";
 import Link from "@/components/Link";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/plus-jakarta-sans";
@@ -17,6 +18,12 @@ const themeScript = `try{if(!document.cookie.includes('saab-theme=')){var t=matc
 // Another language: the page stays hidden until its phrase book is in (lib/lang.ts), but never for long.
 setTimeout(function(){document.documentElement.classList.add('i18nReady')},2500);`;
 
+// A language's own export (scripts/build-static.mjs runs the build once more per language, with
+// BUILD_LANG=fr): the pages are rendered in that language, from its core phrase book, which the
+// served page then loads before anything else (lib/lang.ts: __i18nBoot).
+const built = process.env.STATIC_EXPORT === "1" ? asLang(process.env.BUILD_LANG) : "en";
+if (built !== "en") globalThis.__i18nBoot ??= { lang: built, dict: JSON.parse(readFileSync(`data/i18n/${built}/core.json`, "utf8")) };
+
 export const metadata: Metadata = {
   title: "Saab.org — Learn Math: Free Math Tests, Drills & Practice Problems",
   description: "Learn math with free tests and practice problems: algebra, geometry, calculus, fractions, vocabulary, actuarial and MATHCOUNTS drills. Unlimited generated problems with hints and worked solutions. No account needed.",
@@ -27,10 +34,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // cookie and puts the CSP nonce on every script as it serves the page.
   const exported = process.env.STATIC_EXPORT === "1";
   const theme = !exported && (await cookies()).get("saab-theme")?.value === "dark" ? "dark" : "light";
-  const lang = exported ? "en" : asLang((await cookies()).get("saab-lang")?.value);
+  const lang = exported ? built : asLang((await cookies()).get("saab-lang")?.value);
   const nonce = exported ? undefined : (await headers()).get("x-nonce") ?? undefined; // middleware.ts: the page's CSP nonce
   return (
-    <html lang={lang} dir={isRtl(lang) ? "rtl" : undefined} data-theme={theme} suppressHydrationWarning>
+    <html lang={lang} dir={isRtl(lang) ? "rtl" : undefined} data-theme={theme} className={built !== "en" ? "i18nReady" : undefined} suppressHydrationWarning>
       <head><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         <header className="site">

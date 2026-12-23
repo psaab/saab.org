@@ -42,19 +42,7 @@ test("Convex: every script in an exported page gets the nonce; the theme follows
   assert.ok(!darkCookie("saab-theme=light") && !darkCookie("xsaab-theme=dark") && !darkCookie(null));
 });
 
-test("Convex: the title and description are served in the cookie's language", () => {
-  const html = '<!DOCTYPE html><html data-title-fr="Fractions &amp; Cie — saab.org" data-desc-fr="Les &quot;fractions&quot;." data-title-ar="كسور — saab.org" data-desc-ar="الكسور." lang="en" data-theme="light">'
-    + '<head><title>Fractions &amp; Co — saab.org</title><meta name="description" content="About fractions."/></head><body></body></html>';
-  const en = preparePage(html, "N", false);
-  assert.ok(en.includes('<html lang="en" data-theme="light">') && en.includes("<title>Fractions &amp; Co — saab.org</title>") && en.includes('content="About fractions."'));
-  const fr = preparePage(html, "N", false, "fr");
-  assert.ok(fr.includes('<html lang="fr" dir="ltr" data-theme="light" data-title-en="Fractions &amp; Co — saab.org">'));
-  assert.ok(fr.includes("<title>Fractions &amp; Cie — saab.org</title>") && fr.includes('<meta name="description" content="Les &quot;fractions&quot;."/>'));
-  const ar = preparePage(html, "N", true, "ar");
-  assert.ok(ar.includes("<title>كسور — saab.org</title>") && ar.includes('content="الكسور."') && !ar.includes("data-title-fr") && !ar.includes("data-desc-"));
-  // (No Spanish on this page: it stays English, with nothing left over.)
-  const es = preparePage(html, "N", false, "es");
-  assert.ok(es.includes('<html lang="es" dir="ltr" data-theme="light">') && es.includes("<title>Fractions &amp; Co — saab.org</title>"));
+test("escaping for the pages' titles and descriptions", () => {
   assert.strictEqual(attr('a & "b" <c>'), "a &amp; &quot;b&quot; &lt;c&gt;");
   assert.strictEqual(unescapeHtml("a &amp; &quot;b&quot; &#x27;c&#x27; &lt;d&gt;"), "a & \"b\" 'c' <d>");
 });
@@ -83,16 +71,27 @@ test("a language's own address: /fr/… is the same page in French", async () =>
   assert.strictEqual(langPath("ar", "/cms"), "/cms");
 
   const { serveExport } = await import("../lib/static-serve.js");
-  const page = '<!DOCTYPE html><html data-title-fr="À propos" lang="en" data-theme="light"><head><title>About</title></head><body></body></html>';
+  const page = '<!DOCTYPE html><html lang="en" data-theme="light"><head><title>About</title></head><body></body></html>';
+  const pageFr = '<!DOCTYPE html><html data-title-en="About" lang="fr" dir="ltr" data-theme="light" class="i18nReady"><head><title>À propos</title></head><body></body></html>';
+  const files: Record<string, string> = { "/about.html": page, "/cms.html": page, "/index.html": page, "/index.txt": "0:", "/404.html": page, "/_lang/fr/about.html": pageFr, "/_lang/fr/404.html": pageFr };
   const asked: string[] = [];
-  const find = async (f: string) => { asked.push(f); return f === "/about.html" || f === "/cms.html" || f === "/index.html" ? { contentType: "text/html; charset=utf-8", open: async () => new Response(page) } : null; };
+  const find = async (f: string) => { asked.push(f); return f in files ? { contentType: f.endsWith(".txt") ? "text/plain" : "text/html; charset=utf-8", open: async () => new Response(files[f]) } : null; };
   const get = (path: string, cookie = "") => serveExport(new Request(`https://x${path}`, { headers: cookie ? { Cookie: cookie } : {} }), find);
   const fr = await get("/fr/about"), frText = await fr.text();
   assert.strictEqual(fr.status, 200);
-  assert.ok(asked.includes("/about.html") && !asked.some((f) => f.startsWith("/fr")));
-  assert.ok(frText.includes('<html lang="fr" dir="ltr"') && frText.includes("<title>À propos</title>") && frText.includes('rel="canonical" href="https://tests.saab.org/fr/about"'));
+  // The page rendered in French when the site was built; never a file under /fr.
+  assert.deepStrictEqual(asked, ["/_lang/fr/about.html"]);
+  assert.ok(frText.includes('lang="fr" dir="ltr"') && frText.includes("<title>À propos</title>") && frText.includes('rel="canonical" href="https://tests.saab.org/fr/about"'));
+  // Spanish has no file of its own here: the English one, marked as Spanish for its script.
+  const es = await (await get("/es/about")).text();
+  assert.ok(es.includes('<html lang="es" dir="ltr"') && es.includes("<title>About</title>") && es.includes('href="https://tests.saab.org/es/about"'));
+  // Those files have no address of their own; a missing page is the language's 404.
+  assert.strictEqual((await get("/_lang/fr/about.html")).status, 404);
+  const none = await get("/fr/nothing");
+  assert.strictEqual(none.status, 404); assert.ok((await none.text()).includes("À propos"));
   // The address wins over the cookie; without one, the cookie decides, and the page names its own address.
-  assert.ok((await (await get("/fr/about", "saab-lang=ar")).text()).includes('<html lang="fr"'));
+  assert.ok((await (await get("/fr/about", "saab-lang=ar")).text()).includes('lang="fr"'));
+  assert.ok((await (await get("/about", "saab-lang=fr")).text()).includes("<title>À propos</title>"));
   assert.ok((await (await get("/about", "saab-lang=fr")).text()).includes('rel="canonical" href="https://tests.saab.org/fr/about"'));
   assert.ok((await (await get("/about")).text()).includes('rel="canonical" href="https://tests.saab.org/about"'));
   assert.ok((await (await get("/es")).text()).includes('rel="canonical" href="https://tests.saab.org/es"'));

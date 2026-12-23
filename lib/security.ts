@@ -44,10 +44,9 @@ export function newNonce(): string {
 // build, and Next.js escapes "<" inside its inline data, so "<script" only appears as a real tag.
 // `lang`: the language the saab-lang cookie asks for (lib/i18n.ts), so the page arrives with its
 // lang and direction; the phrase book itself is loaded by the page.
-// The title and description: the build leaves each page's translations on its <html> tag
-// (scripts/i18n-head.ts: data-title-fr="…", data-desc-fr="…"). The ones for `lang` go into <title>
-// and the description tag, the English title stays in data-title-en for the page's own script
-// (lib/lang.ts), and the rest are dropped.
+// A page in another language is a file of its own, rendered in that language when the site is
+// built: out/_lang/fr/about.html for /fr/about (scripts/build-static.mjs, scripts/i18n-head.ts).
+export const LANG_DIR = "_lang";
 export const HEAD_LANGS = ["fr", "es", "ar"] as const;
 export const SITE_ORIGIN = "https://tests.saab.org";
 /** Where a page is, in a language: "/about" in French is https://tests.saab.org/fr/about. */
@@ -60,7 +59,6 @@ export const SITE_SUFFIX = " — saab.org";
 /** Text made safe inside a double-quoted attribute, and inside <title>. */
 export const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const unescapeHtml = (s: string) => s.replace(/&(lt|gt|quot|#x27|#39|amp);/g, (_, e: string) => ({ lt: "<", gt: ">", quot: '"', "#x27": "'", "#39": "'", amp: "&" })[e]!);
-const HEAD_ATTR = /\sdata-(title|desc)-(fr|es|ar)="([^"]*)"/g;
 
 // `path`: the page's address without a language ("/test/fraction"), for a page that has one in
 // every language; its links for search engines are added (headLinks).
@@ -68,16 +66,10 @@ export function preparePage(html: string, nonce: string, dark: boolean, lang = "
   let out = html.replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`);
   if (path !== undefined) out = out.replace("</head>", () => headLinks(path, /^(fr|es|ar)$/.test(lang) ? lang : "en") + "</head>");
   if (dark) out = out.replace(/(<html\b[^>]*?)\sdata-theme="light"/, '$1 data-theme="dark"');
-  const other = /^(fr|es|ar)$/.test(lang);
-  if (other) out = out.replace(/(<html\b[^>]*?)\slang="en"/, `$1 lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"`);
-  const tag = /<html\b[^>]*>/.exec(out)?.[0];
-  if (!tag || !tag.includes(" data-title-")) return out;
-  let title: string | undefined, desc: string | undefined, titleEn: string | undefined;
-  for (const m of tag.matchAll(HEAD_ATTR)) if (other && m[2] === lang) { if (m[1] === "title") title = m[3]; else desc = m[3]; }
-  if (title !== undefined) out = out.replace(/<title>([^<]*)<\/title>/, (_, en: string) => { titleEn = en; return `<title>${title}</title>`; });
-  if (desc !== undefined) out = out.replace(/(<meta name="description" content=")[^"]*"/, (_, a: string) => `${a}${desc}"`);
-  const keep = titleEn === undefined ? "" : ` data-title-en="${titleEn.replace(/"/g, "&quot;")}"`;
-  return out.replace(tag, () => tag.replace(HEAD_ATTR, "").replace(/>$/, `${keep}>`));
+  // (A page with no file of its own in the language: the English one, which puts itself in the
+  // language once its phrase book has loaded.)
+  if (/^(fr|es|ar)$/.test(lang)) out = out.replace(/(<html\b[^>]*?)\slang="en"/, `$1 lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"`);
+  return out;
 }
 
 export const darkCookie = (cookie: string | null) => /(?:^|;\s*)saab-theme=dark(?:;|$)/.test(cookie ?? "");

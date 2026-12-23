@@ -39,13 +39,26 @@ const BOOK: Record<Exclude<Lang, "en">, Record<Book, Load>> = {
 interface State { lang: Lang; dict: Dict | null }
 const ENGLISH: State = { lang: "en", dict: null };
 let state = ENGLISH;
+let shown = false; // (show() has run: the page's language is set up)
 const subs = new Set<() => void>();
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
 // Sentences shown that the phrase book has no line for (read by scripts/i18n-check.mjs).
 const missed = new Set<string>();
 const miss = (key: string) => { missed.add(key); };
-declare global { interface Window { __i18nMiss?: Set<string> } }
+declare global {
+  interface Window { __i18nMiss?: Set<string> }
+  // A page served already in another language: the language and its core phrase book, there
+  // before the page's own script runs (a script at the top of the page; scripts/i18n-head.ts),
+  // and while the site is built (app/layout.tsx). The first render is then in that language,
+  // the same on the server and in the browser.
+  var __i18nBoot: { lang: Exclude<Lang, "en">; dict: Dict } | undefined;
+}
+let booted: State | null = null;
+const bootState = (): State => {
+  const b = globalThis.__i18nBoot;
+  return !b ? ENGLISH : (booted ??= { lang: b.lang, dict: Object.assign({}, b.dict, { "@lang": b.lang }) });
+};
 
 // The browser tab. A page's title is fixed when the site is built, in English: it is put in the
 // page's language here, and again whenever a new route sets it ("Fraction Drills — saab.org").
@@ -96,7 +109,7 @@ function showAddress() {
 }
 
 function show(next: State) {
-  state = next;
+  state = next; shown = true;
   said.in = next.dict ? (answer) => translate(answer, next.dict) : null;
   const html = document.documentElement;
   html.lang = next.lang; html.dir = isRtl(next.lang) ? "rtl" : "ltr";
@@ -111,6 +124,7 @@ function show(next: State) {
   subs.forEach((f) => f());
 }
 let asked: Lang = "en";
+if (typeof window !== "undefined") { state = bootState(); asked = state.lang; }
 // The books of the language in use: fetched once each, merged into the page's one phrase book.
 const books = new Map<Book, Promise<Dict>>();
 // The books this page has shown problems from, in whatever language: a change of language loads them all.
@@ -156,7 +170,8 @@ export function bootLang() {
   const at = splitLang(location.pathname), path = at.path;
   if (at.lang && isTranslatedPath(path) && chosenLang() !== at.lang) remember(at.lang);
   const want = pageLang(path, chosenLang()), id = testOfPath(path);
-  if (want !== asked || !document.documentElement.classList.contains("i18nReady")) { wantPath(path); void load(want); }
+  if (want === asked && want === state.lang && !shown) { show(state); if (id) void needBook(id); } // (served in this language)
+  else if (want !== asked || !document.documentElement.classList.contains("i18nReady")) { wantPath(path); void load(want); }
   else { showAddress(); if (id) void needBook(id); }
 }
 
@@ -178,8 +193,8 @@ const make = (s: State): T => ({
   }),
 });
 let made: { of: State; t: T } = { of: ENGLISH, t: make(ENGLISH) };
-const snapshot = () => (made.of === state ? made.t : (made = { of: state, t: make(state) }).t);
-const SERVER = make(ENGLISH);
-/** The page's language and its translating functions. English until the phrase book has loaded. */
-export const useT = (): T => useSyncExternalStore(subscribe, snapshot, () => SERVER);
+const tOf = (s: State) => (made.of === s ? made.t : (made = { of: s, t: make(s) }).t);
+/** The page's language and its translating functions. English until the phrase book has loaded,
+ *  unless the page was served in the language (bootState). */
+export const useT = (): T => useSyncExternalStore(subscribe, () => tOf(state), () => tOf(bootState()));
 export const missOf = miss;
