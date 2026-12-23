@@ -2,9 +2,11 @@
 // One test run: setup → distraction-free focus-mode run → results → redo missed.
 // Answers live in a ref as well as state so the timer callback and
 // "Finish now" always see the latest values (no stale closures).
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "@/components/Link";
 import type { Problem } from "@/lib/problem";
+import type { Sample, Samples } from "@/lib/samples";
+import type { Dict } from "@/lib/i18n";
 import { grade, lineNudge, score, fmtScore, boardMarks, rightAnswer, givenAnswer, answered, repeatsAnswer, type Given } from "@/lib/grade";
 import { saveResult } from "@/lib/progress";
 import type { OptionGroup } from "@/lib/tests/types";
@@ -27,6 +29,7 @@ import { westernDigits } from "@/lib/i18n";
 
 // Young learners' whole-number answers need no minus or fraction keys.
 const YOUNG = new Set(["grade3", "elementary"]);
+const SAMPLES = 3; // sample problems on the setup screen (lib/samples.ts makes as many for the page as served)
 import { KIND_GROUP } from "@/lib/suite";
 import { LEVELS, MIN_TEST, loadExamDate, loadLearning, loadRewards, milestones, recordRun, rhythm, saveLearning, skillKey, streakInfo, toMastered, type Change, type Outcome, type RunKind, type Skill } from "@/lib/learning";
 import { TESTS } from "@/lib/registry";
@@ -103,8 +106,8 @@ function estimateNote(est: string, answer: number, t: T["t"]): string {
     : t("Your estimate was {e}: far off — think about how big the numbers are before working it out.", { e });
 } // an endless run with fewer answers is labelled partial
 
-export function Content({ p, text }: { p: Problem; text: string }) {
-  return <MathText text={text} html={p.html} gloss={p.gloss} />;
+export function Content({ p, text, book }: { p: Pick<Problem, "html" | "gloss">; text: string; book?: Dict | null }) {
+  return <MathText text={text} html={p.html} gloss={p.gloss} book={book} />;
 }
 
 /** track: record results in the learning store (review queue, skill levels) as this kind of run.
@@ -126,14 +129,15 @@ function endsSentence(answer: string): boolean {
   return /[.!?]/.test(t[i - 1] ?? "");
 }
 
-export default function Runner({ id, title, gen, timed: timedProp, options, counts, intro, track, shareable = true, setupExtra, passMark, scoreNote, presets, orderChoice, credit }: {
+export default function Runner({ id, title, gen, timed: timedProp, options, counts, intro, track, shareable = true, setupExtra, samples, passMark, scoreNote, presets, orderChoice, credit }: {
   id: string; title: string; gen: Gen; timed?: number; options?: OptionGroup[]; counts?: number[]; intro?: ReactNode; // (a string is looked up in the page's language; an element is shown as it is)
   track?: RunKind; shareable?: boolean; setupExtra?: ReactNode;
+  samples?: Samples; // problems made when the site was built, shown on the setup screen (lib/samples.ts)
   passMark?: TestDef["passMark"]; scoreNote?: string; credit?: TestDef["credit"]; presets?: TestDef["presets"]; orderChoice?: boolean;
 }) {
   // A timed drill can be taken with the timer off: the same problems, no clock (P1-10).
   const [timerOff, setTimerOff] = useState(false);
-  const { t, tx, lang } = useT();
+  const { t, tx, lang, dict } = useT();
   // A learning-record line "Prime Numbers: Familiar. All right in a run of 4 or more for Proficient."
   // in the page's language: the name, then each sentence.
   const tl = (line: string) => {
@@ -199,7 +203,13 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
   const [submitView, setSubmitView] = useState(false);
   const endlessRun = useRef(false);
   const [customise, setCustomise] = useState(false);
-  const [sample, setSample] = useState<Problem | null | "loading">(null);
+  // The sample problems on the setup screen: the ones the page was served with, in the language
+  // it was served in, until others are asked for. (Served in another language they come with the
+  // phrase-book lines they need, since the test's own book is not loaded yet; a page reached
+  // from another one in the browser has none, and offers the button instead.)
+  const served = samples && (samples.lang ?? "en") === lang ? samples : null;
+  const [sample, setSample] = useState<Sample[] | null | "loading">(() => served && !timedProp ? served.problems : null);
+  const sampleBook = useMemo(() => (served?.lines && dict && sample === served.problems ? Object.assign(Object.create(dict) as Dict, served.lines) : null), [served, dict, sample]);
   const [withExample, setWithExample] = useState<boolean | null>(null);
   const [example, setExample] = useState<Problem[] | null>(null);
   const [printPs, setPrintPs] = useState<Problem[]>([]);
@@ -743,15 +753,19 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
           {" "}{!timed && <button type="button" className="link" onClick={async () => {
             if (sample && sample !== "loading") { setSample(null); return; }
             setSample("loading");
-            try { setSample((await gen(((seed ?? 1) * 13 + 7) % 2_147_483_647 || 1, 1, opts))[0] ?? null); } catch { setSample(null); }
-          }}>{sample && sample !== "loading" ? t("Hide the sample") : t("See a sample problem")}</button>}
+            try { const ps = await gen(((seed ?? 1) * 13 + 7) % 2_147_483_647 || 1, SAMPLES, opts); setSample(ps.length ? ps.slice(0, SAMPLES) : null); } catch { setSample(null); }
+          }}>{sample && sample !== "loading" ? t("Hide the samples") : t("See sample problems")}</button>}
         </p>
         {sample && sample !== "loading" && (
           <div className="samplePreview" data-bigfrac="">
-            <div className="promptSmall"><Content p={sample} text={sample.prompt.trim()} /></div>
-            {sample.image && <div className="mediaStage"><img className="qimg" src={sample.image} alt={t("Picture for this question")} /></div>}
-            {sample.graph && <div className="mediaStage"><FunctionGraph spec={sample.graph} /></div>}
-            {sample.choices && <ol className="sampleChoices">{sample.choices.map((c, i) => <li key={i}><Content p={sample} text={c} /></li>)}</ol>}
+            {sample.map((p, k) => (
+              <div key={k} className="sampleOne">
+                <div className="promptSmall"><Content p={p} text={p.prompt.trim()} book={sampleBook} /></div>
+                {p.image && <div className="mediaStage"><img className="qimg" src={p.image} alt={t("Picture for this question")} /></div>}
+                {p.graph && <div className="mediaStage"><FunctionGraph spec={p.graph} /></div>}
+                {p.choices && <ol className="sampleChoices">{p.choices.map((c, i) => <li key={i}><Content p={p} text={c} book={sampleBook} /></li>)}</ol>}
+              </div>
+            ))}
           </div>
         )}
         {err && <p role="alert" className="warn" style={{ marginTop: ".8rem" }}>{err}</p>}

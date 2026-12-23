@@ -9,7 +9,7 @@
 // into a <span class="mj"> placeholder; this component typesets them.
 import { memo, useEffect, useMemo, useRef } from "react";
 import { renderMath, renderHtmlMath } from "@/lib/mathrender";
-import { translate } from "@/lib/i18n";
+import { translate, type Dict } from "@/lib/i18n";
 import { missOf, useT } from "@/lib/lang";
 export { renderMath, renderHtmlMath };
 
@@ -108,11 +108,12 @@ function typeset(root: HTMLElement) {
   }).catch(() => {});
 }
 
-function MathText({ text, html: isHtml, gloss }: { text: string; html?: boolean; gloss?: string }) {
+function MathText({ text, html: isHtml, gloss, book }: { text: string; html?: boolean; gloss?: string; book?: Dict | null }) {
   // The same object while the text is unchanged: React then leaves the
   // element's contents (the typeset SVG) alone when the parent re-renders.
   // In another language the text is looked up sentence by sentence first (lib/i18n.ts).
-  const { dict } = useT();
+  // (`book`: a phrase book to use instead of the page's; components/Runner.tsx, the samples.)
+  const page = useT().dict, dict = book ?? page;
   const inner = useMemo(() => {
     const shown = dict ? translate(text, dict, isHtml, missOf, gloss) : text;
     return { __html: isHtml ? renderHtmlMath(shown) : renderMath(shown) };

@@ -1141,6 +1141,7 @@ button.presetCard span{font-size:.85rem;color:var(--ink-soft)}
   padding:.6rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--surface2);margin-bottom:1rem}
 .setupMeta{margin:.7rem 0 0}
 .samplePreview{margin:.7rem 0 0;padding:.8rem 1rem;border:1px dashed var(--line-strong);border-radius:10px}
+.sampleOne+.sampleOne{margin-top:.8rem;padding-top:.8rem;border-top:1px dashed var(--line)}
 .sampleChoices{margin:.5rem 0 0;padding-left:1.4rem;list-style:upper-alpha}
 .sampleChoices li{margin:.2rem 0}
 .passBanner{display:inline-block;margin:.1rem 0 .5rem;padding:.3rem .7rem;border-radius:8px;font-weight:700}
