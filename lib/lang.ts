@@ -4,7 +4,7 @@
 // and dir, and the phrase books are fetched once per page: "core" always, a part's own book when one of
 // its tests is used. English needs none.
 import { Fragment, createElement, useSyncExternalStore, type ReactNode } from "react";
-import { LANG_COOKIE, bookOf, isRtl, isTranslatedPath, langCookie, pageLang, phrase, testOfPath, translate, type Book, type Dict, type Lang } from "./i18n";
+import { LANG_COOKIE, bookOf, isRtl, isTranslatedPath, langCookie, langPath, pageLang, phrase, splitLang, testOfPath, translate, type Book, type Dict, type Lang } from "./i18n";
 import { beforeGen } from "./registry";
 import { said } from "./grade";
 
@@ -87,6 +87,14 @@ let descTries = 0;
 function retryDesc() { if (!showDesc() && descTries++ < 8) setTimeout(retryDesc, 400); }
 function showHead() { showTitle(); retryDesc(); }
 
+// The address follows the language: "/fr/about" while French is shown, "/about" in English
+// (lib/i18n.ts: langPath). The same page either way, so the router is only told the new address.
+const here = () => splitLang(location.pathname).path;
+function showAddress() {
+  const want = langPath(state.lang, location.pathname);
+  if (want !== location.pathname) history.replaceState(history.state, "", want + location.search + location.hash);
+}
+
 function show(next: State) {
   state = next;
   said.in = next.dict ? (answer) => translate(answer, next.dict) : null;
@@ -95,6 +103,7 @@ function show(next: State) {
   html.classList.add("i18nReady");
   window.__i18nMiss = missed;
   showHead();
+  showAddress();
   if (!titleWatch && typeof MutationObserver !== "undefined") {
     titleWatch = new MutationObserver(showHead);
     titleWatch.observe(document.head, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["content"] });
@@ -123,7 +132,7 @@ async function load(lang: Lang) {
 /** The problems of this test are about to be shown: have its phrase book loaded first. */
 export async function needBook(testId: string): Promise<void> {
   const book = bookOf(testId);
-  if (!book || !isTranslatedPath(location.pathname)) return;
+  if (!book || !isTranslatedPath(here())) return;
   const first = !wanted.has(book), lang = asked;
   wanted.add(book);
   if (lang === "en") return;
@@ -133,18 +142,22 @@ export async function needBook(testId: string): Promise<void> {
 if (typeof window !== "undefined") beforeGen.add(needBook);
 const wantPath = (path: string) => { const id = testOfPath(path), book = id ? bookOf(id) : null; if (book) wanted.add(book); };
 /** Choose the language (the header's picker): remembered in the cookie the pages are served by. */
+const remember = (lang: Lang) => { document.cookie = `${LANG_COOKIE}=${lang};path=/;max-age=31536000;SameSite=Lax`; };
 export function setLang(lang: Lang) {
-  document.cookie = `${LANG_COOKIE}=${lang};path=/;max-age=31536000;SameSite=Lax`;
-  wantPath(location.pathname);
-  return load(pageLang(location.pathname, lang));
+  remember(lang);
+  wantPath(here());
+  return load(pageLang(here(), lang));
 }
 /** The language the visitor chose (the cookie), whatever this page is shown in. */
 export const chosenLang = (): Lang => langCookie(document.cookie);
-/** On every page, and again when the route changes: the phrase book this page is shown with. */
-export function bootLang(path: string = location.pathname) {
+/** On every page, and again when the route changes: the phrase book this page is shown with.
+ *  An address with a language in it ("/fr/…") chooses that language, as the picker would. */
+export function bootLang() {
+  const at = splitLang(location.pathname), path = at.path;
+  if (at.lang && isTranslatedPath(path) && chosenLang() !== at.lang) remember(at.lang);
   const want = pageLang(path, chosenLang()), id = testOfPath(path);
   if (want !== asked || !document.documentElement.classList.contains("i18nReady")) { wantPath(path); void load(want); }
-  else if (id) void needBook(id);
+  else { showAddress(); if (id) void needBook(id); }
 }
 
 type Vars = Record<string, string | number>;

@@ -3,7 +3,7 @@
 // a quest collects, the buddy and its speech bubble, the trail of a run, the finish screen and
 // the sticker book. All drawings are plain SVG, so they look the same on every device.
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useT } from "@/lib/lang";
 import { Pet, Stars } from "@/components/play/Pet";
 import { TIER_NAME, questsOfLevel, award, factOf, finishLine, loadKid, questOf, saveKid, tierOf, type Item, type KidStore, type Quest, type Tier } from "@/lib/kid";

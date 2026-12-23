@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { CATALOG } from "@/lib/catalog";
 import TestClient from "./TestClient";
 import Tr from "@/components/Tr";

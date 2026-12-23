@@ -3,7 +3,7 @@
 // the browser only, run with the Runner, never uploaded or recorded. "Share" makes a link that
 // carries the whole set in its #fragment (lib/customset.ts).
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import Runner from "@/components/Runner";
 import { mulberry32 } from "@/lib/rng";
 import { useT } from "@/lib/lang";

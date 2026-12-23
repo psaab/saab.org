@@ -3,7 +3,7 @@
 // mylib.cgi) and a loan amortization schedule (saab/amortization.cgi).
 // The arithmetic lives in lib/tools.ts (unit-tested).
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import MathText from "@/components/MathText";
 import { fractionSteps, amortize, amortValidate, money, AMORT_MAX_AMOUNT, AMORT_MAX_YEARS, type FracOp, type FracResult, type Amort } from "@/lib/tools";
 import { useT, type T } from "@/lib/lang";

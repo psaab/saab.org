@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { usePathname } from "next/navigation";
 import { dueItems, loadLearning } from "@/lib/learning";
 import { useT } from "@/lib/lang";
+import { splitLang } from "@/lib/i18n";
 
 const ITEMS = [
   { href: "/", label: "Tests", match: (p: string) => p === "/" || p.startsWith("/test/") },
@@ -14,7 +15,7 @@ const ITEMS = [
 ];
 
 export default function NavLinks() {
-  const path = usePathname() || "/";
+  const path = splitLang(usePathname() || "/").path;
   const [due, setDue] = useState(0);
   const { t } = useT();
   useEffect(() => {

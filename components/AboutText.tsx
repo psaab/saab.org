@@ -1,6 +1,6 @@
 "use client";
 // The text of the About page (app/about/page.tsx), in the page's language.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useT } from "@/lib/lang";
 
 export default function AboutText() {

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { loadResults, clearResults, importResults, type Result } from "@/lib/progress";
 import { fmtScore } from "@/lib/grade";
 import { clearLog, importLog, loadLog } from "@/lib/problemlog";

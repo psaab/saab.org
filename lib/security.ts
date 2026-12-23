@@ -49,14 +49,24 @@ export function newNonce(): string {
 // and the description tag, the English title stays in data-title-en for the page's own script
 // (lib/lang.ts), and the rest are dropped.
 export const HEAD_LANGS = ["fr", "es", "ar"] as const;
+export const SITE_ORIGIN = "https://tests.saab.org";
+/** Where a page is, in a language: "/about" in French is https://tests.saab.org/fr/about. */
+export const pageUrl = (path: string, lang: string) => SITE_ORIGIN + encodeURI(lang === "en" ? path : `/${lang}${path === "/" ? "" : path}`);
+// For search engines: which address this page is, and where it is in the other languages.
+const headLinks = (path: string, lang: string) => `<link rel="canonical" href="${pageUrl(path, lang)}"/>`
+  + ["en", ...HEAD_LANGS].map((l) => `<link rel="alternate" hreflang="${l}" href="${pageUrl(path, l)}"/>`).join("")
+  + `<link rel="alternate" hreflang="x-default" href="${pageUrl(path, "en")}"/>`;
 export const SITE_SUFFIX = " — saab.org";
 /** Text made safe inside a double-quoted attribute, and inside <title>. */
 export const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const unescapeHtml = (s: string) => s.replace(/&(lt|gt|quot|#x27|#39|amp);/g, (_, e: string) => ({ lt: "<", gt: ">", quot: '"', "#x27": "'", "#39": "'", amp: "&" })[e]!);
 const HEAD_ATTR = /\sdata-(title|desc)-(fr|es|ar)="([^"]*)"/g;
 
-export function preparePage(html: string, nonce: string, dark: boolean, lang = "en"): string {
+// `path`: the page's address without a language ("/test/fraction"), for a page that has one in
+// every language; its links for search engines are added (headLinks).
+export function preparePage(html: string, nonce: string, dark: boolean, lang = "en", path?: string): string {
   let out = html.replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`);
+  if (path !== undefined) out = out.replace("</head>", () => headLinks(path, /^(fr|es|ar)$/.test(lang) ? lang : "en") + "</head>");
   if (dark) out = out.replace(/(<html\b[^>]*?)\sdata-theme="light"/, '$1 data-theme="dark"');
   const other = /^(fr|es|ar)$/.test(lang);
   if (other) out = out.replace(/(<html\b[^>]*?)\slang="en"/, `$1 lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"`);

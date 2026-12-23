@@ -11,7 +11,7 @@ export default function LangPicker() {
   const path = usePathname();
   // The menu shows what was chosen, even on a page that is English only (lib/i18n.ts pageLang).
   const [chosen, setChosen] = useState<Lang>("en");
-  useEffect(() => { bootLang(path); setChosen(chosenLang()); }, [path, lang]);
+  useEffect(() => { bootLang(); setChosen(chosenLang()); }, [path, lang]);
   return (
     <label className="langPick">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

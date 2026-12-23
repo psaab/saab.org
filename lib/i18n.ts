@@ -30,6 +30,18 @@ const pathOf = (path: string) => path.replace(/(?:\/index)?(?:\.html)?$/, "").re
 export const isTranslatedPath = (path: string): boolean => !/^\/(?:admin|cms)(?:\/|$)/.test(pathOf(path));
 /** The language a page is shown in: the chosen one where there is a translation, English elsewhere. */
 export const pageLang = (path: string, chosen: Lang): Lang => (isTranslatedPath(path) ? chosen : "en");
+// A language's own address: "/fr/test/fraction" is "/test/fraction" in French, whatever the
+// cookie says, so a search engine (which sends none) can read each language. English has no
+// prefix. The server strips it to find the file (lib/static-serve.ts); the page reads it too.
+export const splitLang = (path: string): { lang: Exclude<Lang, "en"> | null; path: string } => {
+  const m = /^\/(fr|es|ar)(?=\/|$)(.*)$/.exec(path);
+  return m ? { lang: m[1] as Exclude<Lang, "en">, path: m[2] || "/" } : { lang: null, path };
+};
+/** The address of a page in a language ("/about" in French is "/fr/about"). */
+export const langPath = (lang: Lang, href: string): string => {
+  const i = href.search(/[?#]/), bare = splitLang(i < 0 ? href : href.slice(0, i)).path, rest = i < 0 ? "" : href.slice(i);
+  return (lang === "en" || !isTranslatedPath(bare) ? bare : `/${lang}${bare === "/" ? "" : bare}`) + rest;
+};
 /** The test a path is the page of, if any. */
 export const testOfPath = (path: string): string | null => { const p = pathOf(path); return p.startsWith("/test/") ? decodeURIComponent(p.slice(6)) : null; };
 

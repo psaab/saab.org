@@ -3,7 +3,7 @@
 // review across the skills already practiced. Everything is local to this
 // browser; problems are regenerated from the tests (lib/review-gen.ts).
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import Runner from "@/components/Runner";
 import { TESTS } from "@/lib/registry";
 import { CATALOG } from "@/lib/catalog";

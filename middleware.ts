@@ -5,6 +5,7 @@
 // their headers from next.config.mjs instead. On Convex, convex/http.ts does this job.
 import { NextResponse, type NextRequest } from "next/server";
 import { newNonce, pageCsp } from "@/lib/security";
+import { isTranslatedPath, splitLang } from "@/lib/i18n";
 
 export function middleware(req: NextRequest) {
   const nonce = newNonce();
@@ -12,7 +13,10 @@ export function middleware(req: NextRequest) {
   const headers = new Headers(req.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", csp); // Next.js reads the nonce from here
-  const res = NextResponse.next({ request: { headers } });
+  // "/fr/about" is "/about" in French (lib/i18n.ts: splitLang); the page reads the address itself.
+  const at = splitLang(req.nextUrl.pathname);
+  const to = at.lang && isTranslatedPath(at.path) ? Object.assign(req.nextUrl.clone(), { pathname: at.path }) : null;
+  const res = to ? NextResponse.rewrite(to, { request: { headers } }) : NextResponse.next({ request: { headers } });
   res.headers.set("Content-Security-Policy", csp);
   return res;
 }

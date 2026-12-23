@@ -3,7 +3,7 @@
 // Answers live in a ref as well as state so the timer callback and
 // "Finish now" always see the latest values (no stale closures).
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { Problem } from "@/lib/problem";
 import { grade, lineNudge, score, fmtScore, boardMarks, rightAnswer, givenAnswer, answered, repeatsAnswer, type Given } from "@/lib/grade";
 import { saveResult } from "@/lib/progress";

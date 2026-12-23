@@ -4,7 +4,7 @@
 // once) or printed with the answer key on its own page. Seeded: the sheet
 // number and options in the address bar always give the same sheet.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { makeWorksheet, WS_OPS, type WsProblem } from "@/lib/tools";
 import { saveResult } from "@/lib/progress";
 import { useT } from "@/lib/lang";

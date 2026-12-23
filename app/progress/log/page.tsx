@@ -2,7 +2,7 @@
 // The problem log (P2-2): every problem answered in a recorded run, by day, with a way to open
 // it again — regenerated from its reference, like review problems — with the answer and solution.
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import MathText from "@/components/MathText";
 import FunctionGraph from "@/components/FunctionGraph";
 import { cannedById } from "@/lib/canned";

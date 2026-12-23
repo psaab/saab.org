@@ -5,7 +5,7 @@
 import {
   PICTURE_CSP, PICTURE_DIRS, SECURITY_HEADERS, darkCookie, exportedFiles, isCms, newNonce, pageCsp, preparePage,
 } from "./security.js";
-import { langCookie, pageLang } from "./i18n.js";
+import { isTranslatedPath, langCookie, pageLang, splitLang } from "./i18n.js";
 
 export interface StoredFile {
   contentType: string;
@@ -26,6 +26,13 @@ export async function serveExport(request: Request, find: FindFile): Promise<Res
   let path: string;
   try { path = decodeURIComponent(new URL(request.url).pathname); } catch { return plain(400, "Bad Request"); }
   if (path.includes("\0") || path.includes("\\") || path.split("/").includes("..")) return plain(400, "Bad Request");
+  // "/fr/…" is the same file as "/…", served in French (lib/i18n.ts: splitLang). A page that has
+  // no translation has no such address.
+  // (The router asks for the home page's data as "/fr.txt": it is "/index.txt".)
+  path = path.replace(/^\/(fr|es|ar)\.txt$/, "/$1/index.txt");
+  const at = splitLang(path), fixed = at.lang && isTranslatedPath(at.path) ? at.lang : null;
+  if (at.lang && !fixed) return new Response(null, { status: 308, headers: { ...SECURITY_HEADERS, Location: at.path } });
+  path = at.path;
 
   let file = "", stored: StoredFile | null = null, status = 200;
   for (const f of exportedFiles(path)) {
@@ -64,6 +71,9 @@ export async function serveExport(request: Request, find: FindFile): Promise<Res
   headers.Vary = "Cookie";
   if (isCms(path)) headers["Referrer-Policy"] = "no-referrer";
   const cookie = request.headers.get("Cookie");
-  const page = preparePage(await body.text(), nonce, darkCookie(cookie), pageLang(path, langCookie(cookie)));
+  // (The address search engines are given has no trailing slash and no ".html".)
+  const bare = path.replace(/(?:\/index)?\.html$/, "").replace(/\/+$/, "") || "/";
+  const page = preparePage(await body.text(), nonce, darkCookie(cookie), fixed ?? pageLang(path, langCookie(cookie)),
+    status === 200 && isTranslatedPath(bare) ? bare : undefined);
   return new Response(request.method === "HEAD" ? null : page, { status, headers });
 }

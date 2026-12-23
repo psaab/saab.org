@@ -59,6 +59,64 @@ test("Convex: the title and description are served in the cookie's language", ()
   assert.strictEqual(unescapeHtml("a &amp; &quot;b&quot; &#x27;c&#x27; &lt;d&gt;"), "a & \"b\" 'c' <d>");
 });
 
+test("Convex: a page says which address it is and where it is in the other languages", () => {
+  const html = '<!DOCTYPE html><html lang="en" data-theme="light"><head><title>T</title></head><body></body></html>';
+  assert.ok(!preparePage(html, "N", false, "fr").includes("canonical"));
+  const en = preparePage(html, "N", false, "en", "/test/fraction"), ar = preparePage(html, "N", false, "ar", "/");
+  assert.ok(en.includes('<link rel="canonical" href="https://tests.saab.org/test/fraction"/>'));
+  assert.ok(en.includes('<link rel="alternate" hreflang="fr" href="https://tests.saab.org/fr/test/fraction"/>'));
+  assert.ok(en.includes('<link rel="alternate" hreflang="x-default" href="https://tests.saab.org/test/fraction"/></head>'));
+  assert.ok(ar.includes('<link rel="canonical" href="https://tests.saab.org/ar"/>') && ar.includes('hreflang="en" href="https://tests.saab.org/"/>'));
+  assert.strictEqual(en.match(/hreflang=/g)!.length, 5);
+});
+
+test("a language's own address: /fr/… is the same page in French", async () => {
+  const { splitLang, langPath } = await import("../lib/i18n.js");
+  assert.deepStrictEqual(splitLang("/fr/test/fraction"), { lang: "fr", path: "/test/fraction" });
+  assert.deepStrictEqual(splitLang("/ar"), { lang: "ar", path: "/" });
+  assert.deepStrictEqual(splitLang("/es/"), { lang: "es", path: "/" });
+  for (const p of ["/", "/french", "/en/about", "/test/fr", "/arx"]) assert.deepStrictEqual(splitLang(p), { lang: null, path: p });
+  assert.strictEqual(langPath("fr", "/"), "/fr");
+  assert.strictEqual(langPath("fr", "/?level=grade3#stickers"), "/fr?level=grade3#stickers");
+  assert.strictEqual(langPath("es", "/fr/test/fraction?o=2"), "/es/test/fraction?o=2");
+  assert.strictEqual(langPath("en", "/ar/about"), "/about");
+  assert.strictEqual(langPath("ar", "/cms"), "/cms");
+
+  const { serveExport } = await import("../lib/static-serve.js");
+  const page = '<!DOCTYPE html><html data-title-fr="À propos" lang="en" data-theme="light"><head><title>About</title></head><body></body></html>';
+  const asked: string[] = [];
+  const find = async (f: string) => { asked.push(f); return f === "/about.html" || f === "/cms.html" || f === "/index.html" ? { contentType: "text/html; charset=utf-8", open: async () => new Response(page) } : null; };
+  const get = (path: string, cookie = "") => serveExport(new Request(`https://x${path}`, { headers: cookie ? { Cookie: cookie } : {} }), find);
+  const fr = await get("/fr/about"), frText = await fr.text();
+  assert.strictEqual(fr.status, 200);
+  assert.ok(asked.includes("/about.html") && !asked.some((f) => f.startsWith("/fr")));
+  assert.ok(frText.includes('<html lang="fr" dir="ltr"') && frText.includes("<title>À propos</title>") && frText.includes('rel="canonical" href="https://tests.saab.org/fr/about"'));
+  // The address wins over the cookie; without one, the cookie decides, and the page names its own address.
+  assert.ok((await (await get("/fr/about", "saab-lang=ar")).text()).includes('<html lang="fr"'));
+  assert.ok((await (await get("/about", "saab-lang=fr")).text()).includes('rel="canonical" href="https://tests.saab.org/fr/about"'));
+  assert.ok((await (await get("/about")).text()).includes('rel="canonical" href="https://tests.saab.org/about"'));
+  assert.ok((await (await get("/es")).text()).includes('rel="canonical" href="https://tests.saab.org/es"'));
+  asked.length = 0; await get("/fr.txt"); assert.deepStrictEqual(asked.slice(0, 1), ["/index.txt"]);
+  // A page with no translation has no such address; a missing page names none.
+  const cms = await get("/fr/cms");
+  assert.strictEqual(cms.status, 308); assert.strictEqual(cms.headers.get("Location"), "/cms");
+  assert.ok(!(await (await get("/cms")).text()).includes("canonical"));
+});
+
+test("links inside the site keep the visitor's language: components/Link.tsx, not next/link", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const bad: string[] = [];
+  const walk = (dir: string) => {
+    for (const f of readdirSync(dir, { withFileTypes: true })) {
+      const p = `${dir}/${f.name}`;
+      if (f.isDirectory()) { if (p !== "app/admin") walk(p); }
+      else if (/\.tsx?$/.test(f.name) && p !== "components/Link.tsx" && /from "next\/link"/.test(readFileSync(p, "utf8"))) bad.push(p);
+    }
+  };
+  walk("app"); walk("components");
+  assert.deepStrictEqual(bad, []);
+});
+
 test("Convex: URL paths map to exported files", () => {
   assert.deepStrictEqual(exportedFiles("/"), ["/index.html"]);
   assert.deepStrictEqual(exportedFiles("/test/calculus"), ["/test/calculus.html", "/test/calculus/index.html"]);

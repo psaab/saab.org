@@ -3,7 +3,7 @@
 // (lib/play.ts); the skill map, pets and the grown-ups page are views of the same local record.
 // Nothing here has its own scoring: levels and the review queue are lib/learning.ts's.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { PLAY } from "@/lib/features";
 import { LEVELS as LEVEL_NAMES, dayKey, dueItems, loadLearning, skillKey, toMastered, type Store } from "@/lib/learning";
 import { loadLog } from "@/lib/problemlog";

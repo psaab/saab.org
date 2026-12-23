@@ -5,7 +5,7 @@
 // and stay editable for corrections. Empty cells are never "right" (the
 // original addition table counted an empty 0+0 as correct).
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { saveResult } from "@/lib/progress";
 import ToyBox from "@/components/kid/Toys";
 import { useT } from "@/lib/lang";

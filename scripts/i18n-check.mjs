@@ -1,14 +1,16 @@
 // Every page, and a test of every phrase book, in another language (docs/I18N.md).
 //   LOCALE=fr node scripts/i18n-check.mjs <base url> <screenshot dir>       (fr, es, ar)
-//   ONLY=/play,/test/hsm  limits it;  PHONE=1 uses a phone-sized window;  PROBLEMS=n per test (default 4)
+//   ADDRESS=1 opens each page at the language's own address (/fr/play) with no cookie, as a search
+//   engine does;  ONLY=/play,/test/hsm  limits it;  PHONE=1 uses a phone-sized window;  PROBLEMS=n per test (default 4)
 // Fails for every sentence shown that the phrase books have no line for (window.__i18nMiss), for a
-// page that is wider than its window, and for a page whose lang or dir is not the language's.
+// page that is wider than its window, for a page whose lang or dir is not the language's, and
+// for a page whose address is not the language's (/fr/…).
 // Needs the headless Chrome of the other checks (CDP on 127.0.0.1:9222); never run two checks at once.
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const [base, out] = process.argv.slice(2);
 if (!base || !out) { console.error("usage: LOCALE=fr node scripts/i18n-check.mjs <base url> <screenshot dir>"); process.exit(2); }
-const lang = process.env.LOCALE ?? "fr", phone = !!process.env.PHONE, perTest = +(process.env.PROBLEMS ?? 4);
+const lang = process.env.LOCALE ?? "fr", phone = !!process.env.PHONE, address = !!process.env.ADDRESS, perTest = +(process.env.PROBLEMS ?? 4);
 const PAGES = ["/", "/?level=grade3", "/?level=middle", "/?level=college", "/?level=other", "/play", "/review", "/progress", "/progress/log", "/progress/report", "/tools", "/worksheet", "/about"];
 const TESTS = ["fraction", "percent", "lineq", "factor", "probability", "coordinate-plot", "moe-termumformen", "moe-defabl", "hsm", "mathcounts", "mathcounts-bank", "calculus", "actuarial", "dmv", "vocab-sat", "vocab-toefl", "vocab-french", "vocab-german",
   "grade3-2020a-1", "grade3-ch7", "grade3-money", "grade3-ch10", "grade3-ch11", "grade3-ch12", "grade3-customary", "word-problems", "elementary"];
@@ -29,7 +31,7 @@ const cmd = (method, params = {}) => new Promise((r) => { const id = ++seq; pend
 const ev = async (e) => (await cmd("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true })).result.result?.value;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await cmd("Page.enable"); await cmd("Runtime.enable");
-await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `document.cookie='saab-lang=${lang};path=/';document.cookie='saab-theme=light;path=/';window.confirm=()=>true;window.alert=()=>{};` });
+await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `${address ? "" : `document.cookie='saab-lang=${lang};path=/';`}document.cookie='saab-theme=light;path=/';window.confirm=()=>true;window.alert=()=>{};` });
 const [w, h] = phone ? [390, 844] : [1024, 900];
 await cmd("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: phone });
 
@@ -37,7 +39,7 @@ await cmd("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceSca
 const LOOK = `(() => {
   const d = document.documentElement, wide = d.scrollWidth > innerWidth + 1;
   const over = wide ? [...document.querySelectorAll("main *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1); }).slice(0, 3).map((e) => e.tagName + "." + e.className + ": " + (e.innerText || "").slice(0, 50)) : [];
-  return { lang: d.lang, dir: d.dir, wide, over, miss: [...(window.__i18nMiss || [])] };
+  return { lang: d.lang, dir: d.dir, at: location.pathname, wide, over, miss: [...(window.__i18nMiss || [])] };
 })()`;
 // One step of a test: start it, or answer the problem on screen wrongly so its hints and solution show.
 const STEP = `(async () => {
@@ -63,7 +65,8 @@ let bad = 0;
 const missed = new Map();
 for (const path of paths) {
   errors.length = 0;
-  await cmd("Page.navigate", { url: base + path });
+  if (address) await cmd("Network.clearBrowserCookies");
+  await cmd("Page.navigate", { url: base + (address ? `/${lang}${path.replace(/^\/(?=$|\?)/, "")}` : path) });
   await sleep(2600);
   const steps = path.startsWith("/test/") ? perTest + 1 : 0;
   for (let k = 0; k < steps; k++) { await ev(STEP); await sleep(500); }
@@ -79,6 +82,7 @@ for (const path of paths) {
   if (!s) probs.push("the page did not answer");
   else {
     if (s.lang !== lang || s.dir !== (lang === "ar" ? "rtl" : "ltr")) probs.push(`lang=${s.lang} dir=${s.dir}`);
+    if (lang !== "en" && !new RegExp(`^/${lang}(/|$)`).test(s.at)) probs.push(`address ${s.at}`);
     if (s.wide) probs.push(`wider than the window: ${s.over.join(" | ")}`);
     const miss = s.miss;
     for (const m of miss) { if (!missed.has(m)) missed.set(m, path); }

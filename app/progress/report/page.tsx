@@ -2,7 +2,7 @@
 // A printable progress report (docs/UX_RESEARCH.md P6), from this browser's
 // data, or from a shared link (#r=…, never sent to the server).
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { loadResults } from "@/lib/progress";
 import { LEVELS, loadLearning } from "@/lib/learning";
 import { decodeReport, encodeReport, makeReport, type Report } from "@/lib/report";

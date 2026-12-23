@@ -2,7 +2,7 @@
 // Practice your own word list. The file is read in the browser only (1 MB cap,
 // never uploaded) — replaces the original fup.cgi/fup2.cgi server uploads.
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import Runner from "@/components/Runner";
 import { mulberry32 } from "@/lib/rng";
 import { VOCAB_LANG, loadVocab, vocabTest, type Rows } from "@/lib/banks";

@@ -236,6 +236,10 @@ sentence, in the phrase books `data/i18n/<lang>/<book>.json` (`core` on every pa
 `drills`, `hsm`, `mathcounts`, `calculus`, `actuarial`, `other` when a test of that book is
 used), where a key is the English sentence with every number and formula as a slot (`⟦1⟧`). So:
 
+- **Links inside the site use `components/Link.tsx`**, not `next/link`: every translated page has
+  an address per language (`/fr/test/fraction`; docs/I18N.md, "A language's own address") and that
+  link keeps the visitor in theirs. Read the page's own path with `splitLang(…).path`
+  (`lib/i18n.ts`), since `usePathname()` and `location.pathname` include the language.
 - **Done means translated.** Before calling any feature or update finished: `npm run i18n`
   prints 0 missing for every book in every language, `npm test` passes, and the pages you
   touched pass `scripts/i18n-check.mjs` in fr, es and ar (Arabic also for layout: it is right

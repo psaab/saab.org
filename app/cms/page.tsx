@@ -5,7 +5,7 @@
 // the owner merges and deploys. The token stays in this tab only (sessionStorage), never kept on the device:
 // a long-lived copy would be a prize for any script that ever ran on this origin.
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import CannedBanks, { type Backend } from "@/components/admin/CannedBanks";
 import { GitHub, REPO, imageFromBranch, loadBanks, openSessions, saveBank, uploadImage, whoAmI, type Session, type Who } from "@/lib/github-cms";
 import type { CannedBank } from "@/lib/canned";

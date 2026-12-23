@@ -2,7 +2,7 @@
 // Home: pick a level ("What are you studying?"), then a test from a compact
 // list grouped by subject (lib/levels.ts). Search looks across every level.
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { CATALOG, type Entry } from "@/lib/catalog";
 import { LEVELS as STAGES, levelCount, levelOf, type Level } from "@/lib/levels";
 import { loadResults, type Result } from "@/lib/progress";
