@@ -319,7 +319,8 @@ PLAIN_FIX = [(re.compile(a), b) for a, b in [
     (r"(?<![\d+])(\d+) ?\+ ?50 ?= ?\1\. (?=In fact)", ""),  # p512: "204+50=204.", left over from p511, whose tilted squares it adds
     (r"(s\[k\]= r\*a \* \( \(1-r\^k\)/\(1-r\) \+ r\^\(k-1\)\)\s*<br>\s*)\1", r"\1"),                                # p424: a line given twice
     (r"2/3 \( ?1- ?\(1/4\)\^k\) a (?=if we)", r"2/3 * a * (1- (1/4)^k) "),                                    # p424
-    (r"area of the sqaure and r", "area of the square and r"), (r"(and k by \d+ to) to obtain", r"\1 obtain"),  # p424
+    (r"(and k by \d+ to) to obtain", r"\1 obtain"),  # p424
+    (r"\b([Ss])qaure", r"\1quare"),  # nine templates: p159, p412, p423, p509, p544, p546, p547, p553, Problem154
     (r"Sqr\[t\]", "Sqrt[3]"),                                                                               # p208
 ]]
 MI = {"λ": r"\lambda", "Φ": r"\Phi"}
