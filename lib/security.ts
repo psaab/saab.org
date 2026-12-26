@@ -60,11 +60,32 @@ export const SITE_SUFFIX = " — saab.org";
 export const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const unescapeHtml = (s: string) => s.replace(/&(lt|gt|quot|#x27|#39|amp);/g, (_, e: string) => ({ lt: "<", gt: ">", quot: '"', "#x27": "'", "#39": "'", amp: "&" })[e]!);
 
+// The card a link shows in a message (iMessage, WhatsApp, Slack, …): the page's own title and
+// description, which are in its language, and a picture without words: the test's
+// (scripts/share-cards.mjs), or the site's. No og:url: some apps open that address instead of the
+// one that was sent, and a shared test's problems are in what it leaves out ("?p=…").
+const LOCALES: Record<string, string> = { en: "en_US", fr: "fr_FR", es: "es_ES", ar: "ar_AR" };
+export const cardOf = (path: string) => `/og/${/^\/test\/([\w-]+)$/.exec(path)?.[1] ?? "home"}.png`;
+function shareTags(html: string, path: string, lang: string): string {
+  // (Both are taken from the page as they are: already escaped for an attribute, except quotes.)
+  const quoted = (s: string) => s.replace(/"/g, "&quot;");
+  const title = quoted(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? ""), desc = /<meta name="description" content="([^"]*)"/.exec(html)?.[1];
+  if (!title) return "";
+  const name = title.endsWith(SITE_SUFFIX) ? title.slice(0, -SITE_SUFFIX.length) : title;
+  const og = (p: string, v: string) => `<meta property="og:${p}" content="${v}"/>`;
+  return og("type", "website") + og("site_name", "saab.org") + og("title", name) + (desc ? og("description", desc) : "") + og("locale", LOCALES[lang] ?? LOCALES.en!)
+    + og("image", SITE_ORIGIN + cardOf(path)) + og("image:type", "image/png") + og("image:width", "1200") + og("image:height", "630") + og("image:alt", name)
+    + `<meta name="twitter:card" content="summary_large_image"/>`;
+}
+
 // `path`: the page's address without a language ("/test/fraction"), for a page that has one in
-// every language; its links for search engines are added (headLinks).
+// every language; its links for search engines (headLinks) and its card (shareTags) are added.
 export function preparePage(html: string, nonce: string, dark: boolean, lang = "en", path?: string): string {
   let out = html.replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`);
-  if (path !== undefined) out = out.replace("</head>", () => headLinks(path, /^(fr|es|ar)$/.test(lang) ? lang : "en") + "</head>");
+  if (path !== undefined) {
+    const l = /^(fr|es|ar)$/.test(lang) ? lang : "en", more = headLinks(path, l) + shareTags(html, path, l);
+    out = out.replace("</head>", () => more + "</head>");
+  }
   if (dark) out = out.replace(/(<html\b[^>]*?)\sdata-theme="light"/, '$1 data-theme="dark"');
   // (A page with no file of its own in the language: the English one, which puts itself in the
   // language once its phrase book has loaded.)

@@ -53,7 +53,7 @@ test("Convex: a page says which address it is and where it is in the other langu
   const en = preparePage(html, "N", false, "en", "/test/fraction"), ar = preparePage(html, "N", false, "ar", "/");
   assert.ok(en.includes('<link rel="canonical" href="https://tests.saab.org/test/fraction"/>'));
   assert.ok(en.includes('<link rel="alternate" hreflang="fr" href="https://tests.saab.org/fr/test/fraction"/>'));
-  assert.ok(en.includes('<link rel="alternate" hreflang="x-default" href="https://tests.saab.org/test/fraction"/></head>'));
+  assert.ok(en.includes('<link rel="alternate" hreflang="x-default" href="https://tests.saab.org/test/fraction"/>'));
   assert.ok(ar.includes('<link rel="canonical" href="https://tests.saab.org/ar"/>') && ar.includes('hreflang="en" href="https://tests.saab.org/"/>'));
   assert.strictEqual(en.match(/hreflang=/g)!.length, 5);
 });

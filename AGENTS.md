@@ -87,6 +87,7 @@ data/
   dmv.json, vocab-*.json
 public/banks/     pictures referenced by bank problems (copied from the legacy tree)
 public/dict/      the original's lookup dictionary (Webster 1913) by first letter
+public/og/        the picture a link to each test shows in a message (scripts/share-cards.mjs)
 public/mathjax/   MathJax, copied from node_modules at build time (git-ignored)
 scripts/
   import-banks.py runs the original Perl templates (scripts/legacy/*-harness.pl) and the
@@ -281,6 +282,16 @@ gives a quest. `KID_TESTS` in `lib/features.ts` turns it off for the site. A tes
 Elementary level needs a quest in `QUESTS` (`tests/kid.test.ts` fails without one). After a
 change, play the tests with `node scripts/kid-check.mjs <baseUrl> <outdir>` and look at the
 screenshots.
+
+## Link previews (iMessage, WhatsApp, Slack)
+
+A link to the site shows a card: `shareTags` (lib/security.ts) adds Open Graph tags to every page as
+it is served, with the page's own title and description (so they are in its language) and a
+picture. The pictures are `public/og/<test id>.png` and `home.png` for the other pages, drawn by
+`node scripts/share-cards.mjs <baseUrl> [ids]` from the site's fonts and MathJax. They have no
+sentences in them, so one serves every language. **A new test needs a line in `CARDS` there**
+(`tests/share.test.ts` fails without its picture). There is no `og:url` on purpose: an app that opens
+it would lose the problems of a shared link (`?p=…`).
 
 ## Math speech (MathJax 4 + speech rule engine)
 
