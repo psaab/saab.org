@@ -91,6 +91,8 @@ public/mathjax/   MathJax, copied from node_modules at build time (git-ignored)
 scripts/
   import-banks.py runs the original Perl templates (scripts/legacy/*-harness.pl) and the
                   maths-online data scripts (moe-extract.js); sanitizes; MathJax-checks
+  plainmath.py    used by import-banks.py: math the originals typed as text ("Pi R^2/2", x<sup>2</sup>,
+                  ∫, <math>) -> LaTeX
   import-data.py  vocabulary and DMV
   copy-mathjax.mjs  self-hosts MathJax into public/mathjax (runs before dev/build/start)
 docs/AUDIT.md     audit of every original CGI (details in docs/audit/)
@@ -167,6 +169,10 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   `scripts/copy-mathjax.mjs` copies it from node_modules into
   `public/mathjax/` (git-ignored) before dev/build/start — no CDN, the CSP
   stays `'self'`. `npm test` parses every test's formulas with MathJax.
+  Math that the originals typed as text is converted on import by
+  `scripts/plainmath.py` (`mathify`; MATHCOUNTS "full", engine banks "symbols", maths online
+  "moe"); fix a wrong conversion there. `tests/plainmath.test.ts` fails when a power, root,
+  integral, π or Greek letter reaches any test as plain text.
   New graphs are SVG (FunctionGraph); the original pre-rendered pictures
   are only used for imported problems.
 - **Bank-backed tests are configuration.** A test over imported templates

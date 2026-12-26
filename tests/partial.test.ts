@@ -41,7 +41,7 @@ test("puzzles are boards: right sizes, deterministic, no pair repeated across bo
   }
   // termumformen: the variable letter is drawn per board
   const tt = MOE_TESTS.find((x) => x.id === "moe-termumformen")!;
-  const letter = async (s: number) => (await tt.gen(s, 1, []))[0].board!.left.join().match(/<i>([a-z])<\/i>/)?.[1];
+  const letter = async (s: number) => (await tt.gen(s, 1, []))[0].board!.left.join().replace(/\\text\{[^}]*\}|\\[a-zA-Z]+/g, "").match(/[a-z]/)?.[0];
   const letters = new Set(await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(letter)));
   assert.ok(letters.size > 1, "variable letter never changes");
 });

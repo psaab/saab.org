@@ -21,6 +21,7 @@ Never hand-edit generated files in `data/banks/*.json`, `data/vocab-*.json`, `da
 1. **Locate the broken template** in `data/banks/` (note suite, kind, and `id` like `p42`) and inspect the original source under `./saab/` (read-only).
 2. **Choose the right fix layer** in `scripts/import-banks.py`:
    - **General markup/LaTeX bug** (affects many templates): fix in `Clean` (HTML tag whitelist) or `fix_math` (TeX normalization).
+   - **Math typed as text** ("Pi R^2/2", `x<sup>2</sup>`, `<math>`): fix the lexer or the formula builder in `scripts/plainmath.py`; an unbalanced bracket in one MATHCOUNTS template goes in its `PLAIN_FIX`. A changed formula changes phrase-book keys: run `npm run i18n` after re-importing.
    - **Single-template typo/unbalanced delimiter**: add a commented entry to `ENGINE_PATCH` explaining what was broken in the original template.
    - **Unusable/empty original template**: add to `ENGINE_DROP` with a comment.
    - **Perl 5.40 / harness issue**: fix in `scripts/legacy/engine-harness.pl`, `mc-harness.pl`, `mc157-harness.pl`, or `moe-extract.js`. Keep Perl hash-order pinning intact for reproducible output.

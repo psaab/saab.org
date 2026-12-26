@@ -15,6 +15,8 @@ and any pictures under public/banks/<bank>/.
 """
 import glob, hashlib, html, json, os, re, shutil, subprocess, sys
 from html.parser import HTMLParser
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from plainmath import mathify
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SAAB = os.path.join(ROOT, "saab")
@@ -237,6 +239,8 @@ def normalize(s):
     s = re.sub(r"(?i)<applet[\s\S]*?</applet>|<input[^>]*>", "", s)
     s = re.sub(r"\\begin\{(center|description)\}|\\end\{(center|description)\}", "", s)
     s = re.sub(r"\\item\[([^\]]*)\]", r"<br><b>\1</b> ", s)
+    s = re.sub(r"\\item[a-z]?\s*\{([^{}]*)\}?", r"<br>\1 ", s)  # "\item{(i)}", "\itema{(iii) ..."
+    s = re.sub(r"\\vskip\s*[\d.]+\s*(?:true)?in\b", " ", s)
     # LaTeX text markup MathJax never handled (it only typesets math):
     # \begin{tabular} layout tables (pictures side by side) -> HTML tables,
     # {\bf x} / {\it x} / \textbf{x} outside math -> <b>/<i>.
@@ -339,7 +343,7 @@ TYPOS = [
     (re.compile(r"\b(less|greater|more) than a right angles\b"), r"\1 than a right angle"),
     (re.compile(r"\blength of rectangular\b"), "length of a rectangular"),
     (re.compile(r"(^|[.!?]\s+|<br>\s*)it is clear\b"), r"\1It is clear"),
-    (re.compile(r"(<br>\s*)+\.\s*(?=<br>|$)"), ""),   # a lone "." on its own line
+    (re.compile(r"(?:(?:<br>\s*)+\.\s*)+(?=<br>|$)"), lambda m: m.group(0) if m.group(0).count(".") > 1 else ""),  # a lone "." on its own line (several are a "and so on")
 ]
 def fix_typos(r):
     parts = re.split(r"(\\\(.*?\\\)|\\\[.*?\\\])", r, flags=re.S)  # leave formulas alone
@@ -436,7 +440,16 @@ def mathcounts():
         rnd = re.match(r"^\((Sprint|Target|Team|Countdown)\)\s*", q0)
         for v in vs: v["q"] = re.sub(r"^\((Sprint|Target|Team|Countdown)\)\s*", "", v["q"])
         items.append({"id": f[:-4], "topic": TOPIC.get(topic_of.get(f), ""), "round": rnd.group(1) if rnd else "", "v": vs})
-    write("mathcounts", items, errors)
+    write("mathcounts", typed_math(items, "full"), errors)
+
+def typed_math(items, mode):
+    """Math the originals typed as text -> LaTeX (scripts/plainmath.py). A choice list is converted when one of its
+    entries has markup or a root / pi; plain ones ("3/4") stay, as the answer may be typed."""
+    for it in items:
+        for v in it["v"]:
+            v["q"], v["s"] = mathify(v["q"], mode), mathify(v["s"], mode)
+            if any(re.search(r"<su[pb]>|<math|(?i:sqrt)|\bPi\b|\^", c) for c in [v["a"], *v["d"]]): v["a"], v["d"] = mathify(v["a"], mode), [mathify(c, mode) for c in v["d"]]
+    return items
 
 def write(name, items, errors):
     os.makedirs(OUT, exist_ok=True)
@@ -453,7 +466,7 @@ def mathcounts157():
     rows = run_harness(["perl", "scripts/legacy/mc157-harness.pl", "saab/mathdrills/mathc_table.cgi", *map(str, SEEDS)])
     by, errors = item_variants(rows, lambda src: None)
     items = [{"id": f, "v": vs} for f, vs in sorted(by.items(), key=lambda kv: int(re.search(r"\d+", kv[0]).group()))]
-    write("mathcounts157", items, errors)
+    write("mathcounts157", typed_math(items, "full"), errors)
 
 # ---------------------------------------------------------------- maths online
 MOE = os.path.join(SAAB, "moe", "moe", "tests")
@@ -488,7 +501,7 @@ def moe():
             shutil.copyfile(path, os.path.join(dst_root, rel))
             return "/banks/moe/" + rel
         # The English pages kept German connectives in set definitions ("x = 3 oder x = 4").
-        H = lambda h: re.sub(r"(?<=\s)(oder|und)(?=\s)", lambda m: {"oder": "or", "und": "and"}[m.group(1)], sanitize(unwrap_cells(h or ""), img))
+        H = lambda h: mathify(re.sub(r"(?<=\s)(oder|und)(?=\s)", lambda m: {"oder": "or", "und": "and"}[m.group(1)], sanitize(unwrap_cells(h or ""), img)), "moe")
         title = re.sub(r"\s*-\s*(multiple choice test.*|puzzle|association of categories|interactive test)$", "", t.get("title") or "", flags=re.I).strip()
         e = {"id": "moe-" + os.path.basename(t["file"])[:-5], "title": title, "format": t["format"]}
         if t["format"] in ("mc-single", "mc-multi"):
@@ -611,6 +624,11 @@ ENGINE_PATCH = {
 # "\(\beta\)" became "<br/>beta" when they were written; the formulas also had
 # no delimiters, so the page showed raw TeX. Rebuilt from their solutions.
 GREEK_BR = (r"<br\s*/?>\s*(theta|alpha|beta|Lambda|lambda)\b", r"\\(\\\1\\)")
+# The same slip in every other examc template: " alpha=2" on a line of its own -> \alpha=2 (typed_math makes it a formula).
+EXAMC_BR = (r"<br\s*/?>\s*(theta|alpha|beta|Lambda|lambda|gamma|hat(?= [A-Z]))(?![A-Za-z])", r" \\\1")
+EXAMC_AND = (r"\\alpha and\s+theta\b", r"\\alpha and \\theta")
+EXAMC_HAT = (r"(?:<br\s*/?>\s*)?(?<![\\\w])hat beta_(\d)", r"\\(\\hat\\beta_\1\\)")
+EXAMC_MEAN = (r"mean Lambda\b", r"mean \\Lambda")
 def _ler(m):  # p54: "E[X^d] - \right)": the d(1-F(d)) term is missing on three lines
     s = m.group(0); d = re.search(r"F\((\d+)\) =\s*([\d.]+)", s)
     if not d: return s
@@ -692,7 +710,7 @@ def engine_items(specs, lib, item_id=lambda f: os.path.basename(f)[:-4]):
         if r["file"] in ENGINE_DROP: r["error"] = "dropped: broken in the original"; continue
         if ENGINE_SKIP.get(r["file"], lambda _r: False)(r): r["skip"] = True; continue
         # The elementary series (2021–23) shares a few slips of English across many templates.
-        for pat, rep in (ELEMENTARY_WORDING if r["file"].startswith("forab/allforabtest/") else ()) + tuple(ENGINE_PATCH.get(r["file"], ())):
+        for pat, rep in (ELEMENTARY_WORDING if r["file"].startswith("forab/allforabtest/") else ()) + tuple(ENGINE_PATCH.get(r["file"], ())) + ((EXAMC_HAT, EXAMC_BR, EXAMC_AND, EXAMC_MEAN) if r["file"].startswith("actuarial/examc/") else ()):
             fix = lambda s: re.sub(pat, rep, s) if isinstance(s, str) else s
             r["prompt"], r["solution"], r["correct_value"] = fix(r.get("prompt")), fix(r.get("solution")), fix(r.get("correct_value"))
             r["choices"] = [fix(c) for c in (r.get("choices") or [])]
@@ -753,7 +771,7 @@ def engine(only=None):
         if only and suite != only: continue
         items, errors = engine_items([f"{d}:1-{cap}"], FORAB_LIB if suite == "elementary" else [])
         os.makedirs(os.path.join(OUT, suite), exist_ok=True)
-        write(f"{suite}/{kind}", items, errors)
+        write(f"{suite}/{kind}", items if suite == "elementary" else typed_math(items, "symbols"), errors)
     if only in (None, "elementary"): forab()
 
 def forab():

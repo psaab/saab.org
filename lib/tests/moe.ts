@@ -90,10 +90,10 @@ function pairProblems(r: Rng, t: MoeTest & { why: string[] }, n: number): Proble
     let board = fixedSet ? shuffle(r, pool) : picks.slice(k * size, (k + 1) * size).map((i) => pool[i]);
     let why = board.map((p) => t.why[p.i] ?? "");
     if (t.id === "moe-termumformen") { // the original picks a fresh variable letter for every board
-      const v = pick(r, VARS), sub = (h: string) => h.replaceAll("<i>x</i>", `<i>${v}</i>`);
-      // In the explanations, the letter x inside \(…\) math.
+      const v = pick(r, VARS);
+      // The letter x inside \(…\) math, on the tiles and in the explanations.
       const subTex = (h: string) => h.replace(/\\\((.*?)\\\)/g, (m) => m.replace(/(?<![a-zA-Z\\])x(?![a-zA-Z])/g, v));
-      board = board.map((p) => ({ ...p, l: sub(p.l), r: sub(p.r) }));
+      board = board.map((p) => ({ ...p, l: subTex(p.l), r: subTex(p.r) }));
       why = why.map(subTex);
     }
     const order = shuffle(r, board.map((_, i) => i)); // order[j] = pair shown as right tile j

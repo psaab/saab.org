@@ -107,6 +107,9 @@ Mathematica shell-outs, Java applets, the "trig identities" pop-up buttons.
 - The orphaned elementary one-topic pages are tests of their own.
 - Math is MathJax 4 again; function names and English inside the templates'
   math are typeset as operators and text by the importer.
+- Math the originals typed as text (`Pi R^2/2`, `sqrt(3)`, `x<sup>2</sup>`,
+  integrals built from nested tags, `<math>`), mostly in MATHCOUNTS, maths
+  online and the actuarial exams, is LaTeX now (`scripts/plainmath.py`).
 
 ## Known gaps (not done)
 
