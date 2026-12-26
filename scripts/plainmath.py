@@ -189,6 +189,7 @@ def strong(ts, i, j, mode, whole):
     if not any(t.k in OPERAND for t in r): return False
     if any(t.k in ("sup", "sub", "pow", "sqrt") or t.m == "hard" or t.s in ("±", "+/-", "→", "∈", "∉", "∩", "∪", "√") for t in r): return True
     if mode == "symbols": return False
+    if mode == "full" and any(p.k == "var" and t.k == "open" and t.s == "[" and not t.sp and t.m is not None for p, t in zip(r, r[1:])): return True  # "h[n]"
     n = sum(t.k in ("num", "var", "atom") for t in r)
     var = any(t.k == "var" for t in r)
     if mode == "moe":

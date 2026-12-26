@@ -11,15 +11,17 @@ import { textsOf } from "../scripts/i18n-extract.js";
 
 const HTML_MATH = /\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)/g, MATH = /\\\$|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?:\\\$|[^$\n])+?\$/g;
 const TYPED = /<su[bp]>(?!\s*(?:th|st|nd|rd)\s*<)|<math\b|[∫√πθλσ]|\bsqrt\b|\bPi\b|\\(?:frac|sqrt|int|pi|alpha|beta|theta|lambda|mu|sigma|cdot|times|leq?|geq?)\b|\w\^[\w({]/i;
+// An index in brackets, "h[n]" or "s[12]" for h_n and s_12. (Lower case: "E[X]" is an expected value.)
+const INDEXED = /(?<![A-Za-z])[a-z]\[(?:[a-z]|\d+)(?:[+-]\d+)?\]/;
 /** The first piece of math typed as text, with what is around it. */
 export const typedMath = (s: string, html: boolean): string | null => {
-  const t = s.replace(html ? HTML_MATH : MATH, "⟦⟧").replace(/\((?:typed|entered as) [^)]*\)|(?:any order:|entered as) [\d^ ]+/g, ""), m = TYPED.exec(t);
+  const t = s.replace(html ? HTML_MATH : MATH, "⟦⟧").replace(/\((?:typed|entered as) [^)]*\)|(?:any order:|entered as) [\d^ ]+/g, ""), m = TYPED.exec(t) ?? INDEXED.exec(t);
   return m && t.slice(Math.max(0, m.index - 40), m.index + 50);
 };
 
 test("math typed as text is recognised", () => {
-  for (const s of ["2 Pi R", "x<sup>2</sup>", "∫ sin(x)", "sqrt(3)", "x^2", "\\mu=8"]) assert.ok(typedMath(s, true), s);
-  for (const s of ["\\(\\pi r^{2}\\)", "the n<sup>th</sup> tree", "The Pie shop", "option theta is"]) assert.equal(typedMath(s, true), null, s);
+  for (const s of ["2 Pi R", "x<sup>2</sup>", "∫ sin(x)", "sqrt(3)", "x^2", "\\mu=8", "Let h[n] be", "find s[1647]."]) assert.ok(typedMath(s, true), s);
+  for (const s of ["\\(\\pi r^{2}\\)", "the n<sup>th</sup> tree", "The Pie shop", "option theta is", "E[X]=1800", "\\(h_{n}\\)", "on [0, 5]"]) assert.equal(typedMath(s, true), null, s);
 });
 
 test("imported problems: no math typed as text in any stored version", () => {
