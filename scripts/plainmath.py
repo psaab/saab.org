@@ -315,6 +315,7 @@ PLAIN_FIX = [(re.compile(a), b) for a, b in [
     (r"(?<![(\d])(\d+!\)\*)", r"(\1"), (r"(\d\*\d+/2 \+ 1\))\)", r"\1"),                                       # p513
     (r"\(1/\(2\^\(n-1\)\) \*", r"(1/(2^(n-1))) *"),                                                          # p553
     (r"(?<![\w])a b - ", "ab - "), (r"\b(\d)x\((\d+-\d+)\)", r"\1*(\2)"),                                   # p349, p451
+    (r"(?<![\d+])(\d+) ?\+ ?50 ?= ?\1\. (?=In fact)", ""),  # p512: "204+50=204.", left over from p511, whose tilted squares it adds
     (r"Sqr\[t\]", "Sqrt[3]"),                                                                               # p208
 ]]
 MI = {"λ": r"\lambda", "Φ": r"\Phi"}
