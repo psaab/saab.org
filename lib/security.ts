@@ -62,28 +62,33 @@ export const unescapeHtml = (s: string) => s.replace(/&(lt|gt|quot|#x27|#39|amp)
 
 // The card a link shows in a message (iMessage, WhatsApp, Slack, …): the page's own title and
 // description, which are in its language, and a picture without words: the test's
-// (scripts/share-cards.mjs), or the site's. No og:url: some apps open that address instead of the
-// one that was sent, and a shared test's problems are in what it leaves out ("?p=…").
+// (scripts/share-cards.mjs), or the site's. og:url (WhatsApp wants it) keeps the query: some apps
+// open it instead of the address that was sent, and a shared test's problems are in "?p=…".
 const LOCALES: Record<string, string> = { en: "en_US", fr: "fr_FR", es: "es_ES", ar: "ar_AR" };
-export const cardOf = (path: string) => `/og/${/^\/test\/([\w-]+)$/.exec(path)?.[1] ?? "home"}.png`;
-function shareTags(html: string, path: string, lang: string): string {
+export const cardOf = (path: string) => `/og/${/^\/test\/([\w-]+)$/.exec(path)?.[1] ?? "home"}.jpg`;
+/** The query without what other sites add to a link to follow it around. */
+const ownQuery = (query: string) => {
+  const kept = query.replace(/^\?/, "").split("&").filter((q) => q && !/^(fbclid|gclid|utm_\w+)(=|$)/.test(q));
+  return kept.length ? `?${kept.join("&")}` : "";
+};
+function shareTags(html: string, path: string, lang: string, query: string): string {
   // (Both are taken from the page as they are: already escaped for an attribute, except quotes.)
   const quoted = (s: string) => s.replace(/"/g, "&quot;");
   const title = quoted(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? ""), desc = /<meta name="description" content="([^"]*)"/.exec(html)?.[1];
   if (!title) return "";
   const name = title.endsWith(SITE_SUFFIX) ? title.slice(0, -SITE_SUFFIX.length) : title;
   const og = (p: string, v: string) => `<meta property="og:${p}" content="${v}"/>`;
-  return og("type", "website") + og("site_name", "saab.org") + og("title", name) + (desc ? og("description", desc) : "") + og("locale", LOCALES[lang] ?? LOCALES.en!)
-    + og("image", SITE_ORIGIN + cardOf(path)) + og("image:type", "image/png") + og("image:width", "1200") + og("image:height", "630") + og("image:alt", name)
+  return og("type", "website") + og("site_name", "saab.org") + og("url", attr(pageUrl(path, lang) + ownQuery(query))) + og("title", name) + (desc ? og("description", desc) : "") + og("locale", LOCALES[lang] ?? LOCALES.en!)
+    + og("image", SITE_ORIGIN + cardOf(path)) + og("image:type", "image/jpeg") + og("image:width", "1200") + og("image:height", "630") + og("image:alt", name)
     + `<meta name="twitter:card" content="summary_large_image"/>`;
 }
 
 // `path`: the page's address without a language ("/test/fraction"), for a page that has one in
 // every language; its links for search engines (headLinks) and its card (shareTags) are added.
-export function preparePage(html: string, nonce: string, dark: boolean, lang = "en", path?: string): string {
+export function preparePage(html: string, nonce: string, dark: boolean, lang = "en", path?: string, query = ""): string {
   let out = html.replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`);
   if (path !== undefined) {
-    const l = /^(fr|es|ar)$/.test(lang) ? lang : "en", more = headLinks(path, l) + shareTags(html, path, l);
+    const l = /^(fr|es|ar)$/.test(lang) ? lang : "en", more = headLinks(path, l) + shareTags(html, path, l, query);
     out = out.replace("</head>", () => more + "</head>");
   }
   if (dark) out = out.replace(/(<html\b[^>]*?)\sdata-theme="light"/, '$1 data-theme="dark"');

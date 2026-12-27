@@ -72,6 +72,9 @@ export async function serveExport(request: Request, find: FindFile): Promise<Res
   }
   const body = await stored.open();
   if (!body.ok || !body.body) return plain(502, "Storage error");
+  // (The size of a file sent as it is: WhatsApp wants to know a link's picture is small.)
+  const size = body.headers.get("Content-Length");
+  if (!html && size && !body.headers.get("Content-Encoding") && /^\/og\//.test(file)) headers["Content-Length"] = size;
   if (!html) return new Response(request.method === "HEAD" ? null : body.body, { status, headers });
 
   // A page: a fresh nonce and the theme from the cookie, so never cached.
@@ -83,6 +86,6 @@ export async function serveExport(request: Request, find: FindFile): Promise<Res
   // (The address search engines are given has no trailing slash and no ".html".)
   const bare = path.replace(/(?:\/index)?\.html$/, "").replace(/\/+$/, "") || "/";
   const page = preparePage(await body.text(), nonce, darkCookie(cookie), lang,
-    status === 200 && isTranslatedPath(bare) ? bare : undefined);
+    status === 200 && isTranslatedPath(bare) ? bare : undefined, new URL(request.url).search);
   return new Response(request.method === "HEAD" ? null : page, { status, headers });
 }

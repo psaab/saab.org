@@ -287,11 +287,12 @@ screenshots.
 
 A link to the site shows a card: `shareTags` (lib/security.ts) adds Open Graph tags to every page as
 it is served, with the page's own title and description (so they are in its language) and a
-picture. The pictures are `public/og/<test id>.png` and `home.png` for the other pages, drawn by
+picture. The pictures are `public/og/<test id>.jpg` and `home.jpg` for the other pages, drawn by
 `node scripts/share-cards.mjs <baseUrl> [ids]` from the site's fonts and MathJax. They have no
 sentences in them, so one serves every language. **A new test needs a line in `CARDS` there**
-(`tests/share.test.ts` fails without its picture). There is no `og:url` on purpose: an app that opens
-it would lose the problems of a shared link (`?p=…`).
+(`tests/share.test.ts` fails without its picture). `og:url` keeps the query, because an app that
+opens it would otherwise lose the problems of a shared link (`?p=…`). WhatsApp wants that tag, a JPEG
+and its `Content-Length` (lib/static-serve.ts), and remembers a link it has seen without a card.
 
 ## Math speech (MathJax 4 + speech rule engine)
 

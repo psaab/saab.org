@@ -1,6 +1,6 @@
 // The picture a link to the site shows in iMessage, WhatsApp, Slack, … (Open Graph; the tags are
-// added by lib/security.ts: shareTags). One 1200×630 PNG per test, public/og/<test id>.png, and
-// home.png for every other page. No words in them, so one picture serves every language: the
+// added by lib/security.ts: shareTags). One 1200×630 JPEG per test (WhatsApp is particular about pictures), public/og/<test id>.jpg, and
+// home.jpg for every other page. No words in them, so one picture serves every language: the
 // title and description beside it are the page's own, in its language.
 //   npm run build && npm run serve:static        (the pictures use the site's fonts and MathJax)
 //   node scripts/share-cards.mjs <baseUrl> [id,id…]     (CDP=host:port picks the Chrome)
@@ -142,8 +142,8 @@ try {
       return m.querySelector("[data-mjx-error],mjx-merror,[data-mml-node=merror]") ? "TeX error" : [...m.querySelectorAll("svg")].filter((v) => !v.parentElement.closest("svg")).length > 1 ? "broken into lines" : ""; })()`);
     if (said) bad.push(`${id}: ${said}`);
     const shot = (await cmd("Page.captureScreenshot", { format: "png" })).result.data;
-    const png = await sharp(Buffer.from(shot, "base64")).png({ palette: true, colours: 64, dither: 0, effort: 10 }).toBuffer();
-    writeFileSync(`public/og/${id}.png`, png); bytes += png.length; count++;
+    const jpg = await sharp(Buffer.from(shot, "base64")).jpeg({ quality: 88, chromaSubsampling: "4:4:4" }).toBuffer();
+    writeFileSync(`public/og/${id}.jpg`, jpg); bytes += jpg.length; count++;
   }
   console.log(`${count} pictures, ${Math.round(bytes / 1024)} KB`);
 } finally { await fetch(`http://${C}/json/close/${tab.id}`); ws.close(); }
