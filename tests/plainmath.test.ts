@@ -7,6 +7,7 @@ import assert from "node:assert";
 import { readFileSync, readdirSync } from "node:fs";
 import "./helpers.js";
 import { TESTS } from "../lib/registry.js";
+import { loadBank } from "../lib/legacy.js";
 import { textsOf } from "../scripts/i18n-extract.js";
 
 const HTML_MATH = /\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)/g, MATH = /\\\$|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?:\\\$|[^$\n])+?\$/g;
@@ -24,11 +25,11 @@ test("math typed as text is recognised", () => {
   for (const s of ["\\(\\pi r^{2}\\)", "the n<sup>th</sup> tree", "The Pie shop", "option theta is", "E[X]=1800", "\\(h_{n}\\)", "on [0, 5]"]) assert.equal(typedMath(s, true), null, s);
 });
 
-test("imported problems: no math typed as text in any stored version", () => {
+test("imported problems: no math typed as text in any stored version", async () => {
   const files = ["elementary", "calculus", "actuarial", "hsm"].flatMap((d) => readdirSync(`data/banks/${d}`).filter((f) => !f.includes("index")).map((f) => `${d}/${f}`)).concat("mathcounts.json", "mathcounts157.json");
   const bad: string[] = [];
   for (const f of files) {
-    const items = JSON.parse(readFileSync(`data/banks/${f}`, "utf8")) as { id: string; v: { q: string; a: string; s: string; d: string[] }[] }[];
+    const items = await loadBank(f.replace(/\.json$/, ""));
     if (Array.isArray(items)) for (const it of items) for (const v of it.v) { const m = [v.q, v.a, v.s, ...v.d].map((s) => typedMath(s, true)).find(Boolean); if (m) { bad.push(`${f} ${it.id}: ${m}`); break; } }
   }
   assert.deepEqual(bad, []);

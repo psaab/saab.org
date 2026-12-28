@@ -108,6 +108,22 @@ function typeset(root: HTMLElement) {
   }).catch(() => {});
 }
 
+/** The formulas of an imported problem's text that MathJax can't read, each with its reason (the web editor checks them before a commit). */
+export async function texErrors(html: string): Promise<string[]> {
+  const mj = await loadMathJax(), root = document.createElement("div"), out: string[] = [];
+  root.innerHTML = renderHtmlMath(html.replace(/<img\b[^>]*>/g, "")); // (never in the page; no pictures to fetch)
+  for (const el of root.querySelectorAll<HTMLElement>("span.mj")) {
+    const tex = el.textContent ?? "";
+    const done = queue.then(() => mj.tex2svgPromise(tex, { display: el.dataset.display === "1" })), bad = (why: string) => out.push(`${tex.length > 80 ? `${tex.slice(0, 80)}…` : tex} (${why})`);
+    queue = done.catch(() => {});
+    try {
+      const e = (await done).querySelector("[data-mjx-error]");
+      if (e) bad(e.getAttribute("data-mjx-error")!);
+    } catch (e) { bad((e as Error).message); }
+  }
+  return out;
+}
+
 function MathText({ text, html: isHtml, gloss, book }: { text: string; html?: boolean; gloss?: string; book?: Dict | null }) {
   // The same object while the text is unchanged: React then leaves the
   // element's contents (the typeset SVG) alone when the parent re-renders.

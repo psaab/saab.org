@@ -41,8 +41,11 @@ test("suite options: kind, answer, which problems — and their order", async ()
 });
 
 test("forab.cgi: Any Kind and Test1 resolve to the original's 386 and 282 templates", async () => {
-  assert.equal((await refs("elementary/forabindex", "anykind", "elementary/")()).length, 386);
-  assert.equal((await refs("elementary/forabindex", "test1", "elementary/")()).length, 282);
+  // (Less the problems hidden in the web editor: data/edits/elementary.json.)
+  const index = JSON.parse(readFileSync("data/banks/elementary/forabindex.json", "utf8")) as Record<string, [string, string][]>;
+  const hidden = new Set((JSON.parse(readFileSync("data/edits/elementary.json", "utf8")) as { hidden: { bank: string; id: string }[] }).hidden.map((h) => `${h.bank}/${h.id}`));
+  for (const [key, n] of [["anykind", 386], ["test1", 282]] as const)
+    assert.equal((await refs("elementary/forabindex", key, "elementary/")()).length, n - index[key].filter(([b, id]) => hidden.has(`elementary/${b}/${id}`)).length);
 });
 
 test("elementary suite (forab): every kind in order and at random, typed and multiple choice", async () => {
@@ -57,6 +60,6 @@ test("elementary suite (forab): every kind in order and at random, typed and mul
     if (w > 0) assert.ok(/^<b>Problem \d+ of \d+\.<\/b>/.test(ps[0].prompt), ps[0].prompt.slice(0, 60));
   }
   const any = await t.gen(1, 10, [12, 1, 2]);  // Any Kind, typed, problems 11–20
-  assert.ok(any[0].prompt.startsWith("<b>Problem 11 of 386.</b>"));
+  assert.ok(any[0].prompt.startsWith(`<b>Problem 11 of ${(await refs("elementary/forabindex", "anykind", "elementary/")()).length}.</b>`));
   assert.ok(any.every((p) => !p.choices));
 });

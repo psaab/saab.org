@@ -16,10 +16,11 @@ const b64ToUtf8 = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s
 
 export class GitHub {
   constructor(private token: string) {}
-  async req<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /** `raw`: the file itself, as text (GitHub sends no base64 of a file over 1 MB). */
+  async req<T>(method: string, path: string, body?: unknown, raw = false): Promise<T> {
     const r = await fetch(`${API}${path}`, {
       method, cache: "no-store",
-      headers: { authorization: `Bearer ${this.token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", ...(body ? { "content-type": "application/json" } : {}) },
+      headers: { authorization: `Bearer ${this.token}`, accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "x-github-api-version": "2022-11-28", ...(body ? { "content-type": "application/json" } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     if (!r.ok) {
@@ -29,7 +30,7 @@ export class GitHub {
         : x.message ?? `HTTP ${r.status}`;
       throw new GitHubError(r.status, `GitHub: ${why}`);
     }
-    return r.status === 204 ? (undefined as T) : r.json() as Promise<T>;
+    return r.status === 204 ? (undefined as T) : raw ? r.text() as Promise<T> : r.json() as Promise<T>;
   }
 }
 
@@ -92,7 +93,7 @@ export function describe(before: CannedBank | undefined, after: CannedBank): str
 }
 
 /** A new cms/<login>-<time> branch from main's head. */
-async function startSession(gh: GitHub, who: Who): Promise<Session> {
+export async function startSession(gh: GitHub, who: Who): Promise<Session> {
   const head = await gh.req<{ object: { sha: string } }>("GET", `/repos/${REPO}/git/ref/heads/${who.main}`);
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
   const branch = `cms/${who.login.toLowerCase().replace(/[^a-z0-9-]/g, "-")}-${stamp}`;
@@ -103,15 +104,15 @@ async function startSession(gh: GitHub, who: Who): Promise<Session> {
 /** After a commit: open the session's pull request if it has none. One that can't be opened (a
  *  token without Pull requests: write) leaves the work on the branch, with GitHub's page to open
  *  the pull request by hand. */
-async function ensurePr(gh: GitHub, who: Who, s: Session): Promise<{ session: Session; warning?: string }> {
+export async function ensurePr(gh: GitHub, who: Who, s: Session): Promise<{ session: Session; warning?: string }> {
   if (s.number) return { session: s };
   try {
     const pr = await gh.req<{ number: number; html_url: string; title: string }>("POST", `/repos/${REPO}/pulls`, {
-      title: `Canned problems from the web editor (${who.login})`, head: s.branch, base: who.main,
+      title: `Problem edits from the web editor (${who.login})`, head: s.branch, base: who.main,
       body: [
-        `Edits to \`${DIR}/\` (and pictures in \`public/canned/\`) made in the web editor (\`/cms\`) by ${who.login}. Each save is a commit on this branch.`,
+        `Edits to the hand-written problems (\`${DIR}/\`, pictures in \`public/canned/\`) or corrections to the imported ones (\`data/edits/\`, with their lines in \`data/i18n/\`), made in the web editor (\`/cms\`) by ${who.login}. Each save is a commit on this branch.`,
         "",
-        "- CI runs `npm test`: the validator, grading in every answer mode, MathJax, duplicates, pictures, every live item served by a test, and that no live id or variant was removed.",
+        "- CI runs `npm test`: the validator, grading in every answer mode, MathJax, duplicates, pictures, every live item served by a test, that no live id or variant was removed, that every correction still applies, and that every sentence has its French, Spanish and Arabic line.",
         "- To publish: merge, then deploy as usual (`npm run deploy`, to Convex).",
       ].join("\n"),
     });

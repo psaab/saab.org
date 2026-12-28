@@ -1,0 +1,69 @@
+{
+ "texts": [
+  {
+   "bank": "hsm/algebra",
+   "id": "p106",
+   "v": 0,
+   "f": "s",
+   "from": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) =  - 2 (2)^{2} + 3 (2) + 2 = 0 &amp;= q(2)(2 -2) + k  \\\\ \n 0 &amp;= 0 + k \n \\end{aligned}\\] \\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{0 } } \\) .",
+   "to": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) =  - 2 (2)^{2} + 3 (2) + 2 = 0 &amp;= q(2)(2 -2) + k  \\\\ \n 0 &amp;= 0 + k \n \\end{aligned}\\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{0 } } \\) ."
+  },
+  {
+   "bank": "hsm/algebra",
+   "id": "p106",
+   "v": 1,
+   "f": "s",
+   "from": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) = 2 (2)^{3} - 2 (2)^{2} - 2 (2) - 3 = 1 &amp;= q(2)(2 -2) + k  \\\\ \n 1 &amp;= 0 + k \n \\end{aligned}\\] \\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{1 } } \\) .",
+   "to": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) = 2 (2)^{3} - 2 (2)^{2} - 2 (2) - 3 = 1 &amp;= q(2)(2 -2) + k  \\\\ \n 1 &amp;= 0 + k \n \\end{aligned}\\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{1 } } \\) ."
+  },
+  {
+   "bank": "hsm/algebra",
+   "id": "p106",
+   "v": 2,
+   "f": "s",
+   "from": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) =  - 2 (2)^{2} - 3 (2) + 3 = -11 &amp;= q(2)(2 -2) + k  \\\\ \n -11 &amp;= 0 + k \n \\end{aligned}\\] \\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{-11 } } \\) .",
+   "to": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) =  - 2 (2)^{2} - 3 (2) + 3 = -11 &amp;= q(2)(2 -2) + k  \\\\ \n -11 &amp;= 0 + k \n \\end{aligned}\\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{-11 } } \\) ."
+  },
+  {
+   "bank": "hsm/algebra",
+   "id": "p106",
+   "v": 3,
+   "f": "s",
+   "from": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) =  - 2 (2)^{2} + 2 (2) - 2 = -6 &amp;= q(2)(2 -2) + k  \\\\ \n -6 &amp;= 0 + k \n \\end{aligned}\\] \\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{-6 } } \\) .",
+   "to": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) =  - 2 (2)^{2} + 2 (2) - 2 = -6 &amp;= q(2)(2 -2) + k  \\\\ \n -6 &amp;= 0 + k \n \\end{aligned}\\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{-6 } } \\) ."
+  },
+  {
+   "bank": "hsm/calcready",
+   "id": "p106",
+   "v": 0,
+   "f": "s",
+   "from": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) =  - 2 (2)^{2} + 3 (2) + 2 = 0 &amp;= q(2)(2 -2) + k  \\\\ \n 0 &amp;= 0 + k \n \\end{aligned}\\] \\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{0 } } \\) .",
+   "to": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) =  - 2 (2)^{2} + 3 (2) + 2 = 0 &amp;= q(2)(2 -2) + k  \\\\ \n 0 &amp;= 0 + k \n \\end{aligned}\\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{0 } } \\) ."
+  },
+  {
+   "bank": "hsm/calcready",
+   "id": "p106",
+   "v": 1,
+   "f": "s",
+   "from": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) = 2 (2)^{3} - 2 (2)^{2} - 2 (2) - 3 = 1 &amp;= q(2)(2 -2) + k  \\\\ \n 1 &amp;= 0 + k \n \\end{aligned}\\] \\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{1 } } \\) .",
+   "to": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) = 2 (2)^{3} - 2 (2)^{2} - 2 (2) - 3 = 1 &amp;= q(2)(2 -2) + k  \\\\ \n 1 &amp;= 0 + k \n \\end{aligned}\\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{1 } } \\) ."
+  },
+  {
+   "bank": "hsm/calcready",
+   "id": "p106",
+   "v": 2,
+   "f": "s",
+   "from": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) =  - 2 (2)^{2} - 3 (2) + 3 = -11 &amp;= q(2)(2 -2) + k  \\\\ \n -11 &amp;= 0 + k \n \\end{aligned}\\] \\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{-11 } } \\) .",
+   "to": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) =  - 2 (2)^{2} - 3 (2) + 3 = -11 &amp;= q(2)(2 -2) + k  \\\\ \n -11 &amp;= 0 + k \n \\end{aligned}\\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{-11 } } \\) ."
+  },
+  {
+   "bank": "hsm/calcready",
+   "id": "p106",
+   "v": 3,
+   "f": "s",
+   "from": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) =  - 2 (2)^{2} + 2 (2) - 2 = -6 &amp;= q(2)(2 -2) + k  \\\\ \n -6 &amp;= 0 + k \n \\end{aligned}\\] \\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{-6 } } \\) .",
+   "to": "Just compute <br><br> \\[\\begin{aligned}\n  f(2) =  - 2 (2)^{2} + 2 (2) - 2 = -6 &amp;= q(2)(2 -2) + k  \\\\ \n -6 &amp;= 0 + k \n \\end{aligned}\\] <br><br> Hence \\(  k = \\boxed{ \\color{red}{-6 } } \\) ."
+  }
+ ],
+ "hidden": []
+}

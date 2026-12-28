@@ -18,7 +18,7 @@
 import { mulberry32, shuffle, type Rng } from "./rng";
 import type { Problem } from "./problem";
 import type { OptionGroup, TestDef } from "./tests/types";
-import { loadBank, toProblem, type BankItem } from "./legacy";
+import { hiddenIn, loadBank, toProblem, type BankItem } from "./legacy";
 
 // ---------------------------------------------------------------- sources
 /** One problem source: `size` stored variants (or generator slots); make(r, k, mode) builds variant k. */
@@ -35,7 +35,7 @@ export function itemSource(item: BankItem, hint?: string, bankName?: string, why
     make: (r, k, mode) => {
       const v = item.v[k], typed = mode === "typed" || (mode === "original" && !!v.g);
       const p = toProblem(r, { ...item, v: [v] }, typed ? "typed" : "mc");
-      const q = why ? { ...p, solution: `${why}<br>${p.solution}` } : p;
+      const q = { ...p, ...(why ? { solution: `${why}<br>${p.solution}` } : {}), ...(bankName ? { at: { bank: bankName, id: item.id, v: k } } : {}) };
       return hint ? { ...q, hint } : q;
     },
   };
@@ -53,8 +53,8 @@ export function bank(name: string, o: { ids?: (string | number)[]; hints?: Recor
   return async () => {
     const items = await loadBank(name);
     if (!o.ids) return items.filter((it) => !o.filter || o.filter(it)).map((it) => itemSource(it, o.hints?.[it.id], name, o.why?.[it.id]));
-    const byId = new Map(items.map((i) => [i.id, i]));
-    return o.ids.map((raw) => {
+    const byId = new Map(items.map((i) => [i.id, i])), hidden = await hiddenIn(name);
+    return o.ids.filter((raw) => !hidden.has(typeof raw === "number" ? `p${raw}` : raw)).map((raw) => {
       const id = typeof raw === "number" ? `p${raw}` : raw, it = byId.get(id);
       if (!it) throw new Error(`${name}/${id} is not in the imported bank`);
       return itemSource(it, o.hints?.[id], name, o.why?.[id]);

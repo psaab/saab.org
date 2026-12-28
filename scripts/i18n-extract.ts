@@ -4,7 +4,7 @@
 // the same lists and fails when a phrase book lacks a sentence.
 //   node .test-build/scripts/i18n-extract.js [all-keys.json] [seeds]
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { registerBank, tidyHtml, type BankItem } from "../lib/legacy.js";
+import { loadRawBank, loadBank, registerBank, tidyHtml } from "../lib/legacy.js";
 import { redrawPictures } from "../lib/bankpics.js";
 import { registerCanned } from "../lib/canned.js";
 import { setGrade3Loader } from "../lib/tests/grade3/lazy.js";
@@ -127,17 +127,17 @@ export async function uiKeys(): Promise<Map<string, string>> {
 }
 
 /** Every stored version of every imported template of a bank file: a run only ever draws a few of them. */
-function bankFileKeys(file: string, test: string, found: Map<string, Found>): void {
-  const items = JSON.parse(readFileSync(file, "utf8")) as unknown;
-  if (!Array.isArray(items)) return; // forabindex.json: lists of templates, no text
-  for (const it of items as BankItem[]) for (const v of it.v ?? []) for (const raw of [v.q, v.s, v.a, ...(v.d ?? [])]) {
+async function bankFileKeys(file: string, test: string, found: Map<string, Found>): Promise<void> {
+  const name = file.slice("data/banks/".length, -".json".length);
+  if (!Array.isArray(await loadRawBank(name))) return; // forabindex.json: lists of templates, no text
+  for (const it of await loadBank(name)) for (const v of it.v ?? []) for (const raw of [v.q, v.s, v.a, ...(v.d ?? [])]) {
     if (!raw) continue;
     const text = tidyHtml(redrawPictures(raw));
     for (const key of keysOf(text, true)) if (!found.has(key)) found.set(key, { tests: [test], sample: text.length > 400 ? `${text.slice(0, 400)}…` : text });
   }
 }
 const jsonIn = (dir: string) => readdirSync(dir).filter((x) => x.endsWith(".json")).map((f) => `${dir}/${f}`);
-export function bankKeys(found: Map<string, Found>): void { for (const f of jsonIn("data/banks/elementary")) bankFileKeys(f, "elementary", found); }
+export async function bankKeys(found: Map<string, Found>): Promise<void> { for (const f of jsonIn("data/banks/elementary")) await bankFileKeys(f, "elementary", found); }
 const BANK_FILES: Partial<Record<Book, string[]>> = {
   hsm: jsonIn("data/banks/hsm"), calculus: jsonIn("data/banks/calculus"), actuarial: jsonIn("data/banks/actuarial"),
   mathcounts: ["data/banks/mathcounts.json", "data/banks/mathcounts157.json"],
@@ -169,7 +169,7 @@ export async function catalog(seeds: number, only?: BookName[], log: (s: string)
   const want = (b: BookName) => !only || only.includes(b);
   const found = Object.fromEntries(BOOK_NAMES.map((b) => [b, new Map<string, Found>()])) as Record<BookName, Map<string, Found>>;
   for (const id of ELEMENTARY_IDS) if (TESTS[id]) await keysOfTest(TESTS[id], seeds, found.core); // (the two tables are their own component: no generated text)
-  bankKeys(found.core);
+  await bankKeys(found.core);
   for (const t of Object.values(TESTS)) {
     const book = bookOf(t.id);
     if (!book || !want(book) || SUBJECT.test(t.id)) continue;
@@ -179,7 +179,7 @@ export async function catalog(seeds: number, only?: BookName[], log: (s: string)
     await keysOfTest(t, book === "grade3" ? seeds : Math.max(4, Math.round(seeds / 5)), found[book], book === "grade3" ? GRADE3_TERMS : undefined);
     log(`${book}/${t.id}: ${found[book].size - before} new`);
   }
-  for (const [book, files] of Object.entries(BANK_FILES) as [Book, string[]][]) if (want(book)) for (const f of files) bankFileKeys(f, book, found[book]);
+  for (const [book, files] of Object.entries(BANK_FILES) as [Book, string[]][]) if (want(book)) for (const f of files) await bankFileKeys(f, book, found[book]);
   // The driving test is a fixed list: all of it, not a sample (a question shows its first two wrong answers).
   if (want("other")) for (const q of await loadDmv()) for (const s of [q.q, q.correct, ...q.wrong.slice(0, 2), q.why ?? `Correct answer: ${q.correct}`])
     for (const key of keysOf(lit(s))) if (!found.other.has(key)) found.other.set(key, { tests: ["dmv"], sample: key });

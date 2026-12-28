@@ -9,6 +9,9 @@ import Link from "@/components/Link";
 import CannedBanks, { type Backend } from "@/components/admin/CannedBanks";
 import { GitHub, REPO, imageFromBranch, loadBanks, openSessions, saveBank, uploadImage, whoAmI, type Session, type Who } from "@/lib/github-cms";
 import type { CannedBank } from "@/lib/canned";
+import ImportedBanks, { type EditBackend } from "@/components/admin/ImportedBanks";
+import { EDITOR_FLAG } from "@/components/admin/EditLink";
+import { loadBooks, loadEditFiles, saveEdits } from "@/lib/github-edits";
 
 const KEY = "saab-cms-token";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
@@ -20,6 +23,13 @@ export default function Cms() {
   const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined: not chosen yet; null: new edits from main
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false), [run, setRun] = useState(0);
   const sessionRef = useRef<Session | null>(null);
+  const [part, setPart] = useState<"imported" | "written">("imported"), [unsaved, setUnsaved] = useState(false);
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
 
   const signIn = async (t: string) => {
     setErr(""); setBusy(true);
@@ -27,6 +37,7 @@ export default function Cms() {
       const g = new GitHub(t.trim()), w = await whoAmI(g);
       if (!w.canPush) throw new Error(`Signed in as ${w.login}, but that account can't write to ${REPO}.`);
       sessionStorage.setItem(KEY, t.trim());
+      localStorage.setItem(EDITOR_FLAG, "1"); // shows "Edit this problem" on the site, in this browser (not a secret)
       setGh(g); setWho(w); setToken("");
       setSessions(await openSessions(g, w.main));
     } catch (e) { setErr((e as Error).message); sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); }
@@ -37,7 +48,7 @@ export default function Cms() {
     const t = sessionStorage.getItem(KEY);
     if (t) signIn(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const signOut = () => { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); setGh(null); setWho(null); setSessions(null); setSession(undefined); };
+  const signOut = () => { sessionStorage.removeItem(KEY); localStorage.removeItem(EDITOR_FLAG); setUnsaved(false); localStorage.removeItem(KEY); setGh(null); setWho(null); setSessions(null); setSession(undefined); };
   const choose = (s: Session | null) => { sessionRef.current = s; setSession(s); setRun((n) => n + 1); };
 
   const backend: Backend | null = gh && who && session !== undefined ? {
@@ -69,13 +80,26 @@ export default function Cms() {
     intro: null,
   } : null;
 
+  const edits: EditBackend | null = gh && who && session !== undefined ? {
+    load: () => loadEditFiles(gh, sessionRef.current?.branch ?? who.main),
+    books: (b) => loadBooks(gh, sessionRef.current?.branch ?? who.main, b),
+    async save(c) {
+      const r = await saveEdits(gh, who, sessionRef.current, c);
+      if ("errors" in r) return r;
+      const opened = !sessionRef.current?.number && r.session.number > 0;
+      sessionRef.current = r.session; setSession(r.session);
+      return { ok: `${opened ? `Opened pull request #${r.session.number} and committed` : "Committed"} your corrections to ${r.session.branch}. ${r.warning ?? "GitHub is checking them; they reach the site when the pull request is merged and deployed."}` };
+    },
+    saveLabel: session?.number ? "Commit the corrections" : "Commit the corrections and open a pull request",
+  } : null;
+
   return (
     <main className="wrap adminWrap">
       <p className="crumb"><Link href="/">← saab.org</Link></p>
       <h1>Problem editor</h1>
       {!who ? (
         <section className="card">
-          <p style={{ marginTop: 0 }}>Edit the hand-written (canned) problems of saab.org from any browser. Your changes become a <strong>pull request</strong> on <code>{REPO}</code>: nothing reaches the site until the owner merges and deploys it.</p>
+          <p style={{ marginTop: 0 }}>Correct the imported problems of saab.org, and write new ones, from any browser. Your changes become a <strong>pull request</strong> on <code>{REPO}</code>: nothing reaches the site until the owner merges and deploys it.</p>
           <p className="small">Sign in with a GitHub <a href={TOKEN_URL} target="_blank" rel="noreferrer">fine-grained personal access token</a>: repository access <strong>only {REPO}</strong>; permissions <strong>Contents</strong> and <strong>Pull requests</strong>, read and write; a short expiry. The token stays in this tab until you close it and is sent only to GitHub.</p>
           <form className="row" onSubmit={(e) => { e.preventDefault(); signIn(token); }}>
             <label>Token <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_…" style={{ width: "24rem" }} /></label>
@@ -103,7 +127,17 @@ export default function Cms() {
               </>}
               <p className="muted small">Pictures (SVG or PNG, up to 200 KB) are uploaded with the Picture field of a problem and committed to the same pull request. A new kind or test for a new skill needs a code change (<code>lib/tests/canned.ts</code>).</p>
             </section>
-          ) : backend && <CannedBanks key={run} backend={backend} />}
+          ) : backend && edits && (
+            <>
+              <div className="segmented" role="group" aria-label="Which problems" style={{ marginBottom: "1rem" }}>
+                <button type="button" aria-pressed={part === "imported"} onClick={() => setPart("imported")}>Imported problems</button>
+                <button type="button" aria-pressed={part === "written"} onClick={() => setPart("written")}>Hand-written problems</button>
+              </div>
+              {/* (Both stay on the page, so changing sides loses no work.) */}
+              <div hidden={part !== "imported"}><ImportedBanks key={run} backend={edits} onDirty={setUnsaved} /></div>
+              <div hidden={part !== "written"}><CannedBanks key={run} backend={backend} /></div>
+            </>
+          )}
         </>
       )}
     </main>

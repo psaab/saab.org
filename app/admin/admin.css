@@ -50,3 +50,9 @@ button.adminSrc.hasFlag{border-left:4px solid var(--bad)}
 .cedFile:focus-within{outline:2px solid var(--primary)}
 .cedFile input{position:absolute;width:1px;height:1px;opacity:0}
 .cedFile.isOff{opacity:.5;cursor:default}
+/* corrections to imported problems */
+.edSave{position:sticky;bottom:0;z-index:2;border-color:var(--primary);max-height:45vh;overflow:auto}
+p.cedRaw{white-space:pre-wrap;overflow-wrap:anywhere;margin:.2rem 0}
+.edList{max-height:15rem;overflow:auto}
+.edHide{display:flex;gap:.6rem;align-items:flex-start}
+.edHide input{width:auto;flex:none;margin-top:.25rem}

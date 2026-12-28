@@ -10,6 +10,7 @@ import type { Dict } from "@/lib/i18n";
 import { grade, lineNudge, score, fmtScore, boardMarks, rightAnswer, givenAnswer, answered, repeatsAnswer, type Given } from "@/lib/grade";
 import { saveResult } from "@/lib/progress";
 import type { OptionGroup } from "@/lib/tests/types";
+import EditLink from "@/components/admin/EditLink";
 import MathText from "@/components/MathText";
 import FunctionGraph from "@/components/FunctionGraph";
 import PairBoard, { type Pairs } from "@/components/PairBoard";
@@ -1337,6 +1338,7 @@ export default function Runner({ id, title, gen, timed: timedProp, options, coun
             </div>
           )}
 
+          <EditLink p={p} />
           <div className="runnerActions">
             <div className="runnerActionsLeft">
               {exam ? (

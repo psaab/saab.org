@@ -98,3 +98,35 @@ test("web editor: a picture is checked, committed to the session's branch, and n
   assert.ok("errors" in bad && /script/.test(bad.errors.join()));
   assert.deepEqual(f.calls, [], "refused before anything is sent");
 });
+
+test("web editor: corrections and their translations are one commit; a changed file is a conflict", async () => {
+  const { saveEdits, describeEdits } = await import("../lib/github-edits.js");
+  const { editsJson, noEdits } = await import("../lib/edits.js");
+  const empty = editsJson(noEdits()), calls: string[] = [];
+  let tree: { path: string; content: string }[] = [], onBranch = empty;
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    const u = new URL(url), m = init?.method ?? "GET", body = init?.body ? JSON.parse(String(init.body)) : undefined, p = u.pathname.replace("/repos/psaab/saab.org", "");
+    calls.push(`${m} ${p}`);
+    const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status });
+    if (m === "GET" && p.startsWith("/git/ref/heads/")) return json({ object: { sha: "head1" } });
+    if (p === "/contents/data/edits/hsm.json") { assert.equal(u.searchParams.get("ref"), "head1"); return new Response(onBranch); }
+    if (p === "/contents/data/i18n/fr/hsm.json") return new Response('{\n"a": "x",\n"c": "z"\n}\n');
+    if (m === "GET" && p === "/git/commits/head1") return json({ tree: { sha: "tree1" } });
+    if (p === "/git/trees") { assert.equal(body.base_tree, "tree1"); tree = body.tree; return json({ sha: "tree2" }); }
+    if (p === "/git/commits") { assert.deepEqual(body.parents, ["head1"]); return json({ sha: "head2", html_url: "https://github.com/x/commit/2" }); }
+    if (m === "PATCH") { assert.deepEqual(body, { sha: "head2", force: false }); return json({}); }
+    if (p === "/git/refs") return json({}, 201);
+    if (p === "/pulls") return json({ number: 8, html_url: "u", title: "t" }, 201);
+    return json({ message: `unexpected ${m} ${p}` }, 500);
+  }) as typeof fetch;
+  const file = { texts: [{ bank: "hsm/algebra", id: "p1", v: 0, f: "q" as const, from: "a", to: "b" }], hidden: [] };
+  const commit = { files: [{ suite: "hsm", before: empty, file }], lines: [{ lang: "fr" as const, book: "hsm", add: { b: "y" } as Record<string, string> }, { lang: "es" as const, book: "hsm", add: {} as Record<string, string> }], message: "Correct" };
+  const r = await saveEdits(new GitHub("t0ken"), who, null, commit);
+  assert.ok(!("errors" in r) && r.session.number === 8);
+  assert.deepEqual(tree.map((t) => [t.path, t.content]), [["data/edits/hsm.json", editsJson(file)], ["data/i18n/fr/hsm.json", '{\n"a": "x",\n"b": "y",\n"c": "z"\n}\n']]);
+  onBranch = editsJson(file); calls.length = 0;
+  const again = await saveEdits(new GitHub("t0ken"), who, r.session, commit);
+  assert.ok("errors" in again && again.conflict);
+  assert.ok(!calls.some((c) => !c.startsWith("GET")), "nothing is written on a conflict");
+  assert.equal(describeEdits(noEdits(), { texts: [...file.texts, { ...file.texts[0], v: 1 }], hidden: [{ bank: "hsm/trig", id: "p2", why: "x" }] }), "correct hsm/algebra p1 (2 versions); hide hsm/trig p2");
+});

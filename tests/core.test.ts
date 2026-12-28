@@ -8,7 +8,7 @@ import { isLinearFactorization, sameExpression } from "../lib/poly.js";
 import { grade, rightAnswer, repeatsAnswer } from "../lib/grade.js";
 import { renderMath, renderHtmlMath } from "../lib/mathrender.js";
 import { vocabTest, dmvTest, VOCAB_META, VOCAB_FILE, VOCAB_LANG, DMV_SOURCE, type DmvQ } from "../lib/banks.js";
-import { toProblem, fromBank, plainText, registerBank, type BankItem } from "../lib/legacy.js";
+import { toProblem, fromBank, plainText, loadBank, registerBank } from "../lib/legacy.js";
 import type { Problem } from "../lib/problem.js";
 import { rightInput } from "./helpers.js";
 
@@ -99,11 +99,11 @@ test("DMV: no repeats in a 40-question test, 3 choices, sign pictures exist", ()
   }
 });
 
-test("legacy banks: every stored variant is a valid problem in both modes", () => {
+test("legacy banks: every stored variant is a valid problem in both modes", async () => {
   assert.ok(ENGINE_BANKS.length >= 30);
   // forabindex is a list of references (tests/suite.test.ts checks it); decimals has one template.
   for (const b of ["mathcounts", "mathcounts157", ...ENGINE_BANKS.filter((x) => !x.endsWith("/forabindex"))]) {
-    const items = json(`data/banks/${b}.json`) as BankItem[];
+    const items = await loadBank(b);
     assert.ok(items.length >= (b === "elementary/decimals" ? 1 : 4), b);
     for (const it of items) for (let k = 0; k < it.v.length; k++) {
       const one = { ...it, v: [it.v[k]] };

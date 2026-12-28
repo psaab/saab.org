@@ -22,6 +22,7 @@ https://tests.saab.org (Convex, a static export: see "Deploy (Convex)") · repo 
 | [docs/GRADE3_PLAN.md](docs/GRADE3_PLAN.md) | The Grade 3 track: chapters, lessons, objectives, how to use it, quality gates |
 | [docs/UX_RESEARCH.md](docs/UX_RESEARCH.md) | UX research (two merged passes): what shipped (A1–A8, layout pass), the open roadmap (P0-n/P1-n/P2-n), decisions owed, what not to do |
 | [docs/I18N.md](docs/I18N.md) | The site in French, Spanish and Arabic: the phrase books, the Grade 3 glossary, how to keep them complete |
+| [docs/EDITS.md](docs/EDITS.md) | Correcting the imported problems in the web editor (`/cms`): how, what is stored, what is checked |
 | [docs/PLAY.md](docs/PLAY.md) | Daily practice at `/play` (a trial; Grade 3 and Elementary tracks): how a session is chosen, how to add a track, what it reuses, how to check it, how to turn it off or remove it |
 
 ## Layout
@@ -84,6 +85,7 @@ lib/
   keys.ts         on-screen symbol keys for typed answers (by answer TYPE, never value)
 data/
   banks/          original template output: <suite>/<kind>.json, mathcounts*.json, moe.json
+  edits/          corrections to the imported problems, from the web editor (docs/EDITS.md)
   dmv.json, vocab-*.json
 public/banks/     pictures referenced by bank problems (copied from the legacy tree)
 public/dict/      the original's lookup dictionary (Webster 1913) by first letter
@@ -150,7 +152,8 @@ screenshots. Don't trust HTTP 200s; inspect at least one screenshot.
   `python3 scripts/import-banks.py [bank]` re-runs the legacy templates
   (needs ./saab and /usr/bin/perl) and rewrites `data/banks/` and
   `public/banks/`. Fix content problems in the importer (sanitizer, markup
-  conversion, drop lists), not by editing the JSON. It prints templates it
+  conversion, drop lists) or, for a single problem, as a correction in
+  `data/edits/` (`/cms`, docs/EDITS.md), not by editing the JSON. It prints templates it
   dropped (broken in the original, or math MathJax can't parse).
 - **Everything is seeded.** Every test's `gen(seed, n, opts)` must be
   deterministic (same link = same problems) and must not repeat a question
@@ -386,6 +389,11 @@ build in `.next`. Suites describe themselves for the browser via `TestDef.inspec
 `suite()` provides. Keep admin styles in `app/admin/admin.css`, not in `globals.css`.
 
 ## Remote problem editor (`/cms`)
+
+It has two sides: **Imported problems** (corrections kept in `data/edits/`, with their phrase-book
+lines, one commit for all: `components/admin/ImportedBanks.tsx`, `lib/edits.ts`,
+`lib/edits-check.ts`, `lib/github-edits.ts`, docs/EDITS.md; `scripts/cms-check.mjs` plays a session)
+and **Hand-written problems**, the rest of this section.
 
 `/cms` is the same canned-problem editor on the live site (`components/admin/CannedBanks.tsx`
 and `CannedEditor.tsx`, shared with `/admin/canned`), with GitHub as its backend

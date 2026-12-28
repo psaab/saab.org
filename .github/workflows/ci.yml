@@ -81,12 +81,15 @@ jobs:
           echo "the site or Chrome did not start"; cat server.log chrome.log; exit 1
       - name: Sweep
         run: node scripts/browser-sweep.mjs http://127.0.0.1:3100 all sweep --home --dark | tee sweep.jsonl
+      - name: The web editor, against a pretend GitHub
+        run: node scripts/cms-check.mjs http://127.0.0.1:3100 cms-check
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: browser-sweep
           path: |
             sweep
+            cms-check/*.png
             sweep.jsonl
             server.log
           retention-days: 7
